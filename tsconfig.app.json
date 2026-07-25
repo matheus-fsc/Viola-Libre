@@ -21,5 +21,8 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src"]
+  "include": ["src"],
+  /* Testes têm projeto próprio (tsconfig.test.json) porque rodam no Node e precisam dos
+     tipos dele; mantê-los fora daqui evita expor APIs de Node ao código do app. */
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }
