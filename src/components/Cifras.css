@@ -149,3 +149,14 @@
     display: block;
   }
 }
+
+/* Ícone do arraste no telefone: entra com quique a cada troca de estado e a seta pulsa na direção.
+   O elástico do arraste é do laço da rolagem, no nó de fora. */
+.scroll-cue-pop { animation: scroll-cue-pop 320ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+.scroll-cue-down { animation: scroll-cue-nudge 700ms ease-in-out infinite; }
+.scroll-cue-up { animation: scroll-cue-nudge 700ms ease-in-out infinite reverse; }
+@keyframes scroll-cue-pop { from { transform: scale(0.5); opacity: 0; } }
+@keyframes scroll-cue-nudge { 0%, 100% { transform: translateY(-3px); } 50% { transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) {
+  .scroll-cue-pop, .scroll-cue-down, .scroll-cue-up { animation: none; }
+}

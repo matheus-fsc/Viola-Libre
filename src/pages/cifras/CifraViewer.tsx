@@ -1,6 +1,8 @@
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
 import { SyncedMelody } from './SyncedMelody';
+import { ScrollCue, type ScrollCueState } from './ScrollCue';
+import { ELASTIC_MS, elasticScrollY, scrollCueMode, scrollCuePull } from '../../engine/scrollGesture';
 import { MELODY_VIEW_KEY, readMelodyView, type MelodyView } from '../../engine/melodyView';
 import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
@@ -134,6 +136,8 @@ const USER_SCROLL_EPS = 2;
 const SETTLE_MS = 900;
 // No modo por linha a rolagem é nativa: a música só segue depois que a inércia para.
 const LINE_SETTLE_MS = 450;
+// Tempo para desistir do salto depois do encaixe.
+const UNDO_MS = 4000;
 const LINE_TRANSITION_MS = 450;
 const LINE_REPEAT_MS = 1500;
 const LINE_HIGHLIGHT = 'cifra-line-playing';
@@ -456,7 +460,12 @@ export const CifraViewer: React.FC = () => {
   const chordMapRef = useRef<Array<{ chordY: number; time: number }>>([]);
   const lineMapRef = useRef<ViewerLineAnchor[]>([]);
   const mappedTimingRef = useRef<TimingContribution | null>(null);
-  const lineMotionRef = useRef<{ from: number; to: number; start: number } | null>(null);
+  const lineMotionRef = useRef<{ from: number; to: number; start: number; elastic?: boolean } | null>(null);
+  // Arraste no telefone: de onde saiu (para cancelar ou voltar) e o ícone central.
+  const gestureOriginRef = useRef<{ time: number; y: number } | null>(null);
+  const elasticNextRef = useRef(false);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
+  const [scrollCue, setScrollCue] = useState<(ScrollCueState & { origin: number }) | null>(null);
   const lineLoopRef = useRef<{ a?: number; b?: number }>({});
   const videoClockRef = useRef<SourceVideoClock | null>(null);
   const videoNavigationSeekRef = useRef<((time: number) => void) | null>(null);
@@ -484,6 +493,7 @@ export const CifraViewer: React.FC = () => {
   // Espelhos para o laço do rAF, que vive entre renders e precisa ler o valor atual.
   const scrollMultRef = useLatest(scrollMult);
   const autoScrollRef = useLatest(autoScroll);
+  const isMobileRef = useLatest(isMobile);
   const loopARef = useLatest(loopA);
   const loopBRef = useLatest(loopB);
   const cifraForRaf = useLatest(cifra);
@@ -942,6 +952,9 @@ export const CifraViewer: React.FC = () => {
     let embalo: EstadoMola = { x: 1, v: 0 };
     let highlighted: ViewerLineAnchor | undefined;
     let manualLineSeek = false;
+    let gestureCancelled = false;
+    let undoUntil = 0;
+    let cueKey = '';
     let ratedClock: SourceVideoClock | null = null;
     let videoRate = 1;
     let shownChord: TimedChord | null | undefined;
@@ -1012,14 +1025,47 @@ export const CifraViewer: React.FC = () => {
         ratedClock = clock;
         if (settling) {
           if (moved) {
-            elapsedRef.current = stepTimeAtY(lines, actualY, elapsedRef.current);
+            const origin = gestureOriginRef.current ??= { time: elapsedRef.current, y: appliedYRef.current };
+            const distance = actualY - origin.y;
+            const mode = scrollCueMode(distance);
+            gestureCancelled = isMobileRef.current && mode === 'cancel';
+            elapsedRef.current = gestureCancelled ? origin.time : stepTimeAtY(lines, actualY, elapsedRef.current);
             manualLineSeek = true;
+            if (isMobileRef.current) {
+              undoUntil = 0;
+              const time = fmtTime(elapsedRef.current);
+              if (cueKey !== mode + time) { cueKey = mode + time; setScrollCue({ mode, time, origin: origin.time }); }
+              const cue = scrollCueRef.current;
+              if (cue) {
+                const { shift, scale } = semRampa ? { shift: 0, scale: 1 } : scrollCuePull(distance, window.innerHeight);
+                cue.style.transition = '';
+                cue.style.transform = `translateY(${shift}px) scale(${scale})`;
+              }
+            }
           }
           appliedYRef.current = actualY;
           lineMotionRef.current = null;
         } else {
-          if (manualLineSeek && lastGestureRef.current !== -Infinity) seekVideo(elapsedRef.current);
-          manualLineSeek = false;
+          if (manualLineSeek) {
+            const origin = gestureOriginRef.current;
+            gestureOriginRef.current = null;
+            const interrupted = lastGestureRef.current === -Infinity;
+            if (!interrupted && !gestureCancelled) seekVideo(elapsedRef.current);
+            if (isMobileRef.current) {
+              elasticNextRef.current = !interrupted;
+              const cue = scrollCueRef.current;
+              if (cue) { cue.style.transition = semRampa ? '' : 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)'; cue.style.transform = ''; }
+              cueKey = '';
+              if (origin && !gestureCancelled && !interrupted) {
+                undoUntil = ts + UNDO_MS;
+                setScrollCue({ mode: 'undo', time: fmtTime(origin.time), origin: origin.time });
+              } else setScrollCue(null);
+            }
+            manualLineSeek = gestureCancelled = false;
+          } else if (undoUntil && ts > undoUntil) {
+            undoUntil = 0;
+            setScrollCue(null);
+          }
           const previousTime = elapsedRef.current;
           const videoTime = clock?.readTime();
           const pending = videoSeekRef.current;
@@ -1060,10 +1106,13 @@ export const CifraViewer: React.FC = () => {
                 setLineRepeat({ timing });
               }
             }
-            motion = { from: actualY, to: target, start: ts };
+            motion = { from: actualY, to: target, start: ts, elastic: elasticNextRef.current };
+            elasticNextRef.current = false;
             lineMotionRef.current = motion;
           }
-          const y = Math.round(easeScrollY(motion.from, motion.to, ts - motion.start, semRampa ? 0 : LINE_TRANSITION_MS));
+          const y = Math.max(0, Math.min(maxSc, Math.round(motion.elastic && !semRampa
+            ? elasticScrollY(motion.from, motion.to, ts - motion.start, ELASTIC_MS)
+            : easeScrollY(motion.from, motion.to, ts - motion.start, semRampa ? 0 : LINE_TRANSITION_MS))));
           if (y !== actualY) window.scrollTo(0, y);
           appliedYRef.current = window.scrollY;
           if (internalTiming && elapsedRef.current >= duration && y === target) pauseScroll();
@@ -1150,10 +1199,13 @@ export const CifraViewer: React.FC = () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       prevTimeRef.current = null;
       lineMotionRef.current = null;
+      gestureOriginRef.current = null;
+      elasticNextRef.current = false;
+      setScrollCue(null);
       highlight();
     };
     // Os espelhos do useLatest têm identidade fixa: declarados, não reiniciam o laço.
-  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
+  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, isMobileRef, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
 
   // Marca o gesto no primeiro sinal — antes mesmo da página se mover — para o
   // motor não disputar o primeiro pixel do arraste com o dedo do músico.
@@ -2116,6 +2168,12 @@ export const CifraViewer: React.FC = () => {
     && ((melodyView.vocal && melodyParts.vocal) || (melodyView.guitar && melodyParts.guitar)) ? (
       <SyncedMelody timing={timingMedia} tuning={currentTuning} view={melodyView} frameRef={melodyFrameRef} time={elapsedDisplay} onSeek={seekToTime} />
     ) : null;
+  const undoScroll = () => {
+    if (!scrollCue) return;
+    elasticNextRef.current = true;
+    setScrollCue(null);
+    seekToTime(scrollCue.origin);
+  };
   const instrumentalIndicator = (wide: boolean) => activeInstrumental && (
     <InstrumentalIndicator wide={wide} label={activeInstrumental.label ?? ''}
       countdown={instrumentalCountdown(scrollTimeline, elapsedDisplay)}
@@ -3437,6 +3495,8 @@ export const CifraViewer: React.FC = () => {
           </div>
         </div>
       )}
+
+      {isMobile && scrollCue && <ScrollCue cue={scrollCue} innerRef={scrollCueRef} onUndo={undoScroll} />}
 
       {isMobile && (
         <MobileCifraBar
