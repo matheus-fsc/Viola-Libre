@@ -138,6 +138,10 @@ const SETTLE_MS = 900;
 const LINE_SETTLE_MS = 450;
 // Tempo para desistir do salto depois do encaixe.
 const UNDO_MS = 4000;
+// Inércia: prazo para a página começar a andar depois que o dedo saiu; andando, ele se renova.
+const TOUCH_INERTIA_MS = 700;
+// Arredondamento do navegador ao devolver a posição que nós mesmos escrevemos.
+const LINE_SCROLL_EPS = 2;
 const LINE_TRANSITION_MS = 450;
 const LINE_REPEAT_MS = 1500;
 const LINE_HIGHLIGHT = 'cifra-line-playing';
@@ -448,6 +452,7 @@ export const CifraViewer: React.FC = () => {
   // Refs
   const pageRef = useRef<HTMLDivElement>(null);
   const touchHeldRef = useRef(false);
+  const lastTouchRef = useRef(-Infinity);
   const contentRef = useRef<HTMLDivElement>(null);
   const bestTimingRequestRef = useRef<Promise<TimingContribution | null> | null>(null);
   const scrollRequestRef = useRef<AbortController | null>(null);
@@ -1010,7 +1015,12 @@ export const CifraViewer: React.FC = () => {
 
       // Movimento que não foi escrito por nós = o músico rolou a tela (roda,
       // toque, barra de rolagem, teclas de página).
-      const moved = Math.abs(actualY - appliedYRef.current) > (lines.length ? 0 : USER_SCROLL_EPS);
+      // No telefone só o dedo (e a inércia dele) conta: o Safari devolve a posição do nosso
+      // próprio scrollTo com fração e atraso, e isso passava por gesto a cada troca de linha.
+      const drifted = Math.abs(actualY - appliedYRef.current) > (lines.length ? LINE_SCROLL_EPS : USER_SCROLL_EPS);
+      const byTouch = touchHeldRef.current || ts - lastTouchRef.current < TOUCH_INERTIA_MS;
+      const moved = drifted && (!isMobileRef.current || !lines.length || byTouch);
+      if (moved && isMobileRef.current && lines.length) lastTouchRef.current = Math.max(lastTouchRef.current, ts - TOUCH_INERTIA_MS + LINE_SETTLE_MS);
       if (moved) lastGestureRef.current = ts;
       const settling = touchHeldRef.current || ts - lastGestureRef.current < (lines.length ? LINE_SETTLE_MS : SETTLE_MS);
       if (seekingRef.current !== settling) { seekingRef.current = settling; setUserSeeking(settling); }
@@ -1211,12 +1221,16 @@ export const CifraViewer: React.FC = () => {
   // motor não disputar o primeiro pixel do arraste com o dedo do músico.
   useEffect(() => {
     if (!autoScroll) return;
-    const release = () => { touchHeldRef.current = false; };
+    const release = () => {
+      if (touchHeldRef.current) lastTouchRef.current = performance.now();
+      touchHeldRef.current = false;
+    };
     const mark = (event: Event) => {
       // Com o dedo na tela o motor espera: disputar o arraste era o que travava a rolagem.
       const touched = event.target as HTMLElement | null;
       if (event.type === 'touchstart' && touched && !touched.closest?.('button, input, a, svg, [role="dialog"], [role="slider"]')) {
         touchHeldRef.current = true;
+        lastTouchRef.current = performance.now();
         // Um nó retirado da tela no meio do toque recebe o touchend sem propagá-lo até a janela.
         touched.addEventListener('touchend', release, { once: true });
         touched.addEventListener('touchcancel', release, { once: true });
