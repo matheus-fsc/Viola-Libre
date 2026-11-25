@@ -327,6 +327,8 @@ export const ptBR = {
     gravacaoAplicar: 'Tocar no tom da gravação',
     gravacaoDispensar: 'Dispensar aviso do tom da gravação',
     rolagemInstrumental: 'Instrumental',
+    rolagemVoltarPara: 'Voltar para {tempo}',
+    rolagemCancelar: 'Soltar cancela',
     rolagemLetraEm: 'letra em {tempo}',
     acordesPainelOcultar: 'Ocultar acordes sincronizados',
     acordesPainelMostrar: 'Mostrar acordes sincronizados',

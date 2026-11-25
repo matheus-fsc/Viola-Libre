@@ -315,6 +315,8 @@ export const en: Dicionario = {
     gravacaoAplicar: 'Play in the recording key',
     gravacaoDispensar: 'Dismiss recording key notice',
     rolagemInstrumental: 'Instrumental section',
+    rolagemVoltarPara: 'Back to {tempo}',
+    rolagemCancelar: 'Release to cancel',
     rolagemLetraEm: 'lyrics in {tempo}',
     acordesPainelOcultar: 'Hide synced chords',
     acordesPainelMostrar: 'Show synced chords',
