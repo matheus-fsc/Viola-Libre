@@ -63,7 +63,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
 
       {/* Selectors Row */}
       <div className="grid grid-cols-2 gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <label className="text-xs font-bold font-mono text-gray-700" htmlFor="instrument-select">{t('acordes.instrumentoRotulo')}</label>
           <select
             id="instrument-select"
@@ -77,7 +77,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
           </select>
         </div>
 
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 flex-col gap-1">
           <label className="text-xs font-bold font-mono text-gray-700" htmlFor="tuning-select">{t('acordes.afinacao')}</label>
           <select
             id="tuning-select"
@@ -103,12 +103,12 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
         <div className="flex justify-around items-center bg-[#d4d0c8] p-2 border border-[#808080] rounded shadow-inner">
           {selectedTuning.strings.map((midi, idx) => {
             const label = selectedInstrument.id === 'viola' 
-              ? `${5 - idx}º Par` 
-              : `Cord. ${selectedTuning.strings.length - idx}`;
+              ? t('acordes.rotuloPar', { numero: selectedTuning.strings.length - idx })
+              : t('acordes.rotuloCorda', { numero: selectedTuning.strings.length - idx });
               
             return (
-              <div key={`string-ctrl-${idx}`} className="flex flex-col items-center gap-1 font-mono">
-                <span className="text-[10px] text-gray-600 font-bold">{label}</span>
+              <div key={`string-ctrl-${idx}`} className="flex min-w-0 max-w-12 flex-1 flex-col items-center gap-1 font-mono">
+                <span className="text-center text-[10px] leading-tight text-gray-600 font-bold">{label}</span>
                 
                 {/* UP button */}
                 <button
@@ -120,7 +120,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
                 </button>
                 
                 {/* Note Display Box */}
-                <div className="bevel-in w-12 text-center py-1 font-bold text-xs bg-white text-[#002fa7]">
+                <div className="bevel-in w-full text-center py-1 font-bold text-xs bg-white text-[#002fa7]">
                   {formatMidiNote(midi)}
                 </div>
                 

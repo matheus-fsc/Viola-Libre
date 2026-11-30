@@ -18,6 +18,8 @@ import {
 } from '../../services/api';
 import type { Voicing } from '../../engine/types';
 import { buildChord, calculateVoicings, parseChordString, transposeChordString } from '../../engine/chordCalculator';
+import { pitchClass } from '../../engine/scalePractice';
+import { ScalePracticeDialog } from './ScalePracticeDialog';
 import { detectKey, grauDoAcorde, isChordDiatonic, type DeteccaoTom } from '../../engine/detectKey';
 import type { PitchClass } from '../../engine/types';
 import { useNotationStore } from '../../stores/useNotationStore';
@@ -278,6 +280,7 @@ export const CifraViewer: React.FC = () => {
   /** Folha aberta na barra do mobile (ver MobileCifraBar). */
   const [folhaAberta, setFolhaAberta] = useState<string | null>(null);
   const [tomPickerOpen, setTomPickerOpen] = useState(false);
+  const [scalePracticeOpen, setScalePracticeOpen] = useState(false);
   const [prefersTabs, setPrefersTabs] = useState(true);
   
   // Scraped original chords
@@ -1557,6 +1560,7 @@ export const CifraViewer: React.FC = () => {
     setLineRepeat(null);
     scrollStartRef.current = null;
     setShowVideo(false);
+    setScalePracticeOpen(false);
     setTrainingPlayback(false);
     setVideoDuration(null);
     setLoopA(null);
@@ -2668,6 +2672,32 @@ export const CifraViewer: React.FC = () => {
       {/* Percorrer a lista: em cima, para quem chegou e já quer pular. A gêmea fica no fim
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
+
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={!deteccao}
+          onClick={() => {
+            if (autoScroll) pauseScroll();
+            else videoControlsRef.current?.pause();
+            setScalePracticeOpen(true);
+          }}
+          className="bevel-out min-h-9 border border-gray-400 bg-[var(--color-winxp-panel)] px-3 py-1 text-xs font-bold hover:bg-white disabled:opacity-60"
+        >
+          {t('treinoEscala.titulo')}
+        </button>
+        {!deteccao && <p className="text-xs text-gray-600">{t('treinoEscala.semTom')}</p>}
+      </div>
+      {scalePracticeOpen && deteccao && (
+        <ScalePracticeDialog
+          key={`${cifraPath}:${tomAtual}:${currentInst.id}:${currentTuning.id}`}
+          tonic={pitchClass(deteccao.tonic + transposeOffset)}
+          keyName={tomAtual}
+          minor={deteccao.minor}
+          tuning={currentTuning}
+          onClose={() => setScalePracticeOpen(false)}
+        />
+      )}
 
       {/* Preview timing banner */}
       {previewTiming && (

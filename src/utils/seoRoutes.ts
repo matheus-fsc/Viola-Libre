@@ -24,6 +24,7 @@ const TAB_ROTA: Record<Exclude<TabId, 'cifras'>, SeoFixo> = {
   desktop: { path: '/' },
   chords: { path: '/chords' },
   train: { path: '/treinos' },
+  afinador: { path: '/afinador' },
   ear: { path: '/ouvido' },
   favorites: { path: '/favoritos' },
   // Painel de configuração, não conteúdo: o que ele mostra é a escolha de quem visita,

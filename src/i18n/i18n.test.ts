@@ -121,6 +121,9 @@ describe('dicionários', () => {
       'ouvido.timeline',
       'ouvido.resetRange',
       'ouvido.tempoRotulo',
+      // Unidades de frequência e de desvio de afinação são iguais nos dois idiomas.
+      'afinador.hertz',
+      'afinador.cents',
       // «editor» é a mesma palavra nos dois idiomas.
       'documentos.priv1bForte',
       // Nome de empresa não se traduz.

@@ -45,6 +45,7 @@ import { useImmersiveStore } from './stores/useImmersiveStore';
 import { useCifraFavorites, useFavoritesBootSync } from './hooks/useCifraFavorites';
 import { FavoritosDashboard } from './pages/favoritos/FavoritosDashboard';
 import { CifrasApp } from './pages/cifras/CifrasApp';
+import { Afinador } from './pages/afinador/Afinador';
 import { Desktop, DesktopBackdrop } from './pages/desktop/Desktop';
 import { MinhasCifras } from './pages/minhasCifras/MinhasCifras';
 import { TermosDeUso } from './pages/termos/TermosDeUso';
@@ -1258,6 +1259,16 @@ function App() {
                 </div>
               </div>
             </>
+          )}
+
+          {activeTab === 'afinador' && (
+            <Afinador
+              selectedInstrument={selectedInst}
+              selectedTuning={selectedTuning}
+              onInstrumentChange={handleInstrumentChange}
+              onTuningChange={handleTuningChange}
+              onCustomTuningChange={handleCustomTuningChange}
+            />
           )}
 
           {activeTab === 'train' && (
