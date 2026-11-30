@@ -14,7 +14,6 @@ import { useEditorSession, rankChord, buildChordId } from '../services/authApi';
 import { useVisualizationStore } from '../stores/useVisualizationStore';
 import { useDialog } from '../hooks/useDialog';
 import { useNotationStore } from '../stores/useNotationStore';
-import { VisualizationOnboardingModal } from './VisualizationOnboardingModal';
 import { SeletorDeNotacao } from './SeletorDeNotacao';
 
 interface ChordEditorModalProps {
@@ -67,9 +66,11 @@ export const ChordEditorModal: React.FC<ChordEditorModalProps> = ({
     }
   }, [chordName]);
 
-  const { stringOrder, setStringOrder } = useVisualizationStore();
+  // O editor tem a sua própria ordem: inverter aqui não mexe nos diagramas da cifra.
+  const editorOrder = useVisualizationStore(s => s.editorOrder);
+  const setEditorOrder = useVisualizationStore(s => s.setEditorOrder);
   const notacao = useNotationStore(s => s.standard);
-  const isInverted = stringOrder === 'inverted';
+  const isInverted = editorOrder === 'inverted';
 
   const pcAt = (sIdx: number, fret: number) => (tuning.strings[sIdx] + fret) % 12;
   const noteAt = (sIdx: number, fret: number) =>
@@ -147,7 +148,6 @@ export const ChordEditorModal: React.FC<ChordEditorModalProps> = ({
         </div>
 
         <div className="p-3 flex flex-col gap-3">
-          <VisualizationOnboardingModal />
           {/* Legend */}
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-[10px] font-mono text-gray-700 items-center">
             <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-full bg-[#0058e6] border border-[#002fa7] inline-block" /> {t('acordes.notaTocada')}</span>
@@ -277,7 +277,7 @@ export const ChordEditorModal: React.FC<ChordEditorModalProps> = ({
             <div className="flex gap-2">
               <button onClick={handlePlay} className="px-3 py-1 text-xs font-bold font-mono bg-[#ece9d8] border border-white border-r-[#808080] border-b-[#808080] hover:bg-white">{t('acordes.tocar')}</button>
               <button onClick={() => setFrets(normalizedInitial)} className="px-3 py-1 text-xs font-bold font-mono bg-[#ece9d8] border border-white border-r-[#808080] border-b-[#808080] hover:bg-white">{t('acordes.resetar')}</button>
-              <button onClick={() => setStringOrder(isInverted ? 'standard' : 'inverted')} className="px-3 py-1 text-xs font-bold font-mono bg-[#ece9d8] border border-white border-r-[#808080] border-b-[#808080] hover:bg-white" title={t('acordes.inverterVisualizacao')}>{t('acordes.inverter')}</button>
+              <button onClick={() => setEditorOrder(isInverted ? 'standard' : 'inverted')} className="px-3 py-1 text-xs font-bold font-mono bg-[#ece9d8] border border-white border-r-[#808080] border-b-[#808080] hover:bg-white" title={t('acordes.inverterVisualizacao')}>{t('acordes.inverter')}</button>
             </div>
             <div className="flex gap-2 items-center">
               {editorSession && rankState === 'idle' && (

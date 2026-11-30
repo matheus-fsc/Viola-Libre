@@ -21,7 +21,7 @@ import { PRESET_INSTRUMENTS } from '../../engine/tunings';
 import { SeletorDeIdioma } from '../../components/SeletorDeIdioma';
 import { SeletorDeNotacao } from '../../components/SeletorDeNotacao';
 import { YouTubeJsConsentControl } from '../../components/YouTubeJsGate';
-import { useVisualizationStore } from '../../stores/useVisualizationStore';
+import { useVisualizationStore, type StringOrder } from '../../stores/useVisualizationStore';
 import { useNotationStore } from '../../stores/useNotationStore';
 import { sistemaPedeMenosMovimento, useDesempenhoStore } from '../../stores/useDesempenhoStore';
 import { useT } from '../../i18n';
@@ -87,8 +87,12 @@ const Opcao: React.FC<{
 export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }) => {
   const t = useT();
   const navigate = useNavigate();
-  const stringOrder = useVisualizationStore(s => s.stringOrder);
-  const setStringOrder = useVisualizationStore(s => s.setStringOrder);
+  const visualizacao = useVisualizationStore();
+  const ordens: { area: string; rotulo: string; valor: StringOrder; trocar: (o: StringOrder) => void }[] = [
+    { area: 'acordes', rotulo: t('preferencias.cordasAcordes'), valor: visualizacao.stringOrder, trocar: visualizacao.setStringOrder },
+    { area: 'braco', rotulo: t('preferencias.cordasBraco'), valor: visualizacao.bracoOrder, trocar: visualizacao.setBracoOrder },
+    { area: 'editor', rotulo: t('preferencias.cordasEditor'), valor: visualizacao.editorOrder, trocar: visualizacao.setEditorOrder },
+  ];
   const desempenho = useDesempenhoStore(s => s.ligado);
   const setDesempenho = useDesempenhoStore(s => s.setLigado);
   const menosMovimento = useDesempenhoStore(s => s.menosMovimento);
@@ -147,23 +151,26 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
               </div>
               <div className="flex flex-col gap-1 border-t border-[#d4d0c8] pt-2">
                 <h3 className="text-[11px] font-bold font-mono text-gray-700">{t('preferencias.cordasTitulo')}</h3>
-                {/* `stringOrder` começa `null` (ninguém respondeu o popup de boas-vindas).
-                    Aqui nenhum dos dois aparece marcado nesse caso, que é a verdade: não
-                    há escolha feita ainda. Marcar "Padrão" fingiria uma decisão. */}
-                <div className="flex flex-wrap gap-px">
-                  <Opcao
-                    rotulo={t('preferencias.cordasPadrao')}
-                    legenda={t('preferencias.cordasPadraoNota')}
-                    selecionado={stringOrder === 'standard'}
-                    onClick={() => setStringOrder('standard')}
-                  />
-                  <Opcao
-                    rotulo={t('preferencias.cordasInvertida')}
-                    legenda={t('preferencias.cordasInvertidaNota')}
-                    selecionado={stringOrder === 'inverted'}
-                    onClick={() => setStringOrder('inverted')}
-                  />
-                </div>
+                {/* Cada lugar guarda a sua ordem: trocar uma não mexe nas outras. */}
+                {ordens.map(({ area, rotulo, valor, trocar }) => (
+                  <div key={area} className="flex flex-col gap-0.5">
+                    <span className="px-0.5 text-[10px] font-mono text-gray-600">{rotulo}</span>
+                    <div className="flex flex-wrap gap-px">
+                      <Opcao
+                        rotulo={t('preferencias.cordasPadrao')}
+                        legenda={t('preferencias.cordasPadraoNota')}
+                        selecionado={valor === 'standard'}
+                        onClick={() => trocar('standard')}
+                      />
+                      <Opcao
+                        rotulo={t('preferencias.cordasInvertida')}
+                        legenda={t('preferencias.cordasInvertidaNota')}
+                        selecionado={valor === 'inverted'}
+                        onClick={() => trocar('inverted')}
+                      />
+                    </div>
+                  </div>
+                ))}
                 <p className="px-0.5 text-[9px] text-gray-500 select-none leading-tight">
                   {t('preferencias.cordasNota')}
                 </p>
