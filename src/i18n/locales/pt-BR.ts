@@ -68,6 +68,7 @@ export const ptBR = {
 
   /** Nome de cada seção por extenso, para a app bar do celular e para os rótulos longos. */
   abas: {
+    afinador: 'Afinador',
     desktop: 'Viola Libre',
     cifras: 'Explore Cifras',
     minhascifras: 'Minhas Cifras',
@@ -101,6 +102,10 @@ export const ptBR = {
    * As descrições ficam na faixa de 120 a 160 caracteres, que é o que o Google mostra.
    */
   seo: {
+    afinador: {
+      title: 'Afinador de instrumentos',
+      description: 'Afine as cordas do seu instrumento com o microfone e ouça o tom de referência.',
+    },
     desktop: {
       title: 'Viola Libre',
       description:
@@ -654,6 +659,8 @@ export const ptBR = {
 
   /* Dicionário de acordes: diagramas, seletor de acorde, braço interativo e editor. */
   acordes: {
+    rotuloPar: '{numero}º par',
+    rotuloCorda: 'Corda {numero}',
     abafamentoInternoAviso: 'Abafamento Interno',
     tabRotulo: 'Tab',
     tabNaoReconhecida: 'não reconhecida',
@@ -1077,6 +1084,7 @@ export const ptBR = {
     priv2i5: 'caches temporários de busca, para o site não repetir pedidos ao servidor;',
     priv2i6: 'o identificador anônimo descrito no item 3.',
     priv2b: 'Nada disso é publicidade, e nada disso identifica você como pessoa.',
+    privMicrofone: 'O afinador e o treino de escala usam o microfone apenas após sua autorização. O navegador processa o áudio no próprio aparelho, sem fazer gravações. Áudio, alturas detectadas, resultados e eventos de uso dessas ferramentas ficam no aparelho e nada disso é enviado a servidores.',
     privSec3: 'O identificador anônimo',
     priv3aAntes: 'Para que seus favoritos sobrevivam a um F5 e possam ser reconhecidos pelo servidor, o site gera um',
     priv3aForte: 'identificador aleatório',
@@ -1171,6 +1179,47 @@ export const ptBR = {
   },
 
   /* Treinador de escalas e escalas duetadas da viola caipira. */
+  microfone: {
+    ativar: 'Ativar microfone',
+    pausar: 'Pausar microfone',
+    requesting: 'Aguardando permissão do microfone…',
+    listening: 'Microfone ativo',
+    denied: 'Permissão negada. Confira o acesso ao microfone nas configurações do navegador.',
+    unavailable: 'Microfone indisponível. Confira se há um microfone conectado e se a página usa uma conexão segura.',
+    ouvir: 'Ouvir nota',
+  },
+
+  afinador: {
+    toqueUmaCorda: 'Toque uma corda por vez.',
+    corda: '{numero}ª · {nota}',
+    cordaAlvo: 'Corda alvo',
+    automatica: 'Automática',
+    maisProxima: 'Corda mais próxima: {corda}',
+    hertz: '{valor} Hz',
+    cents: '{valor} cents',
+  },
+
+  treinoEscala: {
+    titulo: 'Treinar escala',
+    semTom: 'O treino fica disponível quando o tom da música é identificado.',
+    tomAfinacao: '{tom} · {afinacao}',
+    maior: 'Maior',
+    menor: 'Menor natural',
+    pentatonica: 'Pentatônica',
+    ordem: 'Ordem das notas',
+    ascending: 'Ascendente',
+    descending: 'Descendente',
+    random: 'Aleatória',
+    alvo: 'Nota alvo: {nota} ({atual}/{total})',
+    concluido: 'Exercício concluído',
+    braco: 'Braço do instrumento até a casa 12',
+    alvoBraco: 'Nota alvo. ',
+    cordaBraco: 'Corda {numero}: ',
+    placar: 'Acertos no microfone: {acertos} · Tempo: {tempo} s',
+    proxima: 'Próxima nota',
+    reiniciar: 'Reiniciar',
+  },
+
   treinos: {
     titulo: 'Treinador de Escalas e Intervalos',
     tipoDeEscala: 'Tipo de Escala:',
