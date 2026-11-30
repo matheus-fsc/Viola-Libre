@@ -8,6 +8,7 @@ import {
 } from '../../engine/scalePractice';
 import type { Tuning } from '../../engine/types';
 import { useLocalPitch } from '../../hooks/useLocalPitch';
+import { useVisualizationStore } from '../../stores/useVisualizationStore';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -33,6 +34,11 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, onClose }: 
   const [hits, setHits] = useState(0);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  // Ordem própria do braço: inverter aqui não mexe nos diagramas de acorde da cifra.
+  const bracoOrder = useVisualizationStore(state => state.bracoOrder);
+  const setBracoOrder = useVisualizationStore(state => state.setBracoOrder);
+  const rows = tuning.strings.map((open, index) => ({ open, index }));
+  if (bracoOrder === 'inverted') rows.reverse();
   const stable = useRef<{ since: number; last: number; note: number } | null>(null);
 
   const finished = step >= sequence.length;
@@ -149,7 +155,7 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, onClose }: 
             </tr>
           </thead>
           <tbody className="bg-[#8b5a2b]">
-            {tuning.strings.map((open, index) => (
+            {rows.map(({ open, index }) => (
               <tr key={index}>
                 {frets.map(fret => {
                   const midi = open + fret;
@@ -197,6 +203,8 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, onClose }: 
             </>
           )}
           <button type="button" className={button} onClick={() => restart(direction, pentatonic)}>{t('treinoEscala.reiniciar')}</button>
+          <button type="button" className={button} aria-pressed={bracoOrder === 'inverted'} title={t('treinoEscala.inverterBracoDica')}
+            onClick={() => setBracoOrder(bracoOrder === 'inverted' ? 'standard' : 'inverted')}>{t('treinoEscala.inverterBraco')}</button>
         </div>
       </div>
     </dialog>

@@ -55,23 +55,42 @@ describe('notação', () => {
 });
 
 describe('ordem das cordas', () => {
-  // null é o que dispara o onboarding: quem nunca escolheu precisa ser perguntado.
-  it('sem nada guardado, fica sem escolha', async () => {
+  it('sem nada guardado, as três começam no padrão', async () => {
     instalarLocalStorage();
-    expect((await visualizacao()).getState().stringOrder).toBeNull();
+    const estado = (await visualizacao()).getState();
+    expect([estado.stringOrder, estado.bracoOrder, estado.editorOrder]).toEqual(['standard', 'standard', 'standard']);
   });
 
-  it('lembra a escolha', async () => {
+  it('mantém a escolha antiga dos diagramas de acorde', async () => {
+    instalarLocalStorage({ viola_libre_string_order: 'inverted' });
+    const estado = (await visualizacao()).getState();
+    expect(estado.stringOrder).toBe('inverted');
+    expect(estado.bracoOrder).toBe('standard');
+    expect(estado.editorOrder).toBe('standard');
+  });
+
+  it('cada lugar guarda a sua ordem sem mexer nos outros', async () => {
     const dados = instalarLocalStorage();
-    (await visualizacao()).getState().setStringOrder('inverted');
-    expect(dados.get('viola_libre_string_order')).toBe('inverted');
+    const store = await visualizacao();
+    store.getState().setBracoOrder('inverted');
+    expect(store.getState().stringOrder).toBe('standard');
+    expect(store.getState().editorOrder).toBe('standard');
+    store.getState().setEditorOrder('inverted');
+    expect(store.getState().stringOrder).toBe('standard');
+    expect(dados.get('viola_libre_string_order_braco')).toBe('inverted');
+    expect(dados.get('viola_libre_string_order_editor')).toBe('inverted');
+    expect(dados.has('viola_libre_string_order')).toBe(false);
+
+    vi.resetModules();
+    const nova = (await visualizacao()).getState();
+    expect([nova.stringOrder, nova.bracoOrder, nova.editorOrder]).toEqual(['standard', 'inverted', 'inverted']);
   });
 
   it('storage bloqueado não derruba a carga', async () => {
     storageBloqueado();
     const store = await visualizacao();
-    expect(store.getState().stringOrder).toBeNull();
-    store.getState().setStringOrder('standard');
     expect(store.getState().stringOrder).toBe('standard');
+    store.getState().setStringOrder('inverted');
+    expect(store.getState().stringOrder).toBe('inverted');
   });
 });
