@@ -30,6 +30,7 @@ import {
   type ContentSegment,
 } from '../../engine/tabTransposer';
 import { formatCifraChordHtml, isChordLine, reflowCifraHtml } from '../../services/cifraUtils';
+import { sanitizeCifraHtml } from '../../services/sanitizeCifraHtml';
 import { prettifySlug } from '../../services/cifraFavorites';
 import { getPreferredInstrumentId } from '../../utils/instrumentPreference';
 import { useSeo, SITE_URL } from '../../hooks/useSeo';
@@ -1151,7 +1152,7 @@ export const CifraPrintPage: React.FC = () => {
                       className="cifra-viewer-content"
                       style={estiloTexto}
                       dangerouslySetInnerHTML={{
-                        __html: (colunasDaFolha[c] ?? []).map(i => blocos[i].html).join(''),
+                        __html: sanitizeCifraHtml((colunasDaFolha[c] ?? []).map(i => blocos[i].html).join('')),
                       }}
                     />
                   </div>

@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { Minus, Play, Plus } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { formatCifraChordHtml, reflowCifraHtml } from '../../../services/cifraUtils';
+import { sanitizeCifraHtml } from '../../../services/sanitizeCifraHtml';
 import { transposeChordString } from '../../../engine/chordCalculator';
 import type { AnaliseMashup, SecaoEmGraus } from '../../../engine/mashup';
 import type { BlocoCronometrado, FraseCronometrada } from '../../../engine/mashupSync';
@@ -39,7 +40,7 @@ function relogio(s: number): string {
  */
 function htmlDaSecao(secao: SecaoEmGraus, semitons: number): string {
   const texto = (secao.texto ?? []).join('\n');
-  return reflowCifraHtml(formatCifraChordHtml(texto, semitons), secao.linhaTexto ?? 0);
+  return sanitizeCifraHtml(reflowCifraHtml(formatCifraChordHtml(texto, semitons), secao.linhaTexto ?? 0));
 }
 
 /**

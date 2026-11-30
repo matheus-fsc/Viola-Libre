@@ -68,6 +68,7 @@ import { FolhaDoInstrumento } from './FolhaDoInstrumento';
 import { BarraDaLista } from './BarraDaLista';
 import { lerLista, posicaoNaLista } from '../../services/listaAberta';
 import { cifraTimingLines, formatCifraChordHtml, reflowCifraHtml } from '../../services/cifraUtils';
+import { sanitizeCifraHtml } from '../../services/sanitizeCifraHtml';
 import { acordesDaCifra, acordesDistintos } from '../../services/cifraChords';
 import { complexidadeHarmonica } from '../../engine/complexidadeHarmonica';
 import { SeloHarmonia } from './SeloHarmonia';
@@ -1935,7 +1936,7 @@ export const CifraViewer: React.FC = () => {
         return { type: 'tab' as const, content: seg.content, firstLine, lastLine };
       }
       // Mantém o mesmo objeto de HTML enquanto só o relógio muda, para preservar os nós destacados.
-      return { type: 'html' as const, markup: { __html: reflowCifraHtml(seg.content, firstLine) } };
+      return { type: 'html' as const, markup: { __html: sanitizeCifraHtml(reflowCifraHtml(seg.content, firstLine)) } };
     });
   }, [displayHtml, cifra]);
 
