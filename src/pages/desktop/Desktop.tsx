@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Music, Music2, Guitar, BookOpen, Ear, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings, Sparkles } from 'lucide-react';
+import { Music, Music2, Guitar, BookOpen, Ear, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings, Sparkles, AudioLines } from 'lucide-react';
 import { StarIcon } from '../../components/Icons';
 import { IconNotepad } from '../../components/FretboardDiagram';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -55,7 +55,7 @@ function useShortcuts(): Shortcut[] {
   const t = useT();
   // O atalho de cifras é o único com rótulo próprio: na área de trabalho ele é um VERBO
   // ("Explorar Cifras"), porque ali se está escolhendo o que abrir, e não lendo o nome de
-  // uma aba já aberta. Os outros oito repetem o rótulo da aba de propósito.
+  // uma aba já aberta.
   return [
     { to: '/cifras', label: t('desktop.explorarCifras'), shortLabel: t('abasCurtas.cifras'), icon: <Music /> },
     { to: '/cifras/gerar', label: t('gerar.atalho'), shortLabel: t('gerar.atalhoCurto'), icon: <Sparkles />, soNoComputador: true },
@@ -63,6 +63,7 @@ function useShortcuts(): Shortcut[] {
     { to: '/minhascifras', label: t('abas.minhascifras'), shortLabel: t('abasCurtas.minhascifras'), icon: <IconNotepad className="w-full h-full" /> },
     { to: '/chords', label: t('abas.chords'), shortLabel: t('abasCurtas.chords'), icon: <Guitar /> },
     { to: '/treinos', label: t('abas.train'), shortLabel: t('abasCurtas.train'), icon: <BookOpen /> },
+    { to: '/afinador', label: t('abas.afinador'), shortLabel: t('abas.afinador'), icon: <AudioLines />, faixaNoTelefone: true },
     { to: '/ouvido', label: t('abas.ear'), shortLabel: t('abasCurtas.ear'), icon: <Ear /> },
     { to: '/preferencias', label: t('abas.preferencias'), shortLabel: t('abasCurtas.preferencias'), icon: <Settings />, faixaNoTelefone: true },
     { to: '/termos', label: t('abas.termos'), shortLabel: t('abasCurtas.termos'), icon: <ScrollText /> },
