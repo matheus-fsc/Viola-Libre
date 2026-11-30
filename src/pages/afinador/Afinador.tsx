@@ -45,7 +45,7 @@ export function Afinador(props: Props) {
         onInstrumentChange={instrument => { setManualString(null); props.onInstrumentChange(instrument); }}
         onTuningChange={tuning => { setManualString(null); props.onTuningChange(tuning); }}
       />
-      <section className="bevel-out grid min-w-0 gap-4 bg-[#ece9d8] p-3 sm:p-4">
+      <section className="bevel-out order-first grid min-w-0 gap-4 bg-[#ece9d8] p-3 sm:p-4 lg:order-none">
         <MicrophoneControl {...microphone} />
         <div className="bevel-in grid min-w-0 gap-2 bg-white p-3 text-center">
           <p className="text-xs text-gray-700">{t('afinador.toqueUmaCorda')}</p>
