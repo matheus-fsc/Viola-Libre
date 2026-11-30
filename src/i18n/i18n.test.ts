@@ -135,6 +135,8 @@ describe('dicionários', () => {
       'musica.descOriginal',
       // O solfejo brasileiro acompanha o nome MIDI mesmo quando a interface usa inglês.
       'melody.do', 'melody.re', 'melody.mi', 'melody.fa', 'melody.sol', 'melody.la', 'melody.si',
+      // «Solo» e «Combo» são a mesma palavra em português e em inglês.
+      'treinoEscala.solo', 'treinoEscala.combo',
     ]);
     for (const chave of Object.keys(PT)) {
       if (iguaisDePropósito.has(chave)) continue;
