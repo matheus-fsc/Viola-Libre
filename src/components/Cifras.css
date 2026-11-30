@@ -57,6 +57,14 @@
 }
 
 /* A faixa mais forte indica a linha atual sem mudar as medidas do bloco instrumental. */
+/* O acorde que está soando agora: cor diferente da linha (roxa), sem mudar a medida do texto. */
+.cifra-viewer-content .cifra-chord-playing {
+  background-color: #ffd54a;
+  color: #000;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #c9a400;
+}
+
 .cifra-chord-line-playing {
   background-color: var(--color-purple-300);
   box-shadow: inset 4px 0 var(--color-purple-800);
