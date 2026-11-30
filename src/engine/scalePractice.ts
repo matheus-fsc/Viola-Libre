@@ -44,3 +44,13 @@ export function matchesPracticeNote(midi: number, target: number): boolean {
   return pitchClass(nearest) === pitchClass(target) &&
     Math.abs(midi - nearest) * 100 <= PITCH_TOLERANCE_CENTS;
 }
+
+// Lado bemol do ciclo das quintas: F, Bb, Eb, Ab e Db maiores (e as relativas menores).
+const FLAT_MAJOR_KEYS = new Set([5, 10, 3, 8, 1]);
+
+/** Diz se o tom escreve as notas com bemol (Ré menor usa Bb, não A#). */
+export function keyUsesFlats(tonic: number, minor: boolean, keyName = ''): boolean {
+  if (/^[A-G]b/.test(keyName)) return true;
+  if (/^[A-G]#/.test(keyName)) return false;
+  return FLAT_MAJOR_KEYS.has(pitchClass(tonic + (minor ? 3 : 0)));
+}

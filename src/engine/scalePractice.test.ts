@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { matchesPracticeNote, pitchClass, PRACTICE_FRETS, practiceSequence, scaleIntervals } from './scalePractice';
+import {
+  keyUsesFlats, matchesPracticeNote, pitchClass, PRACTICE_FRETS, practiceSequence, scaleIntervals,
+} from './scalePractice';
 import { PRESET_INSTRUMENTS } from './tunings';
 
 describe('treino de escala', () => {
@@ -36,3 +38,13 @@ describe('treino de escala', () => {
     expect(matchesPracticeNote(58, 57)).toBe(false);
   });
 });
+
+describe('keyUsesFlats', () => {
+  it.each([
+    [2, true, 'Dm', true], [5, false, 'F', true], [10, false, 'Bb', true], [7, true, 'Gm', true],
+    [9, true, 'Am', false], [7, false, 'G', false], [1, false, 'C#', false], [1, false, 'Db', true], [6, true, 'F#m', false],
+  ])('tônica %i, menor %s (%s) usa bemol: %s', (tonic, minor, name, expected) => {
+    expect(keyUsesFlats(tonic, minor, name)).toBe(expected);
+  });
+});
+

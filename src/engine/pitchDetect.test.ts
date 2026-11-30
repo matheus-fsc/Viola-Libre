@@ -9,10 +9,10 @@ function signal(sampleRate: number, frequency: number, harmonics = [0.4]) {
 }
 
 describe('detectPitch', () => {
-  it.each([30.87, 82.41, 110, 440, 1318.51])('mede uma senoide de %s Hz', frequency => {
+  it.each([30.87, 82.41, 110, 146.83, 440, 587.33, 659.26, 880, 1318.51])('mede uma senoide de %s Hz', frequency => {
     const result = detectPitch(signal(48000, frequency), 48000);
     expect(result).not.toBeNull();
-    expect(Math.abs(frequencyToMidi(result!) - frequencyToMidi(frequency)) * 100).toBeLessThan(8);
+    expect(Math.abs(frequencyToMidi(result!) - frequencyToMidi(frequency)) * 100).toBeLessThan(1);
   });
 
   it.each([44100, 48000])('encontra a fundamental com harmônicos mais fortes a %s Hz', sampleRate => {
