@@ -70,6 +70,7 @@ export const en: Dicionario = {
   },
 
   abas: {
+    afinador: 'Tuner',
     desktop: 'Viola Libre',
     cifras: 'Explore Charts',
     minhascifras: 'My Charts',
@@ -97,6 +98,10 @@ export const en: Dicionario = {
   },
 
   seo: {
+    afinador: {
+      title: 'Instrument tuner',
+      description: 'Tune your instrument strings with your microphone and play a reference tone.',
+    },
     desktop: {
       title: 'Viola Libre',
       description:
@@ -639,6 +644,8 @@ export const en: Dicionario = {
   },
 
   acordes: {
+    rotuloPar: 'Course {numero}',
+    rotuloCorda: 'String {numero}',
     abafamentoInternoAviso: 'Inner muting',
     tabRotulo: 'Tab',
     tabNaoReconhecida: 'not recognized',
@@ -1054,6 +1061,7 @@ export const en: Dicionario = {
     priv2i5: 'temporary search caches, so the site does not repeat requests to the server;',
     priv2i6: 'the anonymous identifier described in item 3.',
     priv2b: 'None of this is advertising, and none of it identifies you as a person.',
+    privMicrofone: 'The tuner and scale practice use your microphone only after you give permission. Your browser processes audio on your device without recording it. Audio, detected pitches, results, and usage events from these tools stay on your device and are never sent to a server.',
     privSec3: 'The anonymous identifier',
     priv3aAntes: 'So that your favorites survive a page reload and can be recognized by the server, the site generates a',
     priv3aForte: 'random identifier',
@@ -1145,6 +1153,47 @@ export const en: Dicionario = {
     agradAntes: 'To the tradition of the viola caipira, and to everyone who kept it alive without waiting for any website.',
     voltarDica: 'Back to the desktop',
     ultimaAtualizacao: 'Last updated: {data}',
+  },
+
+  microfone: {
+    ativar: 'Enable microphone',
+    pausar: 'Pause microphone',
+    requesting: 'Waiting for microphone permission…',
+    listening: 'Microphone active',
+    denied: 'Permission denied. Check microphone access in your browser settings.',
+    unavailable: 'Microphone unavailable. Make sure a microphone is connected and the page uses a secure connection.',
+    ouvir: 'Play note',
+  },
+
+  afinador: {
+    toqueUmaCorda: 'Play one string at a time.',
+    corda: '{numero} · {nota}',
+    cordaAlvo: 'Target string',
+    automatica: 'Automatic',
+    maisProxima: 'Closest string: {corda}',
+    hertz: '{valor} Hz',
+    cents: '{valor} cents',
+  },
+
+  treinoEscala: {
+    titulo: 'Practice scale',
+    semTom: 'Practice is available once the song key is identified.',
+    tomAfinacao: '{tom} · {afinacao}',
+    maior: 'Major',
+    menor: 'Natural minor',
+    pentatonica: 'Pentatonic',
+    ordem: 'Note order',
+    ascending: 'Ascending',
+    descending: 'Descending',
+    random: 'Random',
+    alvo: 'Target note: {nota} ({atual}/{total})',
+    concluido: 'Exercise complete',
+    braco: 'Fingerboard up to fret 12',
+    alvoBraco: 'Target note. ',
+    cordaBraco: 'String {numero}: ',
+    placar: 'Microphone hits: {acertos} · Time: {tempo} s',
+    proxima: 'Next note',
+    reiniciar: 'Restart',
   },
 
   treinos: {
