@@ -2062,12 +2062,21 @@ export const CifraViewer: React.FC = () => {
     });
   }, [voicingFilter, allVoicings, variationIndices, currentChords, lockedVariations, excludedFromFilter]);
 
+  // Desenhos da gravação só valem no tom original e na afinação em que foram escolhidos.
+  const recordingShapes = useMemo(() => {
+    const shapes = timingMedia?.chordShapes;
+    if (!shapes || transposeOffset !== 0) return undefined;
+    const same = (t: number[]) => t.length === currentTuning.strings.length && t.every((n, i) => n === currentTuning.strings[i]);
+    const out: Record<string, number[]> = {};
+    for (const s of shapes) if (same(s.tuning)) out[s.chord] = s.frets;
+    return Object.keys(out).length ? out : undefined;
+  }, [timingMedia?.chordShapes, transposeOffset, currentTuning]);
   const chordVoicingContext: ChordVoicingContext = useMemo(() => ({
     chordNames: currentChords, displayedVoicings, instrumentId: currentInst.id, tuning: currentTuning,
     songSlug, rankings: chordRankingsById, favorites: favoritesById, orderMode: voicingOrderMode,
-    variations: variationIndices, locked: lockedVariations, custom: customVoicings,
+    variations: variationIndices, locked: lockedVariations, custom: customVoicings, recording: recordingShapes,
   }), [currentChords, displayedVoicings, currentInst.id, currentTuning, songSlug,
-    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings]);
+    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings, recordingShapes]);
   const syncedVoicings: Record<string, Voicing | null> = {};
   if (autoScroll && showSyncedChords) {
     for (const chord of [chordStrip.previous, chordStrip.current, chordStrip.next]) {
@@ -2079,7 +2088,9 @@ export const CifraViewer: React.FC = () => {
 
   const lyricsVoicings: Voicing[] = lyricsPopup ? (() => {
     const cidx = currentChords.indexOf(lyricsPopup.chord);
-    if (cidx >= 0) return displayedVoicings[cidx] ?? [];
+    // A mesma ordem dos diagramas de cima (gravação, favoritos, curadoria): o índice da
+    // variação é compartilhado, então as duas listas precisam ser a mesma.
+    if (cidx >= 0) return displayedChordVoicing(lyricsPopup.chord, chordVoicingContext).voicings;
     try {
       const { root, suffix, bass } = parseChordString(lyricsPopup.chord);
       if (!root) return [];
@@ -3188,8 +3199,15 @@ export const CifraViewer: React.FC = () => {
                   }
                 };
 
+                const asRecorded = !!bestVoicing && !!recordingShapes?.[chordName]
+                  && recordingShapes[chordName].join(',') === bestVoicing.frets.join(',');
                 return (
                   <div key={idx} className="bg-white bevel-in p-0.5 sm:p-1 flex flex-col items-center shrink-0 min-w-[56px] sm:min-w-[70px]">
+                    {asRecorded && (
+                      <span className="text-[9px] leading-none font-bold text-[var(--color-winxp-green)] mb-0.5" title={t('cifra.comoNaGravacaoDica')}>
+                        {t('cifra.comoNaGravacao')}
+                      </span>
+                    )}
                     {bestVoicing ? (
                       <FretboardDiagram
                         voicing={bestVoicing}

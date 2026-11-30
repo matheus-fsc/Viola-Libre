@@ -94,7 +94,7 @@ describe('pontuação em linhas de acordes', () => {
     const source = '(Am)  <b>Em7*</b>\n|Am|G|\n<b>Am</b> Por----que';
     expect(formatCifraChordHtml(source, 2)).toBe('(<b>Bm</b>)  <b>F#m7</b>*\n|<b>Bm</b>|<b>A</b>|\n<b>Bm</b> Por----que');
     expect(acordesDaCifra(source)).toEqual(['Am', 'Em7', 'Am', 'G', 'Am']);
-    expect(reflowCifraHtml('|Am|G|')).toBe('<div class="cifra-line">|<b>Am</b>|<b>G</b>|</div>');
+    expect(reflowCifraHtml('|Am|G|')).toBe('<div class="cifra-line cifra-line-chords">|<b>Am</b>|<b>G</b>|</div>');
     expect(formatCifraChordHtml('<b>A7m</b>', 2)).toBe('<b>B7m</b>');
     expect(formatCifraChordHtml('<b>Am&#x27;</b><br>|Am|', 2)).toBe("<b>Bm</b>'<br>|<b>Bm</b>|");
   });
