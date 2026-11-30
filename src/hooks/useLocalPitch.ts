@@ -39,9 +39,13 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
   }, [releaseCapture, releaseReference, sampleHandler]);
 
   useEffect(() => {
+    // O microfone só fica ligado com a tela à vista: trocar de aba ou de app desliga.
+    const hidden = () => { if (document.visibilityState === 'hidden' && active.current) stop(); };
     window.addEventListener('pagehide', stop);
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('pagehide', stop);
+      document.removeEventListener('visibilitychange', hidden);
       releaseCapture();
       releaseReference();
     };
