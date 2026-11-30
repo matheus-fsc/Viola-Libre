@@ -111,29 +111,38 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
     }
   };
 
-  const playReference = (frequency: number) => {
+  /** Toca uma nota ou uma sequência (o trecho inteiro) num único contexto de áudio. */
+  const playReference = (frequency: number | readonly number[], noteSeconds = 0.8) => {
     releaseReference();
     if (typeof AudioContext === 'undefined') return;
+    const frequencies = typeof frequency === 'number' ? [frequency] : frequency;
+    if (!frequencies.length) return;
     try {
       const context = new AudioContext();
       referenceContext.current = context;
-      const oscillator = context.createOscillator();
       const gain = context.createGain();
+      gain.connect(context.destination);
       const now = context.currentTime;
-      const end = now + 0.8;
-      oscillator.frequency.value = frequency;
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
-      gain.gain.setValueAtTime(0.22, end - 0.08);
-      gain.gain.linearRampToValueAtTime(0, end);
-      oscillator.connect(gain).connect(context.destination);
-      oscillator.onended = () => {
+      let last: OscillatorNode | null = null;
+      frequencies.forEach((value, index) => {
+        const begin = now + index * noteSeconds;
+        const end = begin + noteSeconds * 0.92;
+        const oscillator = context.createOscillator();
+        oscillator.frequency.value = value;
+        gain.gain.setValueAtTime(0, begin);
+        gain.gain.linearRampToValueAtTime(0.22, begin + 0.02);
+        gain.gain.setValueAtTime(0.22, end - 0.06);
+        gain.gain.linearRampToValueAtTime(0, end);
+        oscillator.connect(gain);
+        oscillator.start(begin);
+        oscillator.stop(end);
+        last = oscillator;
+      });
+      (last as OscillatorNode | null)!.onended = () => {
         if (referenceContext.current !== context) return;
         suppressUntil.current = performance.now() + 220;
         releaseReference();
       };
-      oscillator.start(now);
-      oscillator.stop(end);
       void context.resume().catch(() => {
         if (referenceContext.current === context) releaseReference();
       });
