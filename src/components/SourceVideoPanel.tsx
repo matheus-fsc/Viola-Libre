@@ -40,6 +40,8 @@ interface SourceVideoPanelProps {
   onDurationDetected(seconds: number): void;
   onPlayingClockChange(clock: SourceVideoClock | null): void;
   onSeekReady?(seek: ((time: number) => void) | null): void;
+  /** Tocar e pausar a gravação de fora do painel (o "Pausar" da rolagem segura o vídeo junto). */
+  onPlaybackReady?(controls: { play(): void; pause(): void } | null): void;
 }
 
 /**
@@ -59,7 +61,7 @@ interface SourceVideoPanelProps {
  * reprodução ao encolher.
  */
 export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
-  videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady,
+  videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
 }) => {
   const t = useT();
   const [mobile] = useState(getIsMobile);
@@ -91,6 +93,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   // nova referência a cada render destrua e recrie o player no meio da música.
   const onDurationRef = useLatest(onDurationDetected);
   const onSeekReadyRef = useLatest(onSeekReady);
+  const onPlaybackReadyRef = useLatest(onPlaybackReady);
   const audioStartRef = useLatest(audioStart);
   const autoPlayRef = useLatest(autoPlay);
 
@@ -117,6 +120,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
 
     let cancelled = false;
     const notifySeekReady = onSeekReadyRef.current;
+    const notifyPlayback = onPlaybackReadyRef.current;
     // O YT.Player SUBSTITUI pelo <iframe> o elemento que recebe. Entregamos um nó
     // criado à mão para que o React nunca tente remover um filho que o YouTube já
     // trocou por outro; o wrapper continua sendo o único nó que o React governa.
@@ -143,6 +147,10 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
               }
               // Buscar pausado precisa do mesmo relógio de cortes sem iniciar a reprodução.
               notifySeekReady?.(seekCutTime);
+              notifyPlayback?.({
+                play: () => playerRef.current?.playVideo(),
+                pause: () => playerRef.current?.pauseVideo(),
+              });
               const dur = Math.round(playerRef.current?.getDuration() ?? 0);
               if (dur > 0) onDurationRef.current(dur);
             },
@@ -166,19 +174,25 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     return () => {
       cancelled = true;
       notifySeekReady?.(null);
+      notifyPlayback?.(null);
       onPlayingClockChange(null);
       try { playerRef.current?.destroy(); } catch { /* o player pode já ter sumido */ }
       playerRef.current = null;
       wrap.replaceChildren();
     };
     // onDurationRef vem do useLatest, identidade fixa: não recria o player.
-  }, [mediaType, videoId, ytAllowed, onDurationRef, audioStartRef, autoPlayRef, onPlayingClockChange, onSeekReadyRef, seekCutTime, cuts, sampleTime]);
+  }, [mediaType, videoId, ytAllowed, onDurationRef, audioStartRef, autoPlayRef, onPlayingClockChange, onSeekReadyRef, onPlaybackReadyRef, seekCutTime, cuts, sampleTime]);
 
   useEffect(() => {
     if (mediaType !== 'audio') return;
+    const notifyPlayback = onPlaybackReadyRef.current;
+    notifyPlayback?.({
+      play: () => { void audioRef.current?.play().catch(() => {}); },
+      pause: () => audioRef.current?.pause(),
+    });
     // Ao fechar o áudio, remove o relógio para a cifra não consultar um elemento desmontado.
-    return () => onPlayingClockChange(null);
-  }, [mediaType, onPlayingClockChange]);
+    return () => { onPlayingClockChange(null); notifyPlayback?.(null); };
+  }, [mediaType, onPlayingClockChange, onPlaybackReadyRef]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
