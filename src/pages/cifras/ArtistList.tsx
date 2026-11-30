@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tSeo, useT } from '../../i18n';
 import { InfiniteLoader } from '../../components/InfiniteLoader';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Flame, Heart, FileText, Mic2, Music, Guitar, TrendingUp } from 'lucide-react';
+import { Flame, Heart, FileText, Mic2, Music, Guitar, TrendingUp, Sparkles } from 'lucide-react';
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
 import { useSeo } from '../../hooks/useSeo';
 import { useMaisBuscadas } from '../../hooks/useMaisBuscadas';
@@ -541,6 +541,10 @@ export const ArtistList: React.FC = () => {
       {/* p-2 no celular: largura de leitura é o recurso escasso ali, e 16px de cada lado
           saem caros num aparelho de 360px. */}
       <div className="flex-1 bevel-in bg-white p-2 md:p-4 overflow-y-auto flex flex-col retro-scrollbar">
+        {/* Porta de entrada do "gerar de um vídeo": para a música que o acervo não tem. */}
+        <Link to="/cifras/gerar" className="self-start mb-2 inline-flex items-center gap-1 text-[11px] text-[var(--color-winxp-blue)] underline">
+          <Sparkles size={12} aria-hidden="true" />{t('gerar.entrada')}
+        </Link>
         {/* Filtros e Tabs Rápidas */}
         {/* Artistas <-> Músicas preservam a consulta digitada: digitar um nome e querer vê-lo
             como música é o gesto natural, e limpar o campo ali obrigava a redigitar.
@@ -763,9 +767,20 @@ export const ArtistList: React.FC = () => {
                     </Link>
                   ))}
                   {songResults.length === 0 && search.length >= 2 && (
-                    <div className="text-center text-sm text-gray-500 py-8">
+                    <div className="text-center text-sm text-gray-500 py-8 flex flex-col items-center gap-3">
                       {t('explorador.nenhumaMusica', { termo: search })}
+                      {/* Reserva: a música pode existir no YouTube e virar uma versão (Automático). */}
+                      <Link to={`/cifras/gerar?q=${encodeURIComponent(search.trim())}`}
+                            className="bevel-out bg-[#316ac5] text-white px-3 py-1.5 font-bold text-xs inline-flex items-center gap-1 no-underline hover:brightness-110">
+                        <Sparkles size={14} aria-hidden="true" />{t('gerar.foraDoAcervo', { termo: search.trim() })}
+                      </Link>
                     </div>
+                  )}
+                  {songResults.length > 0 && search.length >= 2 && (
+                    <Link to={`/cifras/gerar?q=${encodeURIComponent(search.trim())}`}
+                          className="self-start mt-2 text-[11px] text-[var(--color-winxp-blue)] underline inline-flex items-center gap-1">
+                      <Sparkles size={12} aria-hidden="true" />{t('gerar.outraGravacao')}
+                    </Link>
                   )}
 
                   <InfiniteLoader

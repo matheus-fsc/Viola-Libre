@@ -37,6 +37,14 @@ export default defineConfig(({ mode, command }) => {
     ],
     server: {
       proxy: {
+        // Só no dev: manda o "gerar de um vídeo" para outro servidor (o protótipo local
+        // com GPU) enquanto o resto do site segue na API normal.
+        // Só no dev: o "gerar de um vídeo" e as versões (Automático) que ele cria vêm de
+        // outro servidor (o protótipo local com GPU); o resto do acervo segue na API normal.
+        ...(env.VITE_DEV_GERAR_URL ? {
+          '/api/gerar': { target: env.VITE_DEV_GERAR_URL, changeOrigin: true },
+          '^/api/(cifra|timings)/.*-automatico-[0-9a-f]{6}': { target: env.VITE_DEV_GERAR_URL, changeOrigin: true },
+        } : {}),
         '/api': {
           target: env.VITE_API_BASE_URL || 'http://localhost:8000',
           changeOrigin: true,
