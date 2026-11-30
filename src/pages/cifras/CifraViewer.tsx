@@ -1712,6 +1712,21 @@ export const CifraViewer: React.FC = () => {
     return () => row?.classList.remove('cifra-chord-line-playing');
   }, [activeChordLine, displayHtml, showTabs, geometryToken]);
 
+  // O acorde que está soando, dentro da linha: a frase fica roxa e o acorde ganha outra
+  // cor, para quem toca saber em que ponto da linha está. Vale nas linhas de acordes sobre
+  // a letra e nas de compassos (versão Automático).
+  const currentChordLine = chordStrip.current?.lineIndex;
+  const currentChordIndex = chordStrip.current?.chordIndex;
+  useLayoutEffect(() => {
+    if (!autoScroll || currentChordLine === undefined || currentChordIndex === undefined) return;
+    const row = contentRef.current?.querySelector<HTMLElement>(`[data-timing-chord="${currentChordLine}"], [data-timing-line="${currentChordLine}"]`);
+    // Num par acorde+letra os acordes ficam em .cifra-word-chord; numa linha só de acordes, direto.
+    const chords = row ? Array.from(row.querySelectorAll<HTMLElement>('.cifra-word-chord b, b')).filter((el, i, all) => all.indexOf(el) === i) : [];
+    const chord = chords[currentChordIndex];
+    chord?.classList.add('cifra-chord-playing');
+    return () => chord?.classList.remove('cifra-chord-playing');
+  }, [autoScroll, currentChordLine, currentChordIndex, displayHtml, showTabs, geometryToken]);
+
   // Split displayHtml into html/tab segments for the tab transposer
   const cifraSegments = useMemo(() => {
     if (!cifra) return [];
