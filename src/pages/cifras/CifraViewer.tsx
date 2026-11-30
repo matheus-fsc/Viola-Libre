@@ -80,7 +80,7 @@ import { CountInIndicator, PulseDisplay } from './BeatIndicators';
 import { trustedBeats, countInAtTime, pulseAtTime } from '../../engine/scrollTimeline';
 import { ScrollTimelineBar } from './ScrollTimelineBar';
 import { SyncedChordsPanel } from './SyncedChordsPanel';
-import { buildChordTimeline, chordStripAtTime, type TimedChord } from '../../engine/upcomingChords';
+import { buildChordTimeline, chordStripAtTime, type TimedChord, buildChordSlots, chordSlotAtTime } from '../../engine/upcomingChords';
 import { displayedChordVoicing, type ChordVoicingContext } from '../../services/displayedChordVoicing';
 import { InstrumentalIndicator } from '../../components/timing/InstrumentalIndicator';
 import { getRepeatRanges, repeatPassAtTime, type RepeatRange } from '../../engine/repeatRanges';
@@ -721,8 +721,19 @@ export const CifraViewer: React.FC = () => {
     if (row) window.scrollBy(0, row.getBoundingClientRect().top - position.top);
   }, [showTabs]);
 
+  // Tocar e pausar o vídeo junto com a rolagem; e onde parar para continuar dali.
+  const videoControlsRef = useRef<{ play(): void; pause(): void } | null>(null);
+  const resumeRef = useRef(false);
+  const handleVideoPlaybackReady = useCallback((controls: { play(): void; pause(): void } | null) => {
+    videoControlsRef.current = controls;
+  }, []);
+
   const pauseScroll = useCallback(() => {
     if (tabsForcedHidden && prefersTabs) rememberTabPosition();
+    // Parar a rolagem e deixar o vídeo tocando descasava os dois; o tempo do vídeo pausado
+    // é o ponto de onde a rolagem continua.
+    videoControlsRef.current?.pause();
+    resumeRef.current = true;
     setAutoScroll(false);
   }, [prefersTabs, rememberTabPosition, tabsForcedHidden]);
 
@@ -748,6 +759,7 @@ export const CifraViewer: React.FC = () => {
   const openScrollChooser = useCallback(async (switching: boolean) => {
     if (!songSlug || !cifra || scrollRequestRef.current) return;
     if (switching && autoScroll) pauseScroll();
+    resumeRef.current = false;  // outra escolha de timing começa do zero
     const request = new AbortController();
     scrollRequestRef.current = request;
     const bestRequest = bestTimingRequestRef.current;
@@ -806,9 +818,14 @@ export const CifraViewer: React.FC = () => {
     if (scrollRequestRef.current) return;
     setFolhaAberta(null);
     if (autoScroll) pauseScroll();
+    else if (resumeRef.current && (scrollChoice || previewTiming)) {
+      // Continuar: o mesmo timing, do ponto em que parou, sem perguntar de novo.
+      startScroll(scrollChoice ?? null);
+      videoControlsRef.current?.play();
+    }
     else if (previewTiming) startScroll(null);
     else void openScrollChooser(false);
-  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, startScroll]);
+  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, scrollChoice, startScroll]);
 
   const handleVideoClock = useCallback((clock: SourceVideoClock | null) => {
     videoClockRef.current = clock;
@@ -1715,8 +1732,11 @@ export const CifraViewer: React.FC = () => {
   // O acorde que está soando, dentro da linha: a frase fica roxa e o acorde ganha outra
   // cor, para quem toca saber em que ponto da linha está. Vale nas linhas de acordes sobre
   // a letra e nas de compassos (versão Automático).
-  const currentChordLine = chordStrip.current?.lineIndex;
-  const currentChordIndex = chordStrip.current?.chordIndex;
+  const chordSlots = useMemo(() => buildChordSlots(scrollTimeline, syncedChordLines, timingMedia?.chordTimes),
+    [scrollTimeline, syncedChordLines, timingMedia?.chordTimes]);
+  const currentSlot = chordSlotAtTime(chordSlots, elapsedDisplay);
+  const currentChordLine = currentSlot?.lineIndex;
+  const currentChordIndex = currentSlot?.chordIndex;
   useLayoutEffect(() => {
     if (!autoScroll || currentChordLine === undefined || currentChordIndex === undefined) return;
     const row = contentRef.current?.querySelector<HTMLElement>(`[data-timing-chord="${currentChordLine}"], [data-timing-line="${currentChordLine}"]`);
@@ -3380,6 +3400,7 @@ export const CifraViewer: React.FC = () => {
           audioStart={timingMedia?.audioStart}
           cuts={timingMedia?.cuts}
           autoPlay={trainingPlayback}
+          onPlaybackReady={handleVideoPlaybackReady}
           compact={isMobile && trainingPlayback}
           mediaType={videoTiming?.mediaType === 'audio' && videoTiming.mediaUrl?.trim() ? 'audio' : 'youtube'}
           videoUrl={sourceVideoUrl}
