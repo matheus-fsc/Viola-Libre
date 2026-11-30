@@ -698,7 +698,7 @@ export const en: Dicionario = {
     limparSelecao: 'Clear the chord selection',
     configuracaoInstrumento: 'Instrument setup',
     afinacao: 'Tuning:',
-    ajusteFinoCordas: 'Fine tuning of the strings (courses):',
+    ajusteFinoCordas: 'Fine tuning of the strings:',
     dicaSetas: 'Tip: use the arrows to build alternative tunings on the spot.',
     dicionarioInverso: 'Reverse dictionary (click the neck)',
     todosOsGraus: 'Every degree present',
