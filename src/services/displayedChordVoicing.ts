@@ -17,6 +17,8 @@ export interface ChordVoicingContext {
   variations: Record<string, number>;
   locked: Record<string, number>;
   custom: Record<string, number[]>;
+  /** Desenho que soa como a gravação, por acorde; já filtrado pela afinação e pelo tom. */
+  recording?: Record<string, number[]>;
 }
 
 /** Grade e transporte precisam resolver a mesma escolha, inclusive quando a grafia muda. */
@@ -33,7 +35,9 @@ export function displayedChordVoicing(name: string, context: ChordVoicingContext
   const validShape = (frets: number[]) => frets.length === context.tuning.strings.length;
   const voicings = index < 0 ? [] : applyCurationOrder(
     (context.displayedVoicings[index] ?? []).filter(v => validShape(v.frets)),
-    frontShapesFor(context.orderMode, popularList, curatedList).filter(validShape),
+    // O desenho da gravação vem antes dos favoritos e da curadoria: é o que soa no vídeo.
+    [...(context.recording?.[chordName] ? [context.recording[chordName]] : []),
+      ...frontShapesFor(context.orderMode, popularList, curatedList)].filter(validShape),
     frets => buildVoicingFromFrets(frets, context.tuning, false),
   );
   const rawIdx = context.variations[chordName] ?? 0;

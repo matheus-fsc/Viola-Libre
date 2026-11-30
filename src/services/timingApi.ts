@@ -200,6 +200,7 @@ export interface TimingContribution extends BeatGrid {
   phrases: TimingPhrase[];
   chordTimes?: TimingChordTime[];
   melody?: TimingMelody;
+  chordShapes?: RecordingChordShape[];
   recordingTranspose?: RecordingTranspose;
   sections: TimingSection[];
   markers: TimingMarker[];
@@ -235,8 +236,9 @@ export interface TimingSubmitPayload extends BeatGrid {
 
 export type MediaType = 'youtube' | 'audio' | 'other' | null;
 
-type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'melody' | 'recordingTranspose'>> & {
+type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'chordShapes' | 'melody' | 'recordingTranspose'>> & {
   chordTimes?: unknown;
+  chordShapes?: unknown;
   melody?: unknown;
   recordingTranspose?: unknown;
   loops?: (Omit<TimingLoop, 'occurrences'> & { occurrences?: unknown })[];
@@ -258,6 +260,29 @@ export function normalizeLoopOccurrences(raw: unknown): TimingOccurrence[] {
       && typeof endTime === 'number' && Number.isFinite(endTime) && endTime > startTime;
   });
   return occurrences.sort((a, b) => a.startTime - b.startTime);
+}
+
+/**
+ * Desenho de acorde que soa como a gravação (versões "Automático"): as notas que o violão
+ * e o baixo da gravação tocam enquanto o acorde soa, escolhidas entre os desenhos tocáveis.
+ * `frets` segue o motor do site (-1 = corda muda); `tuning` são as alturas MIDI das cordas
+ * soltas para as quais o desenho foi escolhido (só vale nessa afinação).
+ */
+export interface RecordingChordShape {
+  chord: string;
+  frets: number[];
+  tuning: number[];
+  explained: number;
+}
+
+export function normalizeChordShapes(raw: unknown): RecordingChordShape[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ok = (x: unknown) => Array.isArray(x) && x.every(n => Number.isInteger(n));
+  const shapes = raw.filter((s): s is RecordingChordShape => !!s && typeof s === 'object'
+    && typeof (s as RecordingChordShape).chord === 'string' && ok((s as RecordingChordShape).frets)
+    && ok((s as RecordingChordShape).tuning) && (s as RecordingChordShape).frets.length === (s as RecordingChordShape).tuning.length)
+    .map(({ chord, frets, tuning, explained }) => ({ chord, frets, tuning, explained: Number(explained) || 0 }));
+  return shapes.length ? shapes : undefined;
 }
 
 export function normalizeChordTimes(raw: unknown): TimingChordTime[] | undefined {
@@ -287,6 +312,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
     source = 'manual', reviewed, reviewedFrom = raw.reviewed_from,
   } = raw;
   const chordTimes = normalizeChordTimes(raw.chordTimes);
+  const chordShapes = normalizeChordShapes(raw.chordShapes);
   const melody = normalizeMelody(raw.melody);
   const recordingTranspose = normalizeRecordingTranspose(raw.recordingTranspose);
   let phrases = raw.phrases;
@@ -307,6 +333,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
     ...(raw.cuts != null && { cuts: normalizeCuts(raw.cuts) }),
     ...(raw.audioStart != null && { audioStart: raw.audioStart }),
     ...(chordTimes && { chordTimes }),
+    ...(chordShapes && { chordShapes }),
     ...(melody && { melody }),
     ...(recordingTranspose && { recordingTranspose }),
     loops: (raw.loops ?? []).map(({ occurrences: rawOccurrences, ...loop }) => {

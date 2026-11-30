@@ -1,6 +1,8 @@
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
 import { SyncedMelody } from './SyncedMelody';
+import { ScrollCue, type ScrollCueState } from './ScrollCue';
+import { ELASTIC_MS, elasticScrollY, scrollCueMode, scrollCuePull } from '../../engine/scrollGesture';
 import { MELODY_VIEW_KEY, readMelodyView, type MelodyView } from '../../engine/melodyView';
 import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
@@ -78,7 +80,7 @@ import { CountInIndicator, PulseDisplay } from './BeatIndicators';
 import { trustedBeats, countInAtTime, pulseAtTime } from '../../engine/scrollTimeline';
 import { ScrollTimelineBar } from './ScrollTimelineBar';
 import { SyncedChordsPanel } from './SyncedChordsPanel';
-import { buildChordTimeline, chordStripAtTime, type TimedChord } from '../../engine/upcomingChords';
+import { buildChordTimeline, chordStripAtTime, type TimedChord, buildChordSlots, chordSlotAtTime } from '../../engine/upcomingChords';
 import { displayedChordVoicing, type ChordVoicingContext } from '../../services/displayedChordVoicing';
 import { InstrumentalIndicator } from '../../components/timing/InstrumentalIndicator';
 import { getRepeatRanges, repeatPassAtTime, type RepeatRange } from '../../engine/repeatRanges';
@@ -134,6 +136,12 @@ const USER_SCROLL_EPS = 2;
 const SETTLE_MS = 900;
 // No modo por linha a rolagem é nativa: a música só segue depois que a inércia para.
 const LINE_SETTLE_MS = 450;
+// Tempo para desistir do salto depois do encaixe.
+const UNDO_MS = 4000;
+// Inércia: prazo para a página começar a andar depois que o dedo saiu; andando, ele se renova.
+const TOUCH_INERTIA_MS = 700;
+// Arredondamento do navegador ao devolver a posição que nós mesmos escrevemos.
+const LINE_SCROLL_EPS = 2;
 const LINE_TRANSITION_MS = 450;
 const LINE_REPEAT_MS = 1500;
 const LINE_HIGHLIGHT = 'cifra-line-playing';
@@ -444,6 +452,7 @@ export const CifraViewer: React.FC = () => {
   // Refs
   const pageRef = useRef<HTMLDivElement>(null);
   const touchHeldRef = useRef(false);
+  const lastTouchRef = useRef(-Infinity);
   const contentRef = useRef<HTMLDivElement>(null);
   const bestTimingRequestRef = useRef<Promise<TimingContribution | null> | null>(null);
   const scrollRequestRef = useRef<AbortController | null>(null);
@@ -456,7 +465,12 @@ export const CifraViewer: React.FC = () => {
   const chordMapRef = useRef<Array<{ chordY: number; time: number }>>([]);
   const lineMapRef = useRef<ViewerLineAnchor[]>([]);
   const mappedTimingRef = useRef<TimingContribution | null>(null);
-  const lineMotionRef = useRef<{ from: number; to: number; start: number } | null>(null);
+  const lineMotionRef = useRef<{ from: number; to: number; start: number; elastic?: boolean } | null>(null);
+  // Arraste no telefone: de onde saiu (para cancelar ou voltar) e o ícone central.
+  const gestureOriginRef = useRef<{ time: number; y: number } | null>(null);
+  const elasticNextRef = useRef(false);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
+  const [scrollCue, setScrollCue] = useState<(ScrollCueState & { origin: number }) | null>(null);
   const lineLoopRef = useRef<{ a?: number; b?: number }>({});
   const videoClockRef = useRef<SourceVideoClock | null>(null);
   const videoNavigationSeekRef = useRef<((time: number) => void) | null>(null);
@@ -484,6 +498,7 @@ export const CifraViewer: React.FC = () => {
   // Espelhos para o laço do rAF, que vive entre renders e precisa ler o valor atual.
   const scrollMultRef = useLatest(scrollMult);
   const autoScrollRef = useLatest(autoScroll);
+  const isMobileRef = useLatest(isMobile);
   const loopARef = useLatest(loopA);
   const loopBRef = useLatest(loopB);
   const cifraForRaf = useLatest(cifra);
@@ -706,8 +721,19 @@ export const CifraViewer: React.FC = () => {
     if (row) window.scrollBy(0, row.getBoundingClientRect().top - position.top);
   }, [showTabs]);
 
+  // Tocar e pausar o vídeo junto com a rolagem; e onde parar para continuar dali.
+  const videoControlsRef = useRef<{ play(): void; pause(): void } | null>(null);
+  const resumeRef = useRef(false);
+  const handleVideoPlaybackReady = useCallback((controls: { play(): void; pause(): void } | null) => {
+    videoControlsRef.current = controls;
+  }, []);
+
   const pauseScroll = useCallback(() => {
     if (tabsForcedHidden && prefersTabs) rememberTabPosition();
+    // Parar a rolagem e deixar o vídeo tocando descasava os dois; o tempo do vídeo pausado
+    // é o ponto de onde a rolagem continua.
+    videoControlsRef.current?.pause();
+    resumeRef.current = true;
     setAutoScroll(false);
   }, [prefersTabs, rememberTabPosition, tabsForcedHidden]);
 
@@ -733,6 +759,7 @@ export const CifraViewer: React.FC = () => {
   const openScrollChooser = useCallback(async (switching: boolean) => {
     if (!songSlug || !cifra || scrollRequestRef.current) return;
     if (switching && autoScroll) pauseScroll();
+    resumeRef.current = false;  // outra escolha de timing começa do zero
     const request = new AbortController();
     scrollRequestRef.current = request;
     const bestRequest = bestTimingRequestRef.current;
@@ -791,9 +818,14 @@ export const CifraViewer: React.FC = () => {
     if (scrollRequestRef.current) return;
     setFolhaAberta(null);
     if (autoScroll) pauseScroll();
+    else if (resumeRef.current && (scrollChoice || previewTiming)) {
+      // Continuar: o mesmo timing, do ponto em que parou, sem perguntar de novo.
+      startScroll(scrollChoice ?? null);
+      videoControlsRef.current?.play();
+    }
     else if (previewTiming) startScroll(null);
     else void openScrollChooser(false);
-  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, startScroll]);
+  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, scrollChoice, startScroll]);
 
   const handleVideoClock = useCallback((clock: SourceVideoClock | null) => {
     videoClockRef.current = clock;
@@ -942,6 +974,9 @@ export const CifraViewer: React.FC = () => {
     let embalo: EstadoMola = { x: 1, v: 0 };
     let highlighted: ViewerLineAnchor | undefined;
     let manualLineSeek = false;
+    let gestureCancelled = false;
+    let undoUntil = 0;
+    let cueKey = '';
     let ratedClock: SourceVideoClock | null = null;
     let videoRate = 1;
     let shownChord: TimedChord | null | undefined;
@@ -997,7 +1032,12 @@ export const CifraViewer: React.FC = () => {
 
       // Movimento que não foi escrito por nós = o músico rolou a tela (roda,
       // toque, barra de rolagem, teclas de página).
-      const moved = Math.abs(actualY - appliedYRef.current) > (lines.length ? 0 : USER_SCROLL_EPS);
+      // No telefone só o dedo (e a inércia dele) conta: o Safari devolve a posição do nosso
+      // próprio scrollTo com fração e atraso, e isso passava por gesto a cada troca de linha.
+      const drifted = Math.abs(actualY - appliedYRef.current) > (lines.length ? LINE_SCROLL_EPS : USER_SCROLL_EPS);
+      const byTouch = touchHeldRef.current || ts - lastTouchRef.current < TOUCH_INERTIA_MS;
+      const moved = drifted && (!isMobileRef.current || !lines.length || byTouch);
+      if (moved && isMobileRef.current && lines.length) lastTouchRef.current = Math.max(lastTouchRef.current, ts - TOUCH_INERTIA_MS + LINE_SETTLE_MS);
       if (moved) lastGestureRef.current = ts;
       const settling = touchHeldRef.current || ts - lastGestureRef.current < (lines.length ? LINE_SETTLE_MS : SETTLE_MS);
       if (seekingRef.current !== settling) { seekingRef.current = settling; setUserSeeking(settling); }
@@ -1012,14 +1052,47 @@ export const CifraViewer: React.FC = () => {
         ratedClock = clock;
         if (settling) {
           if (moved) {
-            elapsedRef.current = stepTimeAtY(lines, actualY, elapsedRef.current);
+            const origin = gestureOriginRef.current ??= { time: elapsedRef.current, y: appliedYRef.current };
+            const distance = actualY - origin.y;
+            const mode = scrollCueMode(distance);
+            gestureCancelled = isMobileRef.current && mode === 'cancel';
+            elapsedRef.current = gestureCancelled ? origin.time : stepTimeAtY(lines, actualY, elapsedRef.current);
             manualLineSeek = true;
+            if (isMobileRef.current) {
+              undoUntil = 0;
+              const time = fmtTime(elapsedRef.current);
+              if (cueKey !== mode + time) { cueKey = mode + time; setScrollCue({ mode, time, origin: origin.time }); }
+              const cue = scrollCueRef.current;
+              if (cue) {
+                const { shift, scale } = semRampa ? { shift: 0, scale: 1 } : scrollCuePull(distance, window.innerHeight);
+                cue.style.transition = '';
+                cue.style.transform = `translateY(${shift}px) scale(${scale})`;
+              }
+            }
           }
           appliedYRef.current = actualY;
           lineMotionRef.current = null;
         } else {
-          if (manualLineSeek && lastGestureRef.current !== -Infinity) seekVideo(elapsedRef.current);
-          manualLineSeek = false;
+          if (manualLineSeek) {
+            const origin = gestureOriginRef.current;
+            gestureOriginRef.current = null;
+            const interrupted = lastGestureRef.current === -Infinity;
+            if (!interrupted && !gestureCancelled) seekVideo(elapsedRef.current);
+            if (isMobileRef.current) {
+              elasticNextRef.current = !interrupted;
+              const cue = scrollCueRef.current;
+              if (cue) { cue.style.transition = semRampa ? '' : 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)'; cue.style.transform = ''; }
+              cueKey = '';
+              if (origin && !gestureCancelled && !interrupted) {
+                undoUntil = ts + UNDO_MS;
+                setScrollCue({ mode: 'undo', time: fmtTime(origin.time), origin: origin.time });
+              } else setScrollCue(null);
+            }
+            manualLineSeek = gestureCancelled = false;
+          } else if (undoUntil && ts > undoUntil) {
+            undoUntil = 0;
+            setScrollCue(null);
+          }
           const previousTime = elapsedRef.current;
           const videoTime = clock?.readTime();
           const pending = videoSeekRef.current;
@@ -1060,10 +1133,13 @@ export const CifraViewer: React.FC = () => {
                 setLineRepeat({ timing });
               }
             }
-            motion = { from: actualY, to: target, start: ts };
+            motion = { from: actualY, to: target, start: ts, elastic: elasticNextRef.current };
+            elasticNextRef.current = false;
             lineMotionRef.current = motion;
           }
-          const y = Math.round(easeScrollY(motion.from, motion.to, ts - motion.start, semRampa ? 0 : LINE_TRANSITION_MS));
+          const y = Math.max(0, Math.min(maxSc, Math.round(motion.elastic && !semRampa
+            ? elasticScrollY(motion.from, motion.to, ts - motion.start, ELASTIC_MS)
+            : easeScrollY(motion.from, motion.to, ts - motion.start, semRampa ? 0 : LINE_TRANSITION_MS))));
           if (y !== actualY) window.scrollTo(0, y);
           appliedYRef.current = window.scrollY;
           if (internalTiming && elapsedRef.current >= duration && y === target) pauseScroll();
@@ -1150,21 +1226,28 @@ export const CifraViewer: React.FC = () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       prevTimeRef.current = null;
       lineMotionRef.current = null;
+      gestureOriginRef.current = null;
+      elasticNextRef.current = false;
+      setScrollCue(null);
       highlight();
     };
     // Os espelhos do useLatest têm identidade fixa: declarados, não reiniciam o laço.
-  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
+  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, isMobileRef, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
 
   // Marca o gesto no primeiro sinal — antes mesmo da página se mover — para o
   // motor não disputar o primeiro pixel do arraste com o dedo do músico.
   useEffect(() => {
     if (!autoScroll) return;
-    const release = () => { touchHeldRef.current = false; };
+    const release = () => {
+      if (touchHeldRef.current) lastTouchRef.current = performance.now();
+      touchHeldRef.current = false;
+    };
     const mark = (event: Event) => {
       // Com o dedo na tela o motor espera: disputar o arraste era o que travava a rolagem.
       const touched = event.target as HTMLElement | null;
       if (event.type === 'touchstart' && touched && !touched.closest?.('button, input, a, svg, [role="dialog"], [role="slider"]')) {
         touchHeldRef.current = true;
+        lastTouchRef.current = performance.now();
         // Um nó retirado da tela no meio do toque recebe o touchend sem propagá-lo até a janela.
         touched.addEventListener('touchend', release, { once: true });
         touched.addEventListener('touchcancel', release, { once: true });
@@ -1646,6 +1729,24 @@ export const CifraViewer: React.FC = () => {
     return () => row?.classList.remove('cifra-chord-line-playing');
   }, [activeChordLine, displayHtml, showTabs, geometryToken]);
 
+  // O acorde que está soando, dentro da linha: a frase fica roxa e o acorde ganha outra
+  // cor, para quem toca saber em que ponto da linha está. Vale nas linhas de acordes sobre
+  // a letra e nas de compassos (versão Automático).
+  const chordSlots = useMemo(() => buildChordSlots(scrollTimeline, syncedChordLines, timingMedia?.chordTimes),
+    [scrollTimeline, syncedChordLines, timingMedia?.chordTimes]);
+  const currentSlot = chordSlotAtTime(chordSlots, elapsedDisplay);
+  const currentChordLine = currentSlot?.lineIndex;
+  const currentChordIndex = currentSlot?.chordIndex;
+  useLayoutEffect(() => {
+    if (!autoScroll || currentChordLine === undefined || currentChordIndex === undefined) return;
+    const row = contentRef.current?.querySelector<HTMLElement>(`[data-timing-chord="${currentChordLine}"], [data-timing-line="${currentChordLine}"]`);
+    // Num par acorde+letra os acordes ficam em .cifra-word-chord; numa linha só de acordes, direto.
+    const chords = row ? Array.from(row.querySelectorAll<HTMLElement>('.cifra-word-chord b, b')).filter((el, i, all) => all.indexOf(el) === i) : [];
+    const chord = chords[currentChordIndex];
+    chord?.classList.add('cifra-chord-playing');
+    return () => chord?.classList.remove('cifra-chord-playing');
+  }, [autoScroll, currentChordLine, currentChordIndex, displayHtml, showTabs, geometryToken]);
+
   // Split displayHtml into html/tab segments for the tab transposer
   const cifraSegments = useMemo(() => {
     if (!cifra) return [];
@@ -1996,12 +2097,21 @@ export const CifraViewer: React.FC = () => {
     });
   }, [voicingFilter, allVoicings, variationIndices, currentChords, lockedVariations, excludedFromFilter]);
 
+  // Desenhos da gravação só valem no tom original e na afinação em que foram escolhidos.
+  const recordingShapes = useMemo(() => {
+    const shapes = timingMedia?.chordShapes;
+    if (!shapes || transposeOffset !== 0) return undefined;
+    const same = (t: number[]) => t.length === currentTuning.strings.length && t.every((n, i) => n === currentTuning.strings[i]);
+    const out: Record<string, number[]> = {};
+    for (const s of shapes) if (same(s.tuning)) out[s.chord] = s.frets;
+    return Object.keys(out).length ? out : undefined;
+  }, [timingMedia?.chordShapes, transposeOffset, currentTuning]);
   const chordVoicingContext: ChordVoicingContext = useMemo(() => ({
     chordNames: currentChords, displayedVoicings, instrumentId: currentInst.id, tuning: currentTuning,
     songSlug, rankings: chordRankingsById, favorites: favoritesById, orderMode: voicingOrderMode,
-    variations: variationIndices, locked: lockedVariations, custom: customVoicings,
+    variations: variationIndices, locked: lockedVariations, custom: customVoicings, recording: recordingShapes,
   }), [currentChords, displayedVoicings, currentInst.id, currentTuning, songSlug,
-    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings]);
+    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings, recordingShapes]);
   const syncedVoicings: Record<string, Voicing | null> = {};
   if (autoScroll && showSyncedChords) {
     for (const chord of [chordStrip.previous, chordStrip.current, chordStrip.next]) {
@@ -2013,7 +2123,9 @@ export const CifraViewer: React.FC = () => {
 
   const lyricsVoicings: Voicing[] = lyricsPopup ? (() => {
     const cidx = currentChords.indexOf(lyricsPopup.chord);
-    if (cidx >= 0) return displayedVoicings[cidx] ?? [];
+    // A mesma ordem dos diagramas de cima (gravação, favoritos, curadoria): o índice da
+    // variação é compartilhado, então as duas listas precisam ser a mesma.
+    if (cidx >= 0) return displayedChordVoicing(lyricsPopup.chord, chordVoicingContext).voicings;
     try {
       const { root, suffix, bass } = parseChordString(lyricsPopup.chord);
       if (!root) return [];
@@ -2116,6 +2228,12 @@ export const CifraViewer: React.FC = () => {
     && ((melodyView.vocal && melodyParts.vocal) || (melodyView.guitar && melodyParts.guitar)) ? (
       <SyncedMelody timing={timingMedia} tuning={currentTuning} view={melodyView} frameRef={melodyFrameRef} time={elapsedDisplay} onSeek={seekToTime} />
     ) : null;
+  const undoScroll = () => {
+    if (!scrollCue) return;
+    elasticNextRef.current = true;
+    setScrollCue(null);
+    seekToTime(scrollCue.origin);
+  };
   const instrumentalIndicator = (wide: boolean) => activeInstrumental && (
     <InstrumentalIndicator wide={wide} label={activeInstrumental.label ?? ''}
       countdown={instrumentalCountdown(scrollTimeline, elapsedDisplay)}
@@ -3116,8 +3234,15 @@ export const CifraViewer: React.FC = () => {
                   }
                 };
 
+                const asRecorded = !!bestVoicing && !!recordingShapes?.[chordName]
+                  && recordingShapes[chordName].join(',') === bestVoicing.frets.join(',');
                 return (
                   <div key={idx} className="bg-white bevel-in p-0.5 sm:p-1 flex flex-col items-center shrink-0 min-w-[56px] sm:min-w-[70px]">
+                    {asRecorded && (
+                      <span className="text-[9px] leading-none font-bold text-[var(--color-winxp-green)] mb-0.5" title={t('cifra.comoNaGravacaoDica')}>
+                        {t('cifra.comoNaGravacao')}
+                      </span>
+                    )}
                     {bestVoicing ? (
                       <FretboardDiagram
                         voicing={bestVoicing}
@@ -3275,6 +3400,7 @@ export const CifraViewer: React.FC = () => {
           audioStart={timingMedia?.audioStart}
           cuts={timingMedia?.cuts}
           autoPlay={trainingPlayback}
+          onPlaybackReady={handleVideoPlaybackReady}
           compact={isMobile && trainingPlayback}
           mediaType={videoTiming?.mediaType === 'audio' && videoTiming.mediaUrl?.trim() ? 'audio' : 'youtube'}
           videoUrl={sourceVideoUrl}
@@ -3437,6 +3563,8 @@ export const CifraViewer: React.FC = () => {
           </div>
         </div>
       )}
+
+      {isMobile && scrollCue && <ScrollCue cue={scrollCue} innerRef={scrollCueRef} onUndo={undoScroll} />}
 
       {isMobile && (
         <MobileCifraBar
