@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { InstrumentSelector } from '../../components/InstrumentSelector';
 import { MicrophoneControl } from '../../components/MicrophoneControl';
 import { midiToNoteName } from '../../engine/chordCalculator';
 import { frequencyToMidi, midiToFrequency } from '../../engine/pitchDetect';
+import { createPitchSmoother, type SmoothedPitch } from '../../engine/pitchSmoothing';
 import type { Instrument, Tuning } from '../../engine/types';
 import { useLocalPitch } from '../../hooks/useLocalPitch';
 import { useIdioma, useT } from '../../i18n';
@@ -19,12 +20,18 @@ export function Afinador(props: Props) {
   const t = useT();
   const locale = useIdioma();
   const { strings } = props.selectedTuning;
-  const [frequency, setFrequency] = useState<number | null>(null);
+  const [reading, setReading] = useState<SmoothedPitch | null>(null);
   const [manualString, setManualString] = useState<number | null>(null);
-  const microphone = useLocalPitch(setFrequency);
+  // Como nos afinadores de celular: a nota que mais apareceu no último meio segundo.
+  const smoother = useRef(createPitchSmoother());
+  const pitch = useLocalPitch((value, time) => setReading(smoother.current.push(value, time)));
+  const microphone = { ...pitch, start: () => { smoother.current.reset(); setReading(null); return pitch.start(); } };
+  // Com o microfone parado não sobra leitura velha na tela.
+  const shown = pitch.status === 'listening' ? reading : null;
 
+  const frequency = shown?.frequency ?? null;
   const midi = frequency === null ? null : frequencyToMidi(frequency);
-  const note = midi === null ? null : Math.round(midi);
+  const note = shown?.note ?? null;
   const nearest = midi === null ? null : strings.reduce((best, open, index) =>
     Math.abs(midi - open) < Math.abs(midi - strings[best]) ? index : best, 0);
   // Longe de qualquer corda, nenhuma é destacada e o desvio vale para a nota tocada.
@@ -58,7 +65,7 @@ export function Afinador(props: Props) {
             {cents !== null && (
               <span
                 style={{ left: `${position}%` }}
-                className={`absolute inset-y-0 w-1 -translate-x-1/2 ${Math.abs(cents) <= 5 ? 'bg-[#227524]' : 'bg-[#316ac5]'}`}
+                className={`absolute inset-y-0 w-1 -translate-x-1/2 transition-[left] duration-150 ease-out motion-reduce:transition-none ${shown?.held ? 'opacity-50 ' : ''}${Math.abs(cents) <= 5 ? 'bg-[#227524]' : 'bg-[#316ac5]'}`}
               />
             )}
           </div>
