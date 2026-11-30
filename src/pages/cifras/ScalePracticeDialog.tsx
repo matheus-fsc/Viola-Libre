@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { MicrophoneControl } from '../../components/MicrophoneControl';
 import { midiToNoteName } from '../../engine/chordCalculator';
-import { frequencyToMidi, midiToFrequency } from '../../engine/pitchDetect';
+import { midiToFrequency } from '../../engine/pitchDetect';
+import { createPitchSmoother } from '../../engine/pitchSmoothing';
 import {
   keyUsesFlats, matchesPracticeNote, pitchClass, PITCH_HOLD_MS, PRACTICE_FRETS, practiceSequence,
   scaleIntervals, type ScaleDirection,
@@ -58,26 +59,25 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, onClose }: 
     return finishedRound;
   };
 
+  // Mesma votação do afinador, com janela menor para o exercício responder rápido.
+  const smoother = useRef(createPitchSmoother({ windowMs: 300 }));
   const microphone = useLocalPitch((frequency, time) => {
-    if (frequency === null || finished) {
+    const reading = smoother.current.push(frequency, time);
+    if (!reading || reading.held || finished || !matchesPracticeNote(reading.note + reading.cents / 100, target)) {
       stable.current = null;
       return;
     }
-    const midi = frequencyToMidi(frequency);
-    if (!matchesPracticeNote(midi, target)) {
-      stable.current = null;
-      return;
-    }
-    const note = Math.round(midi);
     const previous = stable.current;
     // Uma interrupção no áudio ou no laço de leitura quebra a estabilidade.
-    if (!previous || previous.note !== note || time - previous.last > 90) {
-      stable.current = { since: time, last: time, note };
+    if (!previous || previous.note !== reading.note || time - previous.last > 90) {
+      stable.current = { since: time, last: time, note: reading.note };
       return;
     }
     previous.last = time;
     if (time - previous.since >= PITCH_HOLD_MS) {
       stable.current = null;
+      // A próxima nota começa a votação do zero.
+      smoother.current.reset();
       if (advance(true, time)) return 'stop';
     }
   });
