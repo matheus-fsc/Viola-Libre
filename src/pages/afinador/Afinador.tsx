@@ -25,10 +25,13 @@ export function Afinador(props: Props) {
 
   const midi = frequency === null ? null : frequencyToMidi(frequency);
   const note = midi === null ? null : Math.round(midi);
-  const closest = midi === null ? null : strings.reduce((best, open, index) =>
+  const nearest = midi === null ? null : strings.reduce((best, open, index) =>
     Math.abs(midi - open) < Math.abs(midi - strings[best]) ? index : best, 0);
+  // Longe de qualquer corda, nenhuma é destacada e o desvio vale para a nota tocada.
+  const closest = nearest !== null && midi !== null && Math.abs(midi - strings[nearest]) <= 1 ? nearest : null;
   const target = manualString ?? closest;
-  const cents = midi === null ? null : Math.round((midi - (target === null ? Math.round(midi) : strings[target])) * 100);
+  const reference = manualString !== null ? strings[manualString] : note;
+  const cents = midi === null || reference === null ? null : Math.round((midi - reference) * 100);
   const position = cents === null ? 50 : Math.min(100, Math.max(0, 50 + cents));
   const noteWithOctave = (pitch: number) => `${midiToNoteName(pitch, false)}${Math.floor(pitch / 12) - 1}`;
   const stringLabel = (index: number) => t('afinador.corda', {

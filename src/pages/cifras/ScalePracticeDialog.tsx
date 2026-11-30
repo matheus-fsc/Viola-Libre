@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { MicrophoneControl } from '../../components/MicrophoneControl';
-import { midiToNoteName, shouldUseFlats } from '../../engine/chordCalculator';
+import { midiToNoteName } from '../../engine/chordCalculator';
 import { frequencyToMidi, midiToFrequency } from '../../engine/pitchDetect';
 import {
-  matchesPracticeNote, pitchClass, PITCH_HOLD_MS, PRACTICE_FRETS, practiceSequence,
+  keyUsesFlats, matchesPracticeNote, pitchClass, PITCH_HOLD_MS, PRACTICE_FRETS, practiceSequence,
   scaleIntervals, type ScaleDirection,
 } from '../../engine/scalePractice';
 import type { Tuning } from '../../engine/types';
@@ -38,7 +38,7 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, onClose }: 
   const finished = step >= sequence.length;
   const target = sequence[step];
   const degrees = new Set(scaleIntervals(minor, pentatonic).map(interval => pitchClass(tonic + interval)));
-  const useFlats = shouldUseFlats(keyName.replace(/m$/, ''));
+  const useFlats = keyUsesFlats(tonic, minor, keyName);
   const noteName = (midi: number) => midiToNoteName(midi, useFlats);
   const noteWithOctave = (midi: number) => `${noteName(midi)}${Math.floor(midi / 12) - 1}`;
 

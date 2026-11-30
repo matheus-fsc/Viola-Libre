@@ -66,9 +66,44 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
       const slope = differences[period - 1] - differences[lag];
       const curvature = differences[period - 1] - 2 * differences[period] + differences[lag];
       const refinement = curvature > 0 ? Math.max(-1, Math.min(1, slope / (2 * curvature))) : 0;
-      const frequency = rate / (period + refinement);
+      const frequency = sampleRate / refinePeriod(samples, (period + refinement) * step, step);
       return frequency >= MIN_FREQUENCY && frequency <= MAX_FREQUENCY ? frequency : null;
     }
   }
   return null;
+}
+
+/**
+ * Refina o período na taxa original. A busca reduzida erra alguns cents nas notas agudas,
+ * onde o período tem poucas amostras; aqui só os atrasos vizinhos são recalculados.
+ */
+function refinePeriod(samples: Float32Array, coarse: number, step: number): number {
+  if (step === 1) return coarse;
+  const low = Math.max(2, Math.floor(coarse - step));
+  const high = Math.ceil(coarse + step);
+  const windowSize = Math.min(samples.length - high - 1, Math.max(1024, high * 2));
+  if (windowSize < high) return coarse;
+  const end = samples.length;
+  const difference = (lag: number) => {
+    let total = 0;
+    for (let i = end - windowSize; i < end; i++) {
+      const delta = samples[i] - samples[i - lag];
+      total += delta * delta;
+    }
+    return total;
+  };
+  const values = new Map<number, number>();
+  const at = (lag: number) => {
+    let value = values.get(lag);
+    if (value === undefined) values.set(lag, value = difference(lag));
+    return value;
+  };
+  let best = low;
+  for (let lag = low + 1; lag <= high; lag++) if (at(lag) < at(best)) best = lag;
+  if (best === low || best === high) return coarse;
+  const left = at(best - 1);
+  const center = at(best);
+  const right = at(best + 1);
+  const curvature = left - 2 * center + right;
+  return curvature > 0 ? best + Math.max(-1, Math.min(1, (left - right) / (2 * curvature))) : best;
 }
