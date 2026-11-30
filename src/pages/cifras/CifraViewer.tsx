@@ -2226,6 +2226,13 @@ export const CifraViewer: React.FC = () => {
   // Mesma ordem usada pelo mapa de tempo; aqui só para exibir no painel.
   const effectiveDuration = cifra?.duration ?? videoDuration ?? null;
   const countIn = autoScroll ? countInAtTime(scrollTimeline, elapsedDisplay, timingMedia) : null;
+  // Abrir o treino pausa a rolagem e o vídeo: o microfone não pode competir com a gravação.
+  const openScalePractice = () => {
+    if (autoScroll) pauseScroll();
+    else videoControlsRef.current?.pause();
+    setScalePracticeOpen(true);
+  };
+
   const melodyParts: MelodyView = { vocal: !!timingMedia?.melody?.vocal.length,
     guitar: !!timingMedia?.melody?.instrumental.some(section => section.notes.length > 0) };
   const melodyDock = autoScroll && lineMode && timingMedia?.melody
@@ -2673,21 +2680,18 @@ export const CifraViewer: React.FC = () => {
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
 
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      {/* No celular o treino fica no menu Opções da barra de baixo, sem ocupar o topo. */}
+      {!isMobile && <div className="mb-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           disabled={!deteccao}
-          onClick={() => {
-            if (autoScroll) pauseScroll();
-            else videoControlsRef.current?.pause();
-            setScalePracticeOpen(true);
-          }}
+          onClick={openScalePractice}
           className="bevel-out min-h-9 border border-gray-400 bg-[var(--color-winxp-panel)] px-3 py-1 text-xs font-bold hover:bg-white disabled:opacity-60"
         >
           {t('treinoEscala.titulo')}
         </button>
         {!deteccao && <p className="text-xs text-gray-600">{t('treinoEscala.semTom')}</p>}
-      </div>
+      </div>}
       {scalePracticeOpen && deteccao && (
         <ScalePracticeDialog
           key={`${cifraPath}:${tomAtual}:${currentInst.id}:${currentTuning.id}`}
@@ -2695,6 +2699,8 @@ export const CifraViewer: React.FC = () => {
           keyName={tomAtual}
           minor={deteccao.minor}
           tuning={currentTuning}
+          melody={timingMedia?.melody}
+          songKey={cifraPath}
           onClose={() => setScalePracticeOpen(false)}
         />
       )}
@@ -3752,6 +3758,12 @@ export const CifraViewer: React.FC = () => {
                     <div className="grid grid-cols-2 gap-1.5 p-2">
                       <div className="col-span-2 grid">
                         <BotaoFolha onClick={() => void handleTraining()} ativo>{t('cifra.treinar')}</BotaoFolha>
+                      </div>
+                      <div className="col-span-2 grid">
+                        <BotaoFolha onClick={() => { setFolhaAberta(null); openScalePractice(); }} disabled={!deteccao}
+                          title={deteccao ? undefined : t('treinoEscala.semTom')}>
+                          <Guitar size={13} /> {t('treinoEscala.titulo')}
+                        </BotaoFolha>
                       </div>
                       <BotaoFolha onClick={handleFavorite} disabled={isFavoriting} ativo={isFavorited} title={isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar')}>
                         <Heart size={13} className={isFavorited ? 'fill-current' : ''} />
