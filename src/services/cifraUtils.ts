@@ -211,7 +211,10 @@ export function reflowCifraHtml(html: string, firstTimingLine?: number): string 
     }
 
     const chord = firstTimingLine !== undefined && isChordLine(plain) ? ' data-timing-chord-row' : '';
-    out.push(`<div class="cifra-line"${indexAttribute(index)}${chord}>${line}</div>`);
+    // Linha só de acordes, sem letra embaixo (introdução, solo, cifra em compassos): os
+    // espaços são as colunas do ritmo e não podem ser juntados como os de uma frase.
+    const columns = isChordLine(plain) ? ' cifra-line-chords' : '';
+    out.push(`<div class="cifra-line${columns}"${indexAttribute(index)}${chord}>${line}</div>`);
   }
 
   return out.join('');

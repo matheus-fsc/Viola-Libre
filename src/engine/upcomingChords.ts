@@ -80,6 +80,57 @@ export function buildChordTimeline(segments: readonly ScrollSegment[], lines: re
       && segment.startTime > sorted[index - 1].startTime && segment.endTime <= chord.startTime));
 }
 
+/** Um acorde escrito na cifra, no tempo: a linha e a posição dele nela, para destacá-lo. */
+export interface ChordSlot {
+  startTime: number;
+  lineIndex: number;
+  chordIndex: number;
+}
+
+/**
+ * Todas as ocorrências de acorde no tempo, inclusive repetidas, com a linha e a posição.
+ *
+ * O buildChordTimeline junta acordes repetidos (serve ao painel "acorde agora"); o destaque
+ * do acorde na cifra precisa de cada um, para andar compasso a compasso. Usa o tempo exato
+ * do timing (chordTimes) quando há; senão, a coluna do acorde sobre a letra.
+ */
+export function buildChordSlots(segments: readonly ScrollSegment[], lines: readonly string[], chordTimes: readonly TimingChordTime[] = []): ChordSlot[] {
+  const slots: ChordSlot[] = [];
+  for (const segment of segments) {
+    const duration = segment.endTime - segment.startTime;
+    if (segment.kind === 'hold' || !Number.isFinite(segment.startTime) || !Number.isFinite(duration) || duration <= 0) continue;
+    const last = segment.instrumental ? Math.max(segment.endLine, segment.lineIndex) : segment.lineIndex;
+    // A linha de acordes de uma frase com letra fica logo acima dela.
+    const inside = chordTimes.filter(c => c.time >= segment.startTime && c.time < segment.endTime
+      && c.lineIndex >= segment.lineIndex - 1 && c.lineIndex <= last);
+    if (inside.length) {
+      slots.push(...inside.map(c => ({ startTime: c.time, lineIndex: c.lineIndex, chordIndex: c.chordIndex })));
+      continue;
+    }
+    if (segment.instrumental) continue;  // sem tempo dos acordes, o bloco acende inteiro
+    const lyric = lines[segment.lineIndex];
+    if (lyric === undefined) continue;
+    const chordLineIndex = isChordLine(lyric) ? segment.lineIndex : segment.lineIndex - 1;
+    const chordLine = lines[chordLineIndex];
+    if (chordLine === undefined || !isChordLine(chordLine)) continue;
+    const length = Math.max(lyric.length, chordLine.length, 1);
+    parseChordLine(chordLine).forEach((chord, k) => slots.push({
+      startTime: segment.startTime + chord.col / length * duration, lineIndex: chordLineIndex, chordIndex: k,
+    }));
+  }
+  return slots.sort((a, b) => a.startTime - b.startTime);
+}
+
+/** O último acorde que começou até `time`, ou null antes do primeiro. */
+export function chordSlotAtTime(slots: readonly ChordSlot[], time: number): ChordSlot | null {
+  let found: ChordSlot | null = null;
+  for (const slot of slots) {
+    if (slot.startTime > time) break;
+    found = slot;
+  }
+  return found;
+}
+
 /** A busca independe do histórico, então voltar no vídeo restaura a harmonia correta. */
 export function chordStripAtTime(timeline: readonly TimedChord[], time: number): {
   previous: TimedChord | null; current: TimedChord | null; next: TimedChord | null; startsIn: number | null;
