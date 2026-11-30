@@ -46,6 +46,8 @@ interface Shortcut {
    * da grade de apps.
    */
   faixaNoTelefone?: boolean;
+  /** Só na área de trabalho do computador: no telefone a janela própria já faz o papel. */
+  soNoComputador?: boolean;
 }
 
 function useShortcuts(): Shortcut[] {
@@ -56,7 +58,7 @@ function useShortcuts(): Shortcut[] {
   // uma aba já aberta. Os outros oito repetem o rótulo da aba de propósito.
   return [
     { to: '/cifras', label: t('desktop.explorarCifras'), shortLabel: t('abasCurtas.cifras'), icon: <Music /> },
-    { to: '/cifras/gerar', label: t('gerar.atalho'), shortLabel: t('gerar.atalhoCurto'), icon: <Sparkles /> },
+    { to: '/cifras/gerar', label: t('gerar.atalho'), shortLabel: t('gerar.atalhoCurto'), icon: <Sparkles />, soNoComputador: true },
     { to: '/favoritos', label: t('abas.favorites'), shortLabel: t('abasCurtas.favorites'), icon: <StarIcon />, badge: favorites.entries.length },
     { to: '/minhascifras', label: t('abas.minhascifras'), shortLabel: t('abasCurtas.minhascifras'), icon: <IconNotepad className="w-full h-full" /> },
     { to: '/chords', label: t('abas.chords'), shortLabel: t('abasCurtas.chords'), icon: <Guitar /> },
@@ -555,7 +557,9 @@ const PhoneHome: React.FC<{ shortcuts: Shortcut[] }> = ({ shortcuts }) => {
 
   // A ordem da lista manda nos dois grupos: quem vira faixa sai da grade sem furar a
   // sequência do que ficou, e a área de trabalho do desktop continua lendo a lista inteira.
-  const grade = shortcuts.filter(s => !s.faixaNoTelefone);
+  // O atalho de gerar fica fora: a janela "Gerar cifra" logo abaixo já está na tela, e um
+  // décimo ícone deixava um sozinho na última linha da grade de três.
+  const grade = shortcuts.filter(s => !s.faixaNoTelefone && !s.soNoComputador);
   const faixas = shortcuts.filter(s => s.faixaNoTelefone);
 
   return (
