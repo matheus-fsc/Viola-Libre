@@ -713,7 +713,7 @@ export const ptBR = {
     limparSelecao: 'Limpar seleção de acordes',
     configuracaoInstrumento: 'Configuração do Instrumento',
     afinacao: 'Afinação:',
-    ajusteFinoCordas: 'Ajuste Fino das Cordas (Cursos):',
+    ajusteFinoCordas: 'Ajuste Fino das Cordas:',
     dicaSetas: 'Dica: use as setas para criar afinações alternativas instantaneamente.',
     dicionarioInverso: 'Dicionário Inverso (Clique no Braço)',
     todosOsGraus: 'Todos os graus presentes',
