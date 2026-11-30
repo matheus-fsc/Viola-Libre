@@ -45,6 +45,11 @@
   display: block;
 }
 
+/* Ver reflowCifraHtml: só acordes, com o espaçamento original; quebra se não couber. */
+.cifra-viewer-content .cifra-line-chords {
+  white-space: pre-wrap;
+}
+
 /* O destaque da revisão usa uma faixa lateral. A sombra evita alterar a quebra das linhas. */
 .cifra-line-playing {
   background-color: var(--color-purple-200);
