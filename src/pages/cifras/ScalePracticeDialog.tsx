@@ -109,10 +109,10 @@ function PracticeBoard({ tuning, inverted, from, to, label, cell, stringLabel, t
                 none: '',
               }[state];
               return (
-                <td key={fret} className={`relative border-r border-[#c5a37f] ${wide ? 'h-7 sm:h-8' : 'h-9 sm:h-10'} ${fret === 0 ? 'border-r-4 border-r-[#e8e0cf]' : ''}`}>
+                <td key={fret} className={`relative border-r border-[#c5a37f] ${wide ? 'h-7 sm:h-8 lg:h-9' : 'h-9 sm:h-10 lg:h-11'} ${fret === 0 ? 'border-r-4 border-r-[#e8e0cf]' : ''}`}>
                   <span aria-hidden="true" className="absolute inset-x-0 top-1/2 border-t border-[#e0bd8f]" />
                   {state !== 'none' && (
-                    <span className={`relative inline-flex w-full items-center justify-center rounded-full transition-transform ${wide ? 'h-5 max-w-7' : 'h-7 max-w-9'} ${style}`}>
+                    <span className={`relative inline-flex w-full items-center justify-center rounded-full transition-transform ${wide ? 'h-5 max-w-7 lg:h-6 lg:max-w-8' : 'h-7 max-w-9 lg:h-8 lg:max-w-10'} ${style}`}>
                       <span className="sr-only">{state === 'target' && targetLabel}{stringLabel(tuning.strings.length - index)}</span>
                       {text}
                     </span>
@@ -333,7 +333,7 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, melody, son
       aria-labelledby={titleId}
       onCancel={event => { event.preventDefault(); onClose(); }}
       onKeyDown={event => event.stopPropagation()}
-      className="fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-0.75rem)] max-w-2xl overflow-y-auto overflow-x-hidden rounded-t-lg border-[3px] border-[#0058e6] bg-[#ece9d8] text-black shadow-2xl backdrop:bg-black/60"
+      className={`fixed inset-0 m-auto max-h-[92dvh] w-[calc(100%-0.75rem)] max-w-2xl ${effectiveMode === 'braco' ? 'lg:max-w-5xl' : 'lg:max-w-3xl'} overflow-y-auto overflow-x-hidden rounded-t-lg border-[3px] border-[#0058e6] bg-[#ece9d8] text-black shadow-2xl backdrop:bg-black/60`}
     >
       <div className="winxp-gradient-blue sticky top-0 z-10 flex items-center justify-between gap-2 px-2 py-1 text-white">
         <h2 id={titleId} className="truncate font-mono text-sm font-bold">{t('treinoEscala.titulo')} · {keyName}</h2>
@@ -450,6 +450,9 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, melody, son
           )}
         </div>
 
+        {/* Placar e controles presos no rodapé: em notebook com pouca altura o braço empurrava
+            os botões para fora da tela e era preciso rolar o diálogo a cada nota. */}
+        <div className="sticky bottom-0 z-10 -mx-2 -mb-2 grid gap-2 border-t border-gray-400 bg-[#ece9d8] p-2 sm:-mx-4 sm:-mb-4 sm:px-4 sm:py-3">
         <p className="flex flex-wrap gap-x-3 text-xs font-bold tabular-nums">
           <span>{t('treinoEscala.pontos', { n: score.points })}</span>
           <span className={score.combo > 1 ? 'text-[#227524]' : ''}>{t('treinoEscala.combo', { n: score.combo })}</span>
@@ -486,6 +489,7 @@ export function ScalePracticeDialog({ tonic, keyName, minor, tuning, melody, son
           <button type="button" className={button} onClick={() => restart()}>{t('treinoEscala.reiniciar')}</button>
           <button type="button" className={button} aria-pressed={bracoOrder === 'inverted'} title={t('treinoEscala.inverterBracoDica')}
             onClick={() => setBracoOrder(bracoOrder === 'inverted' ? 'standard' : 'inverted')}>{t('treinoEscala.inverterBraco')}</button>
+        </div>
         </div>
       </div>
     </dialog>
