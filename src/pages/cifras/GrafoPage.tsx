@@ -19,6 +19,8 @@ import type { CifraDetail } from '../../services/api';
 import { detectKey } from '../../engine/detectKey';
 import type { PapelDeAcorde } from '../../engine/detectKey';
 import { montarGrafo } from '../../engine/grafoHarmonico';
+import { complexidadeHarmonica } from '../../engine/complexidadeHarmonica';
+import { SeloHarmonia } from './SeloHarmonia';
 import type { MovimentoDaRaiz, NoDoGrafo } from '../../engine/grafoHarmonico';
 import { acordesDaCifra } from '../../services/cifraChords';
 import { prettifySlug } from '../../services/cifraFavorites';
@@ -227,7 +229,7 @@ export function GrafoPage() {
     const acordes = acordesDaCifra(cifra.content_html);
     const deteccao = detectKey(acordes);
     if (!deteccao) return null;
-    return { deteccao, grafo: montarGrafo(acordes, deteccao), acordes };
+    return { deteccao, grafo: montarGrafo(acordes, deteccao), acordes, complexidade: complexidadeHarmonica(acordes, deteccao) };
   }, [cifra]);
 
   /**
@@ -337,7 +339,7 @@ export function GrafoPage() {
     return <div className="p-6 text-sm text-gray-600">{t('grafo.montando')}</div>;
   }
 
-  const { deteccao, grafo } = dados;
+  const { deteccao, grafo, complexidade } = dados;
   const ligadoAoAtivo = (id: string) =>
     !ativo || ativo === id || (cena.vizinhos.get(ativo)?.has(id) ?? false);
 
@@ -363,6 +365,8 @@ export function GrafoPage() {
           <span className="text-gray-500"> · {t('grafo.confianca', { nivel: t(CONFIANCA[deteccao.confidence]) })}</span>
         </span>
       </div>
+
+      {complexidade && <div className="px-1"><SeloHarmonia complexidade={complexidade} mostrarConta /></div>}
 
       <p className="px-1 text-[11px] leading-snug text-gray-600">
         {t('grafo.explicacaoAntes')}{' '}
