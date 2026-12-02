@@ -49,6 +49,9 @@ import { BarraDaLista } from './BarraDaLista';
 import { lerLista, posicaoNaLista } from '../../services/listaAberta';
 import { cifraTimingLines, formatCifraChordHtml, reflowCifraHtml } from '../../services/cifraUtils';
 import { acordesDaCifra, acordesDistintos } from '../../services/cifraChords';
+import { complexidadeHarmonica } from '../../engine/complexidadeHarmonica';
+import { SeloHarmonia } from './SeloHarmonia';
+import { contaDaHarmonia } from './contaDaHarmonia';
 import { getPreferredInstrumentId, setPreferredInstrumentId } from '../../utils/instrumentPreference';
 import { sortVersionsForInstrument } from '../../utils/versionPreference';
 import {
@@ -2347,6 +2350,10 @@ export const CifraViewer: React.FC = () => {
      transpor a música inteira não muda relação nenhuma — o desenho sairia idêntico com
      outros rótulos. Melhor não sugerir um parâmetro que não faz diferença. */
   const grafoPath = `${cifraPath}/grafo`;
+  const complexidade = useMemo(
+    () => (cifra && deteccao ? complexidadeHarmonica(acordesDaCifra(cifra.content_html), deteccao) : null),
+    [cifra, deteccao],
+  );
   const printPath = `${cifraPath}/print?tom=${transposeOffset}&inst=${encodeURIComponent(selectedInstId)}&afin=${encodeURIComponent(selectedTuningId)}&pos=${tabPosIdx}`;
 
   useSeo(
@@ -2748,6 +2755,8 @@ export const CifraViewer: React.FC = () => {
               <span className="flex items-center gap-0.5"><Heart size={11} className="text-red-500" /> {cifra.favorited || 0}</span>
             </div>
 
+            {complexidade && <div><SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} /></div>}
+
             <div className="flex items-center gap-1">
               <span className="font-bold text-[10px] uppercase text-gray-500 shrink-0">{t('cifra.rotuloTom')}</span>
               <SeletorDeTom
@@ -2928,6 +2937,7 @@ export const CifraViewer: React.FC = () => {
                   />
                   <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} />
                 </div>
+                {complexidade && <SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} compacto />}
                 <div className="flex items-center gap-1">
                   <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloVariacoes')}</label>
                   <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className="bevel-in bg-white px-1 py-0 text-xs outline-none cursor-pointer max-w-[100px] sm:max-w-[120px] disabled:opacity-60 disabled:cursor-default">
@@ -3730,6 +3740,11 @@ export const CifraViewer: React.FC = () => {
                         {versionOptions.map(v => (<option key={v.id} value={v.slug}>{v.version_name || t('cifra.versaoPrincipal')}</option>))}
                       </select>
                     </LinhaAjuste>
+                    {complexidade && (
+                      <LinhaAjuste rotulo={t('cifra.folhaHarmonia')} dica={contaDaHarmonia(t, complexidade)}>
+                        <SeloHarmonia complexidade={complexidade} onClick={() => { setFolhaAberta(null); navigate(grafoPath); }} />
+                      </LinhaAjuste>
+                    )}
                     <LinhaAjuste rotulo={t('cifra.folhaTabs')} dica={t('cifra.folhaTabsDica')}>
                       <BotaoFolha ativo={!showTabs} onClick={toggleTabs} disabled={tabsForcedHidden}>
                         {showTabs ? t('cifra.folhaOcultar') : t('cifra.folhaMostrar')}
