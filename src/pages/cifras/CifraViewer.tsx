@@ -2687,18 +2687,6 @@ export const CifraViewer: React.FC = () => {
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
 
-      {/* No celular o treino fica no menu Opções da barra de baixo, sem ocupar o topo. */}
-      {!isMobile && <div className="mb-2 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          disabled={!deteccao}
-          onClick={openScalePractice}
-          className="bevel-out min-h-9 border border-gray-400 bg-[var(--color-winxp-panel)] px-3 py-1 text-xs font-bold hover:bg-white disabled:opacity-60"
-        >
-          {t('treinoEscala.titulo')}
-        </button>
-        {!deteccao && <p className="text-xs text-gray-600">{t('treinoEscala.semTom')}</p>}
-      </div>}
       {scalePracticeOpen && deteccao && (
         <ScalePracticeDialog
           key={`${cifraPath}:${tomAtual}:${currentInst.id}:${currentTuning.id}`}
@@ -2855,6 +2843,12 @@ export const CifraViewer: React.FC = () => {
               </button>
               <button onClick={() => navigate(grafoPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1" title={t('cifra.grafoDica')}>
                 <Share2 size={11} /> {t('cifra.verGrafo')}
+              </button>
+              {/* Treino de escala junto das outras ferramentas da música; no celular fica no menu Opções. */}
+              <button type="button" disabled={!deteccao} onClick={openScalePractice}
+                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1 disabled:opacity-60"
+                title={deteccao ? undefined : t('treinoEscala.semTom')}>
+                <Guitar size={11} /> {t('treinoEscala.titulo')}
               </button>
             </div>
 
@@ -3045,6 +3039,11 @@ export const CifraViewer: React.FC = () => {
                 </button>
                 <button onClick={() => navigate(printPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.imprimirDica')}>
                   <Printer size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('cifra.imprimir')}</span>
+                </button>
+                <button type="button" disabled={!deteccao} onClick={openScalePractice}
+                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white disabled:opacity-60"
+                  title={deteccao ? t('treinoEscala.titulo') : t('treinoEscala.semTom')}>
+                  <Guitar size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('treinoEscala.titulo')}</span>
                 </button>
                 <button onClick={() => void handleTraining()} className="bevel-out px-2 py-1 text-xs font-bold text-[#002fa7] border border-gray-400 hover:bg-white">{t('cifra.treinar')}</button>
                 {sourceVideoUrl && (
