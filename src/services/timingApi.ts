@@ -419,6 +419,19 @@ export async function voteTiming(timingId: string): Promise<{ votes: number }> {
   return data;
 }
 
+export type MotivoRelato = 'adiantado' | 'atrasado' | 'letra_errada' | 'sem_letra' | 'outro';
+
+/** Relato de timing com problema; o segundo do vídeo ajuda a achar o ponto exato. */
+export async function reportTiming(
+  timingId: string,
+  relato: { motivo: MotivoRelato; tempo?: number | null; comentario?: string },
+): Promise<void> {
+  // Como o voto, a rota pede a chave pública: obriga o preflight do navegador.
+  await api.post(`/api/timings/${encodeURIComponent(timingId)}/report`, relato, {
+    headers: cabecalhoChavePublica(),
+  });
+}
+
 export async function fetchBestTiming(slug: string): Promise<TimingContribution | null> {
   const response = await api.get<RawTimingContribution>(`/api/timings/${slug}/best`, {
     validateStatus: (s) => (s >= 200 && s < 300) || s === 404,

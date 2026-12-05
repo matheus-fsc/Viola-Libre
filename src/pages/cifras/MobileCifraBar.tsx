@@ -258,6 +258,8 @@ interface TransporteProps {
   syncLabel: string | null;
   repeatLabel: string | null;
   onSwitchTiming(): void;
+  /** Abre o relato de timing com problema; ausente quando o timing não tem id. */
+  onReportTiming?(): void;
   loopA: number | null;
   loopB: number | null;
   onLoopA(): void;
@@ -356,6 +358,11 @@ export function TransporteMobile(p: TransporteProps) {
           <button type="button" onClick={p.onSwitchTiming} className="text-[#002fa7] underline">
             {t('cifra.rolagemTrocarTiming')}
           </button>
+          {p.onReportTiming && (
+            <button type="button" onClick={p.onReportTiming} className="text-[#002fa7] underline">
+              {t('cifra.reportarTiming')}
+            </button>
+          )}
           <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
             {p.repeatLabel}
           </span>
