@@ -20,6 +20,7 @@ import type { Voicing } from '../../engine/types';
 import { buildChord, calculateVoicings, parseChordString, transposeChordString } from '../../engine/chordCalculator';
 import { pitchClass } from '../../engine/scalePractice';
 import { ScalePracticeDialog } from './ScalePracticeDialog';
+import { ReportarTimingDialog } from './ReportarTimingDialog';
 import { detectKey, grauDoAcorde, isChordDiatonic, type DeteccaoTom } from '../../engine/detectKey';
 import type { PitchClass } from '../../engine/types';
 import { useNotationStore } from '../../stores/useNotationStore';
@@ -421,6 +422,8 @@ export const CifraViewer: React.FC = () => {
     }, LINE_REPEAT_MS);
     return () => window.clearTimeout(timer);
   }, [lineRepeat]);
+  // Relato de timing com problema: guarda o ponto do vídeo de quando a pessoa clicou.
+  const [relatoTiming, setRelatoTiming] = useState<{ id: string; tempo: number | null } | null>(null);
   let syncLabel: string | null = null;
   if (timingMedia && (lineMode || scrollChoice)) {
     syncLabel = internalTiming ? t('cifra.linhaSincronizadaSemDedilhado')
@@ -2229,6 +2232,10 @@ export const CifraViewer: React.FC = () => {
   // Mesma ordem usada pelo mapa de tempo; aqui só para exibir no painel.
   const effectiveDuration = cifra?.duration ?? videoDuration ?? null;
   const countIn = autoScroll ? countInAtTime(scrollTimeline, elapsedDisplay, timingMedia) : null;
+  // Só timings guardados na API têm id para relatar; o de dentro da cifra não.
+  const abrirRelatoTiming = timingMedia?.id && !internalTiming
+    ? () => setRelatoTiming({ id: timingMedia.id, tempo: elapsedDisplay > 0 ? elapsedDisplay : null })
+    : undefined;
   // Abrir o treino pausa a rolagem e o vídeo: o microfone não pode competir com a gravação.
   const openScalePractice = () => {
     if (autoScroll) pauseScroll();
@@ -2687,6 +2694,9 @@ export const CifraViewer: React.FC = () => {
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
 
+      {relatoTiming && (
+        <ReportarTimingDialog timingId={relatoTiming.id} tempo={relatoTiming.tempo} onClose={() => setRelatoTiming(null)} />
+      )}
       {scalePracticeOpen && deteccao && (
         <ScalePracticeDialog
           key={`${cifraPath}:${tomAtual}:${currentInst.id}:${currentTuning.id}`}
@@ -3555,6 +3565,11 @@ export const CifraViewer: React.FC = () => {
                 <button type="button" onClick={() => void openScrollChooser(true)} className="text-[#002fa7] underline">
                   {t('cifra.rolagemTrocarTiming')}
                 </button>
+                {abrirRelatoTiming && (
+                  <button type="button" onClick={abrirRelatoTiming} className="text-[#002fa7] underline">
+                    {t('cifra.reportarTiming')}
+                  </button>
+                )}
                 <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
                   {repeatLabel}
                 </span>
@@ -3639,6 +3654,7 @@ export const CifraViewer: React.FC = () => {
             syncLabel={syncLabel}
             repeatLabel={repeatLabel}
             onSwitchTiming={() => void openScrollChooser(true)}
+            onReportTiming={abrirRelatoTiming}
             loopA={loopA}
             loopB={loopB}
             onLoopA={() => markLoop('a')}
