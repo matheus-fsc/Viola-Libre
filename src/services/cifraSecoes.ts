@@ -118,6 +118,15 @@ export function secoesDaCifra(html: string): SecaoDaCifra[] {
       atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
       texto = texto.slice(rotulo.index + rotulo[0].length);
     }
+    // A tablatura acaba onde a pauta acaba. Sem isto, uma letra sem rótulo depois de um
+    // "[Tab - Intro]" seria lida como parte da tab e sumiria com ela (Apaga o Fogo Mané
+    // ficava só com a introdução). Uma linha com conteúdo que não é pauta, depois de já ter
+    // havido pauta, abre uma parte sem rótulo; se ela também for só riff, o filtro de
+    // tablatura sem marcador a descarta do mesmo jeito.
+    if (!rotulo && atual.tab && atual.pauta > 0 && texto.trim() && !LINHA_DE_PAUTA.test(texto)) {
+      fechar(i - 1);
+      atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
+    }
     // A linha do marcador também conta: "[Intro] E  F#/E  A2" abre a seção já com acordes.
     const acordes = acordesDaLinha(formatCifraChordHtml(linha));
     // Acordes entre parênteses depois da letra são o instrumental que fecha a parte: viram
