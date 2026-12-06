@@ -40,7 +40,27 @@ describe('secoesDaCifra', () => {
 
   it('acordes antes do primeiro marcador ficam numa seção sem rótulo', () => {
     expect(secoesDaCifra('<pre><b>C</b>  <b>G</b>\nletra</pre>')).toEqual([
-      { label: '', ordem: 0, acordes: ['C', 'G'] },
+      { label: '', ordem: 0, acordes: ['C', 'G'], linhaInicio: 0, linhaFim: 1, texto: ['C  G', 'letra'], linhaTexto: 0 },
     ]);
+  });
+
+  it('guarda as linhas na contagem dos timings', () => {
+    const secoes = secoesDaCifra(CIFRA);
+    const linhas = CIFRA.split('\n');
+    expect(linhas[secoes[1].linhaInicio]).toBe('[Primeira Parte]');
+    expect(secoes[1].linhaFim).toBe(linhas.indexOf('[Refrão]') - 1);
+    expect(secoes[2].linhaFim).toBe(linhas.length - 1);
+  });
+
+  it('o texto da seção sai sem o rótulo e sem as linhas em branco das pontas', () => {
+    const [intro, primeira] = secoesDaCifra(CIFRA);
+    expect(intro.texto).toEqual([' E  F#/E  A2']);
+    expect(primeira.texto).toEqual(['E', '  Uma linha qualquer', '                F#/E', 'Outra linha qualquer']);
+    expect(CIFRA.split('\n')[primeira.linhaTexto]).toBe('<b>E</b>');
+  });
+
+  it('escapa o que sobrou de marcação quebrada', () => {
+    const [secao] = secoesDaCifra('[Refrão]\n<b>C</b>\na < b e <img src=x');
+    expect(secao.texto.join('\n')).not.toMatch(/<(?!\/?b>)/);
   });
 });

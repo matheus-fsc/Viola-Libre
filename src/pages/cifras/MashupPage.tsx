@@ -8,17 +8,26 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Blend, ExternalLink, Search, X } from 'lucide-react';
-import { tSeo, useT } from '../../i18n';
+import { ArrowLeftRight, Blend, ExternalLink, Search, Settings2, X } from 'lucide-react';
+import { tSeo, useT, type Chave } from '../../i18n';
 import { nomeDoTom } from '../../i18n/musica';
 import { getCifra, isAbortError, searchSongsGlobal } from '../../services/api';
 import type { CifraDetail, GlobalSearchResult } from '../../services/api';
-import { fetchBestTiming } from '../../services/timingApi';
+import { extractYouTubeId, fetchBestTiming } from '../../services/timingApi';
 import { secoesDaCifra } from '../../services/cifraSecoes';
 import { prettifySlug } from '../../services/cifraFavorites';
+import { avaliarMashup, lerAvaliacao, type AvaliacaoMashup, type ResumoAvaliacao } from '../../services/mashupAvaliacao';
 import { analisarMashup, LIMIAR_EMENDAR } from '../../engine/mashup';
 import type { AnaliseMashup, BlocoDoRoteiro, SecaoEmGraus } from '../../engine/mashup';
+import { blocoTocavel, cronometrarRoteiro, type FraseCronometrada } from '../../engine/mashupSync';
+import { derivedToMedia } from '../../engine/mediaCuts';
 import { useSeo } from '../../hooks/useSeo';
+import { useYouTubeJsAllowed } from '../../hooks/useYouTubeJsAllowed';
+import { useYouTubePlayer } from './mashup/useYouTubePlayer';
+import { useMashupPlayer } from './mashup/useMashupPlayer';
+import { PlayerDoMashup } from './mashup/PlayerDoMashup';
+import { CifraFundida } from './mashup/CifraFundida';
+import { AvaliarMashup } from './mashup/AvaliarMashup';
 
 /** "artista/musica[/versao]" → as duas partes que a API pede. */
 function lerReferencia(valor: string | null): { artista: string; musica: string } | null {
@@ -27,10 +36,20 @@ function lerReferencia(valor: string | null): { artista: string; musica: string 
   return artista && resto.length ? { artista, musica: resto.join('/') } : null;
 }
 
+/** De onde veio o tempo de cada linha: do timing desta gravação, de nenhum, ou de outra. */
+type Sincronia = 'ok' | 'ausente' | 'outra';
+
 interface MusicaCarregada {
   ref: string;
   cifra: CifraDetail;
   bpm: number | null;
+  /** O vídeo que o player toca: o do timing quando ele vale, senão o da cifra. */
+  videoId: string | null;
+  /** Frases do timing já no tempo do vídeo (cortes aplicados). Vazio quando não sincroniza. */
+  frases: FraseCronometrada[];
+  /** Tempos fortes (início de compasso) no tempo do vídeo: é neles que o player troca de música. */
+  temposFortes: number[];
+  sincronia: Sincronia;
 }
 
 type Estado =
@@ -44,7 +63,12 @@ type Estado =
  *
  * O timing é opcional de propósito: a maior parte do acervo ainda não tem, e o encaixe
  * harmônico, que é o que decide um mashup, sai só da cifra. Sem timing o andamento fica de
- * fora da conta, e a página diz isso em vez de inventar um BPM.
+ * fora da conta e os blocos daquela música não sincronizam; a página diz isso em vez de
+ * inventar um tempo.
+ *
+ * O timing é guardado só pelo nome da música, sem o artista, então «palpite» de outro artista
+ * pode trazer o timing errado. A defesa é comparar o vídeo do timing com o da cifra: se os dois
+ * existem e são diferentes, o timing é de outra gravação e não serve para sincronizar.
  */
 function useMusica(valor: string | null): Estado {
   const [estado, setEstado] = useState<Estado>({ tipo: 'vazio' });
@@ -63,7 +87,33 @@ function useMusica(valor: string | null): Estado {
       fetchBestTiming(ref.musica).catch(() => null),
     ])
       .then(([cifra, timing]) => {
-        if (vivo) setEstado({ tipo: 'pronto', musica: { ref: valor!, cifra, bpm: timing?.bpm ?? cifra.bpm ?? null } });
+        if (!vivo) return;
+        const videoDaCifra = cifra.video_url ? extractYouTubeId(cifra.video_url) : null;
+        const videoDoTiming = timing?.mediaUrl ? extractYouTubeId(timing.mediaUrl) : null;
+        const sincronia: Sincronia = !timing ? 'ausente'
+          : !videoDoTiming || (videoDaCifra && videoDaCifra !== videoDoTiming) ? 'outra'
+            : 'ok';
+        const cortes = timing?.cuts ?? [];
+        const frases = sincronia === 'ok'
+          ? timing!.phrases.map(f => ({
+            lineIndex: f.lineIndex,
+            startTime: derivedToMedia(f.startTime, cortes),
+            endTime: derivedToMedia(f.endTime, cortes),
+          }))
+          : [];
+        const temposFortes = sincronia === 'ok' ? (timing!.downbeats ?? []).map(t => derivedToMedia(t, cortes)) : [];
+        setEstado({
+          tipo: 'pronto',
+          musica: {
+            ref: valor!,
+            cifra,
+            bpm: (sincronia === 'ok' ? timing!.bpm : null) ?? cifra.bpm ?? null,
+            videoId: sincronia === 'ok' ? videoDoTiming : videoDaCifra,
+            frases,
+            temposFortes,
+            sincronia,
+          },
+        });
       })
       .catch(() => { if (vivo) setEstado({ tipo: 'erro' }); });
     return () => { vivo = false; };
@@ -73,12 +123,7 @@ function useMusica(valor: string | null): Estado {
 
 const BOTAO = 'bevel-out flex cursor-pointer items-center gap-1 bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold text-black hover:bg-white active:border-b-white active:border-l-gray-500 active:border-r-white active:border-t-gray-500';
 
-/** Cores dos blocos: a base em azul, a convidada em verde, as duas juntas em roxo. */
-const COR_DO_BLOCO: Record<BlocoDoRoteiro['modo'], { borda: string; fundo: string; texto: string }> = {
-  a: { borda: '#002fa7', fundo: '#dce6f7', texto: '#002fa7' },
-  b: { borda: '#157a3d', fundo: '#dcefe2', texto: '#157a3d' },
-  sobrepor: { borda: '#6b21a8', fundo: '#ece0f5', texto: '#6b21a8' },
-};
+const SEM_ROTEIRO: BlocoDoRoteiro[] = [];
 
 function SeletorDeMusica({ rotulo, estado, aoEscolher, aoLimpar }: {
   rotulo: string;
@@ -177,7 +222,6 @@ function Graus({ secao }: { secao: SecaoEmGraus }) {
 function Resultado({ analise, a, b }: { analise: AnaliseMashup; a: MusicaCarregada; b: MusicaCarregada }) {
   const t = useT();
   const pct = (v: number) => Math.round(v * 100);
-  const nomeA = a.cifra.title;
   const nomeB = b.cifra.title;
   const rotulo = (s: SecaoEmGraus) => s.label || t('mashup.semRotulo');
 
@@ -246,39 +290,6 @@ function Resultado({ analise, a, b }: { analise: AnaliseMashup; a: MusicaCarrega
         </div>
       </div>
 
-      <section className="bevel-out bg-[var(--color-winxp-panel)] p-2">
-        <h2 className="text-sm font-bold">{t('mashup.roteiro')}</h2>
-        <p className="mb-2 text-[11px] text-gray-600">{t('mashup.roteiroDica')}</p>
-        <ol className="flex flex-col gap-1">
-          {analise.roteiro.map((bloco, i) => {
-            const cor = COR_DO_BLOCO[bloco.modo];
-            const secaoA = bloco.a !== undefined ? analise.secoesA[bloco.a] : null;
-            const secaoB = bloco.b !== undefined ? analise.secoesB[bloco.b] : null;
-            const modo = bloco.modo === 'a' ? 'mashup.blocoA' : bloco.modo === 'b' ? 'mashup.blocoB' : 'mashup.blocoSobrepor';
-            return (
-              <li
-                key={i}
-                className="border-l-4 px-2 py-1 text-xs"
-                style={{ borderColor: cor.borda, background: cor.fundo }}
-              >
-                <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-bold" style={{ color: cor.texto }}>{t(modo)}</span>
-                  {secaoA && <span><strong>{nomeA}</strong> · {rotulo(secaoA)}</span>}
-                  {secaoA && secaoB && <span className="text-gray-500">+</span>}
-                  {secaoB && <span><strong>{nomeB}</strong> · {rotulo(secaoB)}</span>}
-                  {bloco.score !== undefined && (
-                    <span className="ml-auto text-gray-500">{t('mashup.pct', { pct: pct(bloco.score) })}</span>
-                  )}
-                </div>
-                {bloco.modo === 'sobrepor' && secaoB && (
-                  <div className="text-gray-700">{t('mashup.sobreporDica', { a: nomeA, b: nomeB })}</div>
-                )}
-                <div className="font-mono font-bold text-black">{bloco.acordes.join('  ')}</div>
-              </li>
-            );
-          })}
-        </ol>
-      </section>
 
       <section className="bevel-out bg-[var(--color-winxp-panel)] p-2">
         <h2 className="mb-1 text-sm font-bold">{t('mashup.pares')}</h2>
@@ -312,6 +323,21 @@ function Resultado({ analise, a, b }: { analise: AnaliseMashup; a: MusicaCarrega
   );
 }
 
+type Aba = 'tocar' | 'analise';
+
+/**
+ * A página do mashup.
+ *
+ * Duas abas: «Tocar», com a cifra fundida e o player, e «Análise», com as notas e os trechos
+ * que se encaixam. O player fica FORA das abas e nunca desmonta: trocar de aba no meio da
+ * música não pode cortar o som nem recarregar os vídeos.
+ *
+ * Layout:
+ *   • celular: player preso no topo (vídeos lado a lado), cifra rolando por baixo, avaliação
+ *     no fim da cifra, onde a pessoa chega quando acaba de tocar;
+ *   • computador: cifra à esquerda, coluna fixa à direita com os vídeos empilhados, o
+ *     transporte e a avaliação sempre à mão.
+ */
 export function MashupPage() {
   const t = useT();
   const [params, setParams] = useSearchParams();
@@ -319,6 +345,10 @@ export function MashupPage() {
   const refB = params.get('b');
   const estadoA = useMusica(refA);
   const estadoB = useMusica(refB);
+  const [aba, setAba] = useState<Aba>('tocar');
+  const [editando, setEditando] = useState(false);
+  const [deslocamento, setDeslocamento] = useState(0);
+  const [seguir, setSeguir] = useState(true);
 
   useSeo({
     title: tSeo('mashup.seoTitle'),
@@ -351,24 +381,172 @@ export function MashupPage() {
     );
   }, [a, b]);
 
+  const roteiro = analise?.roteiro ?? SEM_ROTEIRO;
+  const tempos = useMemo(() => (analise && a && b
+    ? cronometrarRoteiro(analise.roteiro, analise.secoesA, analise.secoesB, a.frases, b.frases, a.temposFortes, b.temposFortes)
+    : []), [analise, a, b]);
+  const tocavel = (i: number) => Boolean(tempos[i] && blocoTocavel(roteiro[i], tempos[i]));
+
+  const permitido = useYouTubeJsAllowed();
+  const ytA = useYouTubePlayer(a?.videoId ?? null, permitido);
+  const ytB = useYouTubePlayer(b?.videoId ?? null, permitido);
+  const maestro = useMashupPlayer({
+    playerA: ytA.player,
+    playerB: ytB.player,
+    roteiro,
+    tempos,
+    ajustePct: analise?.andamento?.ajustePct ?? null,
+  });
+  // A convidada pode não ter vídeo: aí só a base precisa estar pronta.
+  const prontos = (ytA.pronto || !a?.videoId) && (ytB.pronto || !b?.videoId) && (ytA.pronto || ytB.pronto);
+
+  const [resumo, setResumo] = useState<ResumoAvaliacao | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  useEffect(() => {
+    if (!refA || !refB) return;
+    let vivo = true;
+    lerAvaliacao(refA, refB).then(r => { if (vivo) setResumo(r); });
+    return () => { vivo = false; };
+  }, [refA, refB]);
+  const votar = (voto: AvaliacaoMashup) => {
+    if (!refA || !refB) return;
+    setEnviando(true);
+    avaliarMashup(refA, refB, voto, analise?.nota)
+      .then(setResumo)
+      .finally(() => setEnviando(false));
+  };
+
+  const avisos = [a, b].flatMap(m => {
+    if (!m || m.sincronia === 'ok') return [];
+    return [t(m.sincronia === 'ausente' ? 'mashup.semSincronia' : 'mashup.timingDeOutra', { musica: m.cifra.title })];
+  });
+
+  // O rótulo é o da seção que está SOANDO: no bloco de mesma harmonia, primeiro a da base,
+  // depois a da convidada.
+  const rotuloAtual = (() => {
+    const bloco = maestro.atual >= 0 ? roteiro[maestro.atual] : null;
+    if (!bloco || !analise || !a || !b || !maestro.musica) return null;
+    const daB = maestro.musica === 'b';
+    const secao = daB ? analise.secoesB[bloco.b!] : analise.secoesA[bloco.a!];
+    return `${secao.label || t('mashup.semRotulo')} · ${daB ? b.cifra.title : a.cifra.title}`;
+  })();
+
+  const mostrarSeletores = !a || !b || editando;
+  const avaliar = analise && (
+    <AvaliarMashup resumo={resumo} notaMotor={analise.nota} enviando={enviando} aoVotar={votar} />
+  );
+  const abas: { id: Aba; rotulo: Chave }[] = [
+    { id: 'tocar', rotulo: 'mashup.abaTocar' },
+    { id: 'analise', rotulo: 'mashup.abaAnalise' },
+  ];
+
   return (
-    <div className="flex w-full flex-col gap-2 overflow-auto p-2 text-black sm:p-4">
-      <div className="bevel-out flex items-center gap-2 bg-[var(--color-winxp-panel)] px-2 py-1.5">
+    <div className="flex w-full flex-col gap-2 p-2 text-black sm:p-4">
+      <div className="bevel-out flex flex-wrap items-center gap-x-2 gap-y-1 bg-[var(--color-winxp-panel)] px-2 py-1.5">
         <Blend size={15} />
         <h1 className="text-sm font-bold">{t('mashup.titulo')}</h1>
+        {a && b && (
+          <span className="min-w-0 truncate text-sm">
+            <strong className="text-[#002fa7]">{a.cifra.title}</strong>
+            <span className="text-gray-500"> × </span>
+            <strong className="text-[#157a3d]">{b.cifra.title}</strong>
+            {analise && <span className="ml-2 text-xs font-bold text-gray-700">{Math.round(analise.nota * 100)}%</span>}
+          </span>
+        )}
+        {a && b && (
+          <button onClick={() => setEditando(v => !v)} className={`${BOTAO} ml-auto`} aria-expanded={editando}>
+            <Settings2 size={12} /> {t('mashup.trocarMusicas')}
+          </button>
+        )}
       </div>
-      <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashup.explicacao')}</p>
 
-      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
-        <SeletorDeMusica rotulo={t('mashup.musicaA')} estado={estadoA} aoEscolher={v => definir('a', v)} aoLimpar={() => definir('a', null)} />
-        <button onClick={inverter} className={`${BOTAO} self-center`} title={t('mashup.inverter')} aria-label={t('mashup.inverter')}>
-          <ArrowLeftRight size={14} />
-        </button>
-        <SeletorDeMusica rotulo={t('mashup.musicaB')} estado={estadoB} aoEscolher={v => definir('b', v)} aoLimpar={() => definir('b', null)} />
-      </div>
+      {mostrarSeletores && (
+        <>
+          <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashup.explicacao')}</p>
+          <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+            <SeletorDeMusica rotulo={t('mashup.musicaA')} estado={estadoA} aoEscolher={v => definir('a', v)} aoLimpar={() => definir('a', null)} />
+            <button onClick={inverter} className={`${BOTAO} self-center`} title={t('mashup.inverter')} aria-label={t('mashup.inverter')}>
+              <ArrowLeftRight size={14} />
+            </button>
+            <SeletorDeMusica rotulo={t('mashup.musicaB')} estado={estadoB} aoEscolher={v => definir('b', v)} aoLimpar={() => definir('b', null)} />
+          </div>
+        </>
+      )}
 
       {a && b ? (
-        analise ? <Resultado analise={analise} a={a} b={b} /> : <p className="px-1 text-sm">{t('mashup.semAnalise')}</p>
+        analise ? (
+          <>
+            <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1">
+              {abas.map(x => (
+                <button
+                  key={x.id}
+                  role="tab"
+                  aria-selected={aba === x.id}
+                  onClick={() => setAba(x.id)}
+                  className={`-mb-px cursor-pointer border border-gray-400 px-4 py-1.5 text-xs font-bold ${aba === x.id ? 'border-b-white bg-white' : 'bg-[var(--color-winxp-panel)] hover:bg-white'}`}
+                >
+                  {t(x.rotulo)}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_340px]">
+              {/* O player vem primeiro no DOM para ficar no topo do celular; no computador o
+                  grid o manda para a coluna da direita. É o mesmo nó nos dois layouts. */}
+              <aside className="sticky top-0 z-10 flex flex-col gap-2 shadow-md lg:col-start-2 lg:row-start-1 lg:top-2 lg:shadow-none">
+                <PlayerDoMashup
+                  nomeA={a.cifra.title}
+                  nomeB={b.cifra.title}
+                  temVideoA={Boolean(a.videoId)}
+                  temVideoB={Boolean(b.videoId)}
+                  wrapA={ytA.ref}
+                  wrapB={ytB.ref}
+                  permitido={permitido}
+                  prontos={prontos}
+                  musicaAtual={maestro.musica}
+                  rotuloAtual={rotuloAtual}
+                  tocando={maestro.tocando}
+                  podeTocar={maestro.temPassos}
+                  velocidadeB={maestro.velocidadeB}
+                  seguir={seguir}
+                  avisos={avisos}
+                  aoTocar={maestro.continuar}
+                  aoPausar={maestro.pausar}
+                  aoAnterior={maestro.anterior}
+                  aoProximo={maestro.proximo}
+                  aoSeguir={setSeguir}
+                />
+                <div className="hidden lg:block">{avaliar}</div>
+              </aside>
+
+              <main className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-start-1">
+                {aba === 'tocar' ? (
+                  <CifraFundida
+                    analise={analise}
+                    nomeA={a.cifra.title}
+                    nomeB={b.cifra.title}
+                    deslocamento={deslocamento}
+                    aoDeslocar={passo => setDeslocamento(d => Math.max(-11, Math.min(11, d + passo)))}
+                    tempos={tempos}
+                    tocavel={tocavel}
+                    atual={maestro.atual}
+                    posicao={maestro.posicao}
+                    musicaAtual={maestro.musica}
+                    frasesA={a.frases}
+                    frasesB={b.frases}
+                    seguir={seguir}
+                    aoTocar={maestro.tocarBloco}
+                  />
+                ) : (
+                  <Resultado analise={analise} a={a} b={b} />
+                )}
+                <div className="lg:hidden">{avaliar}</div>
+              </main>
+            </div>
+          </>
+        ) : (
+          <p className="px-1 text-sm">{t('mashup.semAnalise')}</p>
+        )
       ) : estadoA.tipo === 'carregando' || estadoB.tipo === 'carregando' ? (
         <p className="px-1 text-sm text-gray-600">{t('mashup.carregando')}</p>
       ) : (
