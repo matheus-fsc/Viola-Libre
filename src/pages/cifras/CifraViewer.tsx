@@ -6,9 +6,9 @@ import { ELASTIC_MS, elasticScrollY, scrollCueMode, scrollCuePull } from '../../
 import { MELODY_VIEW_KEY, readMelodyView, type MelodyView } from '../../engine/melodyView';
 import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
-import { tSeo, useT } from '../../i18n';
+import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
+import { ArrowLeft, Bug, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -21,6 +21,8 @@ import { buildChord, calculateVoicings, parseChordString, transposeChordString }
 import { pitchClass } from '../../engine/scalePractice';
 import { ScalePracticeDialog } from './ScalePracticeDialog';
 import { ReportarTimingDialog } from './ReportarTimingDialog';
+import { ReportarCifraDialog } from './ReportarCifraDialog';
+import { navegadorResumido, type ContextoRelato } from '../../services/relatoCifraApi';
 import { detectKey, grauDoAcorde, isChordDiatonic, type DeteccaoTom } from '../../engine/detectKey';
 import type { PitchClass } from '../../engine/types';
 import { useNotationStore } from '../../stores/useNotationStore';
@@ -424,6 +426,9 @@ export const CifraViewer: React.FC = () => {
   }, [lineRepeat]);
   // Relato de timing com problema: guarda o ponto do vídeo de quando a pessoa clicou.
   const [relatoTiming, setRelatoTiming] = useState<{ id: string; tempo: number | null } | null>(null);
+  // Contexto congelado ao abrir o relato de bug: é o estado da tela quando a pessoa viu o erro.
+  const [relatoCifra, setRelatoCifra] = useState<ContextoRelato | null>(null);
+  const idioma = useIdioma();
   let syncLabel: string | null = null;
   if (timingMedia && (lineMode || scrollChoice)) {
     syncLabel = internalTiming ? t('cifra.linhaSincronizadaSemDedilhado')
@@ -2236,6 +2241,19 @@ export const CifraViewer: React.FC = () => {
   const abrirRelatoTiming = timingMedia?.id && !internalTiming
     ? () => setRelatoTiming({ id: timingMedia.id, tempo: elapsedDisplay > 0 ? elapsedDisplay : null })
     : undefined;
+  const abrirRelatoCifra = () => setRelatoCifra({
+    instrumento: currentInst.name,
+    afinacao: currentTuning.name,
+    transposicao: transposeOffset,
+    tom: tomAtual,
+    modo: lineMode ? 'linhas' : autoScroll ? 'rolagem' : 'cifra',
+    largura: window.innerWidth,
+    altura: window.innerHeight,
+    navegador: navegadorResumido(navigator.userAgent),
+    idioma,
+    tempoVideo: elapsedDisplay > 0 ? Math.round(elapsedDisplay * 10) / 10 : undefined,
+    rota: window.location.pathname,
+  });
   // Abrir o treino pausa a rolagem e o vídeo: o microfone não pode competir com a gravação.
   const openScalePractice = () => {
     if (autoScroll) pauseScroll();
@@ -2694,6 +2712,9 @@ export const CifraViewer: React.FC = () => {
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
 
+      {relatoCifra && (
+        <ReportarCifraDialog cifra={`${artistSlug ?? ''}/${songSlug ?? ''}`} contexto={relatoCifra} onClose={() => setRelatoCifra(null)} />
+      )}
       {relatoTiming && (
         <ReportarTimingDialog timingId={relatoTiming.id} tempo={relatoTiming.tempo} onClose={() => setRelatoTiming(null)} />
       )}
@@ -2859,6 +2880,10 @@ export const CifraViewer: React.FC = () => {
                 className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1 disabled:opacity-60"
                 title={deteccao ? undefined : t('treinoEscala.semTom')}>
                 <Guitar size={11} /> {t('treinoEscala.titulo')}
+              </button>
+              <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')}
+                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1">
+                <Bug size={11} className="text-[#b3261e]" /> {t('cifra.relatoBotao')}
               </button>
             </div>
 
@@ -3054,6 +3079,10 @@ export const CifraViewer: React.FC = () => {
                   className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white disabled:opacity-60"
                   title={deteccao ? t('treinoEscala.titulo') : t('treinoEscala.semTom')}>
                   <Guitar size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('treinoEscala.titulo')}</span>
+                </button>
+                <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')} aria-label={t('cifra.relatoBotao')}
+                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white">
+                  <Bug size={13} className="text-[#b3261e]" />
                 </button>
                 <button onClick={() => void handleTraining()} className="bevel-out px-2 py-1 text-xs font-bold text-[#002fa7] border border-gray-400 hover:bg-white">{t('cifra.treinar')}</button>
                 {sourceVideoUrl && (
@@ -3793,6 +3822,11 @@ export const CifraViewer: React.FC = () => {
                         <BotaoFolha onClick={() => { setFolhaAberta(null); openScalePractice(); }} disabled={!deteccao}
                           title={deteccao ? undefined : t('treinoEscala.semTom')}>
                           <Guitar size={13} /> {t('treinoEscala.titulo')}
+                        </BotaoFolha>
+                      </div>
+                      <div className="col-span-2 grid">
+                        <BotaoFolha onClick={() => { setFolhaAberta(null); abrirRelatoCifra(); }} title={t('cifra.relatoDica')}>
+                          <Bug size={13} className="text-[#b3261e]" /> {t('cifra.relatoBotao')}
                         </BotaoFolha>
                       </div>
                       <BotaoFolha onClick={handleFavorite} disabled={isFavoriting} ativo={isFavorited} title={isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar')}>
