@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Music, Music2, Guitar, BookOpen, Ear, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings, Sparkles, AudioLines } from 'lucide-react';
+import { Music, Music2, Guitar, BookOpen, Ear, Blend, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings, Sparkles, AudioLines } from 'lucide-react';
 import { StarIcon } from '../../components/Icons';
 import { IconNotepad } from '../../components/FretboardDiagram';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -65,6 +65,7 @@ function useShortcuts(): Shortcut[] {
     { to: '/treinos', label: t('abas.train'), shortLabel: t('abasCurtas.train'), icon: <BookOpen /> },
     { to: '/afinador', label: t('abas.afinador'), shortLabel: t('abas.afinador'), icon: <AudioLines />, faixaNoTelefone: true },
     { to: '/ouvido', label: t('abas.ear'), shortLabel: t('abasCurtas.ear'), icon: <Ear /> },
+    { to: '/cifras/mashup/todos', label: t('desktop.mashups'), shortLabel: t('desktop.mashups'), icon: <Blend /> },
     { to: '/preferencias', label: t('abas.preferencias'), shortLabel: t('abasCurtas.preferencias'), icon: <Settings />, faixaNoTelefone: true },
     { to: '/termos', label: t('abas.termos'), shortLabel: t('abasCurtas.termos'), icon: <ScrollText /> },
     { to: '/privacidade', label: t('abasCurtas.privacidade'), shortLabel: t('abasCurtas.privacidade'), icon: <ShieldCheck /> },

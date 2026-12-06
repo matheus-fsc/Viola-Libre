@@ -5,6 +5,8 @@ import { SongList } from './SongList';
 import { CifraViewer } from './CifraViewer';
 import { TimingEditorPage } from './TimingEditorPage';
 import { GrafoPage } from './GrafoPage';
+import { MashupPage } from './MashupPage';
+import { MashupsPage } from './MashupsPage';
 import { GerarPage } from './GerarPage';
 import { GerarVerPage } from './GerarVerPage';
 import { GerarProgressoPage } from './GerarProgressoPage';
@@ -14,6 +16,10 @@ export const CifrasApp: React.FC = () => {
     <div className="w-full h-full bg-[var(--color-winxp-bg)] flex flex-col font-sans text-black relative">
       <Routes>
         <Route path="/cifras" element={<ArtistList />} />
+        {/* Segmento fixo vence o parâmetro: sem esta linha "mashup" seria lido como artista. */}
+        <Route path="/cifras/mashup" element={<MashupPage />} />
+        {/* Antes de `:artistSlug/*`, que leria "mashup/todos" como uma cifra. */}
+        <Route path="/cifras/mashup/todos" element={<MashupsPage />} />
         {/* Antes de `:artistSlug`: "gerar" não é artista. */}
         <Route path="/cifras/gerar" element={<GerarPage />} />
         <Route path="/cifras/gerar/progresso" element={<GerarProgressoPage />} />

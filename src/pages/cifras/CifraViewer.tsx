@@ -8,7 +8,7 @@ import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bug, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
+import { ArrowLeft, Blend, Bug, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -2375,6 +2375,8 @@ export const CifraViewer: React.FC = () => {
      transpor a música inteira não muda relação nenhuma — o desenho sairia idêntico com
      outros rótulos. Melhor não sugerir um parâmetro que não faz diferença. */
   const grafoPath = `${cifraPath}/grafo`;
+  // A cifra aberta entra como base do mashup; a convidada o músico escolhe lá.
+  const mashupPath = `/cifras/mashup?a=${encodeURIComponent(`${artistSlug}/${songSlug}`)}`;
   const complexidade = useMemo(
     () => (cifra && deteccao ? complexidadeHarmonica(acordesDaCifra(cifra.content_html), deteccao) : null),
     [cifra, deteccao],
@@ -3071,6 +3073,9 @@ export const CifraViewer: React.FC = () => {
                 </button>
                 <button onClick={() => navigate(grafoPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.grafoDica')}>
                   <Share2 size={14} /> <span className="hidden sm:inline">{t('cifra.grafo')}</span>
+                </button>
+                <button onClick={() => navigate(mashupPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.mashupDica')}>
+                  <Blend size={14} /> <span className="hidden sm:inline">{t('cifra.mashup')}</span>
                 </button>
                 <button onClick={() => navigate(printPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.imprimirDica')}>
                   <Printer size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('cifra.imprimir')}</span>
@@ -3841,6 +3846,9 @@ export const CifraViewer: React.FC = () => {
                       </BotaoFolha>
                       <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(grafoPath); }}>
                         <Share2 size={13} /> {t('cifra.grafo')}
+                      </BotaoFolha>
+                      <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(mashupPath); }}>
+                        <Blend size={13} /> {t('cifra.mashup')}
                       </BotaoFolha>
                       <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(printPath); }}>
                         <Printer size={13} /> {t('cifra.imprimir')}

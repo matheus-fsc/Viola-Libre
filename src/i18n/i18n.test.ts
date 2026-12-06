@@ -89,6 +89,7 @@ describe('dicionários', () => {
       'cifra.folhaInstrumentoCurto',
       'cifra.folhaApiBpm',
       'tom.pontos',
+      'desktop.mashups',
       // Exemplo de cifra: é uma letra brasileira, e traduzir a letra de exemplo
       // ensinaria a sintaxe com um dado que o acervo não tem.
       'minhasCifras.colchetesExemplo',
@@ -135,6 +136,8 @@ describe('dicionários', () => {
       'musica.descOriginal',
       // O solfejo brasileiro acompanha o nome MIDI mesmo quando a interface usa inglês.
       'melody.do', 'melody.re', 'melody.mi', 'melody.fa', 'melody.sol', 'melody.la', 'melody.si',
+      // «Mashup» é empréstimo do inglês, e é assim que o músico brasileiro fala.
+      'cifra.mashup', 'mashup.titulo',
       // «Solo» e «Combo» são a mesma palavra em português e em inglês.
       'treinoEscala.solo', 'treinoEscala.combo',
     ]);
