@@ -132,6 +132,8 @@ describe('dicionários', () => {
       'musica.descOriginal',
       // O solfejo brasileiro acompanha o nome MIDI mesmo quando a interface usa inglês.
       'melody.do', 'melody.re', 'melody.mi', 'melody.fa', 'melody.sol', 'melody.la', 'melody.si',
+      // «Mashup» é empréstimo do inglês, e é assim que o músico brasileiro fala.
+      'cifra.mashup', 'mashup.titulo',
     ]);
     for (const chave of Object.keys(PT)) {
       if (iguaisDePropósito.has(chave)) continue;

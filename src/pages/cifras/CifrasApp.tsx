@@ -5,12 +5,15 @@ import { SongList } from './SongList';
 import { CifraViewer } from './CifraViewer';
 import { TimingEditorPage } from './TimingEditorPage';
 import { GrafoPage } from './GrafoPage';
+import { MashupPage } from './MashupPage';
 
 export const CifrasApp: React.FC = () => {
   return (
     <div className="w-full h-full bg-[var(--color-winxp-bg)] flex flex-col font-sans text-black relative">
       <Routes>
         <Route path="/cifras" element={<ArtistList />} />
+        {/* Segmento fixo vence o parâmetro: sem esta linha "mashup" seria lido como artista. */}
+        <Route path="/cifras/mashup" element={<MashupPage />} />
         <Route path="/cifras/:artistSlug" element={<SongList />} />
         <Route path="/cifras/:artistSlug/:songSlug/timing" element={<TimingEditorPage />} />
         {/* Antes do curinga `:artistSlug/*`, senão o CifraViewer engoliria a rota. */}
