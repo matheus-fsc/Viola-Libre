@@ -110,3 +110,17 @@ export async function carregarIndice(signal?: AbortSignal): Promise<IndiceAberto
     return null;
   }
 }
+
+let emCache: Promise<IndiceAberto | null> | null = null;
+
+/**
+ * O índice, buscado uma vez por visita. A lista de todos e as sugestões da página do par
+ * usam o mesmo, sem baixar de novo ao navegar entre elas. Uma falha não fica guardada.
+ */
+export function carregarIndiceEmCache(): Promise<IndiceAberto | null> {
+  emCache ??= carregarIndice().catch(() => null).then(indice => {
+    if (!indice) emCache = null;
+    return indice;
+  });
+  return emCache;
+}

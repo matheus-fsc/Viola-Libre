@@ -10,12 +10,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Blend, ChevronDown, ChevronUp, Play, Search, Users } from 'lucide-react';
+import { Blend, ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { tSeo, useIdioma, useT } from '../../i18n';
-import { isAbortError } from '../../services/api';
-import { carregarIndice, type FamiliaDoIndice, type IndiceAberto, type ParDoIndice } from '../../services/mashupIndice';
+import { carregarIndiceEmCache, type FamiliaDoIndice, type IndiceAberto, type ParDoIndice } from '../../services/mashupIndice';
 import { useSeo } from '../../hooks/useSeo';
-import { COR_DA_MUSICA } from './mashup/cores';
+import { LinhaDoPar, Passagem } from './mashup/ParesDoIndice';
 
 type Visao = 'familias' | 'ranking';
 
@@ -24,80 +23,9 @@ const NOTAS_MINIMAS = [0, 0.7, 0.8] as const;
 /** Pares por página no ranking, e pares mostrados de cada família antes de abrir. */
 const PAGINA = 50;
 const PREVIA_DA_FAMILIA = 3;
-/** A partir de quanto de diferença de andamento vale avisar. */
-const AVISO_DE_ANDAMENTO = 8;
-
-function linkDoPar(par: ParDoIndice): string {
-  return `/cifras/mashup?a=${encodeURIComponent(par.base.cifra)}&b=${encodeURIComponent(par.convidada.cifra)}`;
-}
 
 function normalizar(texto: string): string {
   return texto.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-}
-
-function corDaNota(nota: number): string {
-  if (nota >= 0.8) return '#157a3d';
-  if (nota >= 0.7) return '#5a7a00';
-  return '#8a5a00';
-}
-
-/** A passagem em graus: "I → II → IV", com os trechos desconectados separados por um ponto. */
-function Passagem({ trechos, pequena = false }: { trechos: string[][]; pequena?: boolean }) {
-  const t = useT();
-  return (
-    <span className={`inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono ${pequena ? 'text-[11px]' : 'text-sm'}`} title={t('mashups.passagem')}>
-      {trechos.map((trecho, i) => (
-        <span key={i} className="inline-flex items-center gap-1">
-          {i > 0 && <span className="text-gray-400">·</span>}
-          {trecho.map((grau, j) => (
-            <span key={j} className="inline-flex items-center gap-1">
-              {j > 0 && <span className="text-gray-400" aria-hidden>→</span>}
-              <strong className="text-[#6b21a8]">{grau}</strong>
-            </span>
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function LinhaDoPar({ par, familia }: { par: ParDoIndice; familia?: FamiliaDoIndice }) {
-  const t = useT();
-  const pct = Math.round(par.nota * 100);
-  return (
-    <li>
-      <Link
-        to={linkDoPar(par)}
-        className="group flex items-center gap-2 border-b border-gray-200 px-2 py-1.5 text-black no-underline hover:bg-[#eef3ff]"
-        aria-label={t('mashups.ouvir', { a: par.base.titulo, b: par.convidada.titulo })}
-      >
-        <span className="w-10 shrink-0 text-right text-sm font-bold tabular-nums" style={{ color: corDaNota(par.nota) }}>{pct}%</span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm leading-snug">
-            <span className="min-w-0">
-              <strong style={{ color: COR_DA_MUSICA.a }}>{par.base.titulo}</strong>
-              <span className="text-xs text-gray-600"> {par.base.artista}</span>
-            </span>
-            <span className="text-xs text-gray-500">{t('mashups.com')}</span>
-            <span className="min-w-0">
-              <strong style={{ color: COR_DA_MUSICA.b }}>{par.convidada.titulo}</strong>
-              <span className="text-xs text-gray-600"> {par.convidada.artista}</span>
-            </span>
-          </span>
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-gray-600">
-            {familia && <Passagem trechos={familia.trechos} pequena />}
-            {par.votos && par.votos.votos > 0 && (
-              <span className="inline-flex items-center gap-1"><Users size={11} /> {t('mashups.votos', { casa: par.votos.casa, votos: par.votos.votos })}</span>
-            )}
-            {par.ajuste !== null && Math.abs(par.ajuste) >= AVISO_DE_ANDAMENTO && (
-              <span className="text-[#8a5a00]">{t('mashups.andamentoDiferente', { pct: Math.round(Math.abs(par.ajuste)) })}</span>
-            )}
-          </span>
-        </span>
-        <Play size={15} className="shrink-0 text-gray-400 group-hover:text-[#002fa7]" aria-hidden />
-      </Link>
-    </li>
-  );
 }
 
 function CartaoDaFamilia({ familia, pares }: { familia: FamiliaDoIndice; pares: ParDoIndice[] }) {
@@ -136,11 +64,9 @@ export function MashupsPage() {
   useSeo({ title: tSeo('mashups.seoTitle'), description: tSeo('mashups.seoDescription'), path: '/cifras/mashup/todos', noindex: true });
 
   useEffect(() => {
-    const controle = new AbortController();
-    carregarIndice(controle.signal)
-      .then(setIndice)
-      .catch(e => { if (!isAbortError(e)) setIndice(null); });
-    return () => controle.abort();
+    let vivo = true;
+    carregarIndiceEmCache().then(i => { if (vivo) setIndice(i); });
+    return () => { vivo = false; };
   }, []);
 
   const filtrados = useMemo(() => {
