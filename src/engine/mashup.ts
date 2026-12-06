@@ -116,7 +116,15 @@ export function passoDoAcorde(acorde: string, tonica: number): string | null {
   }
   const { root, suffix } = partes;
   if (!/^[A-G][#b]?$/.test(root)) return null;
-  const grau = (noteNameToPitchClass(root) - tonica + 12) % 12;
+  let classe: number;
+  try {
+    classe = noteNameToPitchClass(root);
+  } catch {
+    // O acervo traz grafias que a tabela de notas não tem (E#, B#). Um acorde assim fica de
+    // fora da comparação em vez de derrubar a análise da música inteira.
+    return null;
+  }
+  const grau = (classe - tonica + 12) % 12;
   const qualidade = /^(°|º|dim)/.test(suffix) ? 'd'
     : /^m(?!aj)/.test(suffix) ? 'm'
       : /^(\+|aug)/.test(suffix) ? 'a'
