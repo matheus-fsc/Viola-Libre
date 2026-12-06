@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-export type TabId = 'desktop' | 'cifras' | 'minhascifras' | 'chords' | 'train' | 'ear' | 'favorites' | 'preferencias' | 'termos' | 'privacidade' | 'agradecimentos';
+export type TabId = 'desktop' | 'cifras' | 'minhascifras' | 'chords' | 'train' | 'afinador' | 'ear' | 'favorites' | 'preferencias' | 'termos' | 'privacidade' | 'agradecimentos';
 
 /** Rota "inicial" de cada aba — o ponto de partida quando não há nada memorizado. */
 export const TAB_ROOT_PATH: Record<TabId, string> = {
@@ -10,6 +10,7 @@ export const TAB_ROOT_PATH: Record<TabId, string> = {
   minhascifras: '/minhascifras',
   chords: '/chords',
   train: '/treinos',
+  afinador: '/afinador',
   ear: '/ouvido',
   favorites: '/favoritos',
   preferencias: '/preferencias',
@@ -37,6 +38,7 @@ export function tabFromPathname(pathname: string): TabId {
   if (pathname === '/minhascifras') return 'minhascifras';
   if (pathname === '/chords') return 'chords';
   if (pathname === '/treinos') return 'train';
+  if (pathname === '/afinador') return 'afinador';
   if (pathname === '/ouvido') return 'ear';
   if (pathname === '/favoritos') return 'favorites';
   return 'cifras';

@@ -1,12 +1,14 @@
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
-import { MiniFretboard } from '../../components/MiniFretboard';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
 import { SyncedMelody } from './SyncedMelody';
+import { ScrollCue, type ScrollCueState } from './ScrollCue';
+import { ELASTIC_MS, elasticScrollY, scrollCueMode, scrollCuePull } from '../../engine/scrollGesture';
+import { MELODY_VIEW_KEY, readMelodyView, type MelodyView } from '../../engine/melodyView';
 import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
-import { tSeo, useT } from '../../i18n';
+import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Blend, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
+import { ArrowLeft, Blend, Bug, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -16,6 +18,11 @@ import {
 } from '../../services/api';
 import type { Voicing } from '../../engine/types';
 import { buildChord, calculateVoicings, parseChordString, transposeChordString } from '../../engine/chordCalculator';
+import { pitchClass } from '../../engine/scalePractice';
+import { ScalePracticeDialog } from './ScalePracticeDialog';
+import { ReportarTimingDialog } from './ReportarTimingDialog';
+import { ReportarCifraDialog } from './ReportarCifraDialog';
+import { navegadorResumido, type ContextoRelato } from '../../services/relatoCifraApi';
 import { detectKey, grauDoAcorde, isChordDiatonic, type DeteccaoTom } from '../../engine/detectKey';
 import type { PitchClass } from '../../engine/types';
 import { useNotationStore } from '../../stores/useNotationStore';
@@ -45,6 +52,9 @@ import { BarraDaLista } from './BarraDaLista';
 import { lerLista, posicaoNaLista } from '../../services/listaAberta';
 import { cifraTimingLines, formatCifraChordHtml, reflowCifraHtml } from '../../services/cifraUtils';
 import { acordesDaCifra, acordesDistintos } from '../../services/cifraChords';
+import { complexidadeHarmonica } from '../../engine/complexidadeHarmonica';
+import { SeloHarmonia } from './SeloHarmonia';
+import { contaDaHarmonia } from './contaDaHarmonia';
 import { getPreferredInstrumentId, setPreferredInstrumentId } from '../../utils/instrumentPreference';
 import { sortVersionsForInstrument } from '../../utils/versionPreference';
 import {
@@ -75,10 +85,10 @@ import {
 import { easeScrollY, stepTimeAtY, type LineScrollAnchor } from '../../engine/lineScroll';
 import { buildScrollTimeline, timelineYAtTime as stepYAtTime, timelineIndexAtTime as currentPhraseIndex, instrumentalCountdown } from '../../engine/scrollTimeline';
 import { CountInIndicator, PulseDisplay } from './BeatIndicators';
-import { beatScrollYAtTime, trustedBeats, countInAtTime, pulseAtTime } from '../../engine/scrollTimeline';
+import { trustedBeats, countInAtTime, pulseAtTime } from '../../engine/scrollTimeline';
 import { ScrollTimelineBar } from './ScrollTimelineBar';
 import { SyncedChordsPanel } from './SyncedChordsPanel';
-import { buildChordTimeline, chordStripAtTime, type TimedChord } from '../../engine/upcomingChords';
+import { buildChordTimeline, chordStripAtTime, type TimedChord, buildChordSlots, chordSlotAtTime } from '../../engine/upcomingChords';
 import { displayedChordVoicing, type ChordVoicingContext } from '../../services/displayedChordVoicing';
 import { InstrumentalIndicator } from '../../components/timing/InstrumentalIndicator';
 import { getRepeatRanges, repeatPassAtTime, type RepeatRange } from '../../engine/repeatRanges';
@@ -132,7 +142,15 @@ const USER_SCROLL_EPS = 2;
 // Silêncio do motor após o último gesto: deixa a inércia do toque/trackpad
 // terminar antes de retomar, senão o rolamento briga com o dedo do músico.
 const SETTLE_MS = 900;
-const LINE_TRANSITION_MS = 300;
+// No modo por linha a rolagem é nativa: a música só segue depois que a inércia para.
+const LINE_SETTLE_MS = 450;
+// Tempo para desistir do salto depois do encaixe.
+const UNDO_MS = 4000;
+// Inércia: prazo para a página começar a andar depois que o dedo saiu; andando, ele se renova.
+const TOUCH_INERTIA_MS = 700;
+// Arredondamento do navegador ao devolver a posição que nós mesmos escrevemos.
+const LINE_SCROLL_EPS = 2;
+const LINE_TRANSITION_MS = 450;
 const LINE_REPEAT_MS = 1500;
 const LINE_HIGHLIGHT = 'cifra-line-playing';
 type ViewerLineAnchor = LineScrollAnchor & { lineIndex: number; endTime: number; instrumental: boolean; kind?: 'lyric' | 'instrumental' | 'hold'; highlight: HTMLElement[] };
@@ -268,6 +286,7 @@ export const CifraViewer: React.FC = () => {
   /** Folha aberta na barra do mobile (ver MobileCifraBar). */
   const [folhaAberta, setFolhaAberta] = useState<string | null>(null);
   const [tomPickerOpen, setTomPickerOpen] = useState(false);
+  const [scalePracticeOpen, setScalePracticeOpen] = useState(false);
   const [prefersTabs, setPrefersTabs] = useState(true);
   
   // Scraped original chords
@@ -342,14 +361,12 @@ export const CifraViewer: React.FC = () => {
     // Navegação privada pode negar persistência, mas nunca deve impedir o controle.
     try { localStorage.setItem('viola_synced_chords', String(next)); } catch { /* A preferência vale nesta sessão. */ }
   };
-  const [showMelody, setShowMelody] = useState(() => {
-    try { return localStorage.getItem('viola_synced_melody') === 'true'; } catch { return false; }
-  });
-  const toggleMelody = () => {
-    const next = !showMelody;
-    setShowMelody(next);
+  const [melodyView, setMelodyView] = useState(readMelodyView);
+  const toggleMelody = (part: keyof MelodyView) => {
+    const next = { ...melodyView, [part]: !melodyView[part] };
+    setMelodyView(next);
     // O bloqueio de armazenamento não deve impedir a visualização nesta sessão.
-    try { localStorage.setItem('viola_synced_melody', String(next)); } catch { /* A escolha continua em memória. */ }
+    try { localStorage.setItem(MELODY_VIEW_KEY, JSON.stringify(next)); } catch { /* A escolha continua em memória. */ }
   };
   const [scrollMult, setScrollMult] = useState(1);
   const [loopA, setLoopA] = useState<number | null>(null);
@@ -407,6 +424,11 @@ export const CifraViewer: React.FC = () => {
     }, LINE_REPEAT_MS);
     return () => window.clearTimeout(timer);
   }, [lineRepeat]);
+  // Relato de timing com problema: guarda o ponto do vídeo de quando a pessoa clicou.
+  const [relatoTiming, setRelatoTiming] = useState<{ id: string; tempo: number | null } | null>(null);
+  // Contexto congelado ao abrir o relato de bug: é o estado da tela quando a pessoa viu o erro.
+  const [relatoCifra, setRelatoCifra] = useState<ContextoRelato | null>(null);
+  const idioma = useIdioma();
   let syncLabel: string | null = null;
   if (timingMedia && (lineMode || scrollChoice)) {
     syncLabel = internalTiming ? t('cifra.linhaSincronizadaSemDedilhado')
@@ -443,7 +465,8 @@ export const CifraViewer: React.FC = () => {
 
   // Refs
   const pageRef = useRef<HTMLDivElement>(null);
-  const navigationBusyRef = useRef(false);
+  const touchHeldRef = useRef(false);
+  const lastTouchRef = useRef(-Infinity);
   const contentRef = useRef<HTMLDivElement>(null);
   const bestTimingRequestRef = useRef<Promise<TimingContribution | null> | null>(null);
   const scrollRequestRef = useRef<AbortController | null>(null);
@@ -456,7 +479,12 @@ export const CifraViewer: React.FC = () => {
   const chordMapRef = useRef<Array<{ chordY: number; time: number }>>([]);
   const lineMapRef = useRef<ViewerLineAnchor[]>([]);
   const mappedTimingRef = useRef<TimingContribution | null>(null);
-  const lineMotionRef = useRef<{ from: number; to: number; start: number } | null>(null);
+  const lineMotionRef = useRef<{ from: number; to: number; start: number; elastic?: boolean } | null>(null);
+  // Arraste no telefone: de onde saiu (para cancelar ou voltar) e o ícone central.
+  const gestureOriginRef = useRef<{ time: number; y: number } | null>(null);
+  const elasticNextRef = useRef(false);
+  const scrollCueRef = useRef<HTMLDivElement>(null);
+  const [scrollCue, setScrollCue] = useState<(ScrollCueState & { origin: number }) | null>(null);
   const lineLoopRef = useRef<{ a?: number; b?: number }>({});
   const videoClockRef = useRef<SourceVideoClock | null>(null);
   const videoNavigationSeekRef = useRef<((time: number) => void) | null>(null);
@@ -483,6 +511,8 @@ export const CifraViewer: React.FC = () => {
   const railDragRef = useRef(false);
   // Espelhos para o laço do rAF, que vive entre renders e precisa ler o valor atual.
   const scrollMultRef = useLatest(scrollMult);
+  const autoScrollRef = useLatest(autoScroll);
+  const isMobileRef = useLatest(isMobile);
   const loopARef = useLatest(loopA);
   const loopBRef = useLatest(loopB);
   const cifraForRaf = useLatest(cifra);
@@ -705,8 +735,19 @@ export const CifraViewer: React.FC = () => {
     if (row) window.scrollBy(0, row.getBoundingClientRect().top - position.top);
   }, [showTabs]);
 
+  // Tocar e pausar o vídeo junto com a rolagem; e onde parar para continuar dali.
+  const videoControlsRef = useRef<{ play(): void; pause(): void } | null>(null);
+  const resumeRef = useRef(false);
+  const handleVideoPlaybackReady = useCallback((controls: { play(): void; pause(): void } | null) => {
+    videoControlsRef.current = controls;
+  }, []);
+
   const pauseScroll = useCallback(() => {
     if (tabsForcedHidden && prefersTabs) rememberTabPosition();
+    // Parar a rolagem e deixar o vídeo tocando descasava os dois; o tempo do vídeo pausado
+    // é o ponto de onde a rolagem continua.
+    videoControlsRef.current?.pause();
+    resumeRef.current = true;
     setAutoScroll(false);
   }, [prefersTabs, rememberTabPosition, tabsForcedHidden]);
 
@@ -732,6 +773,7 @@ export const CifraViewer: React.FC = () => {
   const openScrollChooser = useCallback(async (switching: boolean) => {
     if (!songSlug || !cifra || scrollRequestRef.current) return;
     if (switching && autoScroll) pauseScroll();
+    resumeRef.current = false;  // outra escolha de timing começa do zero
     const request = new AbortController();
     scrollRequestRef.current = request;
     const bestRequest = bestTimingRequestRef.current;
@@ -790,9 +832,14 @@ export const CifraViewer: React.FC = () => {
     if (scrollRequestRef.current) return;
     setFolhaAberta(null);
     if (autoScroll) pauseScroll();
+    else if (resumeRef.current && (scrollChoice || previewTiming)) {
+      // Continuar: o mesmo timing, do ponto em que parou, sem perguntar de novo.
+      startScroll(scrollChoice ?? null);
+      videoControlsRef.current?.play();
+    }
     else if (previewTiming) startScroll(null);
     else void openScrollChooser(false);
-  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, startScroll]);
+  }, [autoScroll, openScrollChooser, pauseScroll, previewTiming, scrollChoice, startScroll]);
 
   const handleVideoClock = useCallback((clock: SourceVideoClock | null) => {
     videoClockRef.current = clock;
@@ -833,7 +880,8 @@ export const CifraViewer: React.FC = () => {
     if (lines.length) {
       lineMotionRef.current = null;
       elapsedRef.current = Math.max(0, Math.min(t, totalTimeRef.current));
-      window.scrollTo(0, Math.max(0, Math.min(stepYAtTime(lines, elapsedRef.current), maxSc)));
+      // Com a rolagem ligada o laço leva a tela até a linha; pausada, ela vai direto.
+      if (!autoScrollRef.current) window.scrollTo(0, Math.max(0, Math.min(stepYAtTime(lines, elapsedRef.current), maxSc)));
       driveYRef.current = appliedYRef.current = window.scrollY;
       lastGestureRef.current = -Infinity;
       setElapsedDisplay(elapsedRef.current);
@@ -847,7 +895,7 @@ export const CifraViewer: React.FC = () => {
     } else {
       seekToY(totalTimeRef.current > 0 ? (t / totalTimeRef.current) * maxSc : 0);
     }
-  }, [seekToY, seekVideo]);
+  }, [autoScrollRef, seekToY, seekVideo]);
 
   const handleRestart = useCallback(() => {
     if (lineMapRef.current.length) { seekToTime(0); return; }
@@ -940,6 +988,9 @@ export const CifraViewer: React.FC = () => {
     let embalo: EstadoMola = { x: 1, v: 0 };
     let highlighted: ViewerLineAnchor | undefined;
     let manualLineSeek = false;
+    let gestureCancelled = false;
+    let undoUntil = 0;
+    let cueKey = '';
     let ratedClock: SourceVideoClock | null = null;
     let videoRate = 1;
     let shownChord: TimedChord | null | undefined;
@@ -984,7 +1035,6 @@ export const CifraViewer: React.FC = () => {
       }
       const dt = Math.min(ts - prevTimeRef.current, 100);
       prevTimeRef.current = ts;
-      if (navigationBusyRef.current) return;
       const maxSc = document.documentElement.scrollHeight - window.innerHeight;
       const lines = lineMapRef.current;
       if (maxSc <= 0 && !lines.length) {
@@ -996,9 +1046,14 @@ export const CifraViewer: React.FC = () => {
 
       // Movimento que não foi escrito por nós = o músico rolou a tela (roda,
       // toque, barra de rolagem, teclas de página).
-      const moved = Math.abs(actualY - appliedYRef.current) > (lines.length ? 0 : USER_SCROLL_EPS);
+      // No telefone só o dedo (e a inércia dele) conta: o Safari devolve a posição do nosso
+      // próprio scrollTo com fração e atraso, e isso passava por gesto a cada troca de linha.
+      const drifted = Math.abs(actualY - appliedYRef.current) > (lines.length ? LINE_SCROLL_EPS : USER_SCROLL_EPS);
+      const byTouch = touchHeldRef.current || ts - lastTouchRef.current < TOUCH_INERTIA_MS;
+      const moved = drifted && (!isMobileRef.current || !lines.length || byTouch);
+      if (moved && isMobileRef.current && lines.length) lastTouchRef.current = Math.max(lastTouchRef.current, ts - TOUCH_INERTIA_MS + LINE_SETTLE_MS);
       if (moved) lastGestureRef.current = ts;
-      const settling = ts - lastGestureRef.current < SETTLE_MS;
+      const settling = touchHeldRef.current || ts - lastGestureRef.current < (lines.length ? LINE_SETTLE_MS : SETTLE_MS);
       if (seekingRef.current !== settling) { seekingRef.current = settling; setUserSeeking(settling); }
 
       if (lines.length) {
@@ -1011,14 +1066,47 @@ export const CifraViewer: React.FC = () => {
         ratedClock = clock;
         if (settling) {
           if (moved) {
-            elapsedRef.current = stepTimeAtY(lines, actualY, elapsedRef.current);
+            const origin = gestureOriginRef.current ??= { time: elapsedRef.current, y: appliedYRef.current };
+            const distance = actualY - origin.y;
+            const mode = scrollCueMode(distance);
+            gestureCancelled = isMobileRef.current && mode === 'cancel';
+            elapsedRef.current = gestureCancelled ? origin.time : stepTimeAtY(lines, actualY, elapsedRef.current);
             manualLineSeek = true;
+            if (isMobileRef.current) {
+              undoUntil = 0;
+              const time = fmtTime(elapsedRef.current);
+              if (cueKey !== mode + time) { cueKey = mode + time; setScrollCue({ mode, time, origin: origin.time }); }
+              const cue = scrollCueRef.current;
+              if (cue) {
+                const { shift, scale } = semRampa ? { shift: 0, scale: 1 } : scrollCuePull(distance, window.innerHeight);
+                cue.style.transition = '';
+                cue.style.transform = `translateY(${shift}px) scale(${scale})`;
+              }
+            }
           }
           appliedYRef.current = actualY;
           lineMotionRef.current = null;
         } else {
-          if (manualLineSeek && lastGestureRef.current !== -Infinity) seekVideo(elapsedRef.current);
-          manualLineSeek = false;
+          if (manualLineSeek) {
+            const origin = gestureOriginRef.current;
+            gestureOriginRef.current = null;
+            const interrupted = lastGestureRef.current === -Infinity;
+            if (!interrupted && !gestureCancelled) seekVideo(elapsedRef.current);
+            if (isMobileRef.current) {
+              elasticNextRef.current = !interrupted;
+              const cue = scrollCueRef.current;
+              if (cue) { cue.style.transition = semRampa ? '' : 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)'; cue.style.transform = ''; }
+              cueKey = '';
+              if (origin && !gestureCancelled && !interrupted) {
+                undoUntil = ts + UNDO_MS;
+                setScrollCue({ mode: 'undo', time: fmtTime(origin.time), origin: origin.time });
+              } else setScrollCue(null);
+            }
+            manualLineSeek = gestureCancelled = false;
+          } else if (undoUntil && ts > undoUntil) {
+            undoUntil = 0;
+            setScrollCue(null);
+          }
           const previousTime = elapsedRef.current;
           const videoTime = clock?.readTime();
           const pending = videoSeekRef.current;
@@ -1044,9 +1132,8 @@ export const CifraViewer: React.FC = () => {
               seekVideo(start);
             }
           }
-          const gridBeats = trustedBeats(mappedTimingRef.current);
-          const pulseY = gridBeats.length && !semRampa ? beatScrollYAtTime(lines, elapsedRef.current, gridBeats) : stepYAtTime(lines, elapsedRef.current);
-          const target = Math.max(0, Math.min(pulseY, maxSc));
+          // Um alvo por linha: seguir cada batida fazia a tela andar e frear o tempo todo.
+          const target = Math.max(0, Math.min(stepYAtTime(lines, elapsedRef.current), maxSc));
           // O relógio escolhe a linha. O tempo real da animação mantém o salto curto em qualquer velocidade.
           let motion = lineMotionRef.current;
           if (motion?.to !== target) {
@@ -1060,10 +1147,13 @@ export const CifraViewer: React.FC = () => {
                 setLineRepeat({ timing });
               }
             }
-            motion = { from: actualY, to: target, start: ts };
+            motion = { from: actualY, to: target, start: ts, elastic: elasticNextRef.current };
+            elasticNextRef.current = false;
             lineMotionRef.current = motion;
           }
-          const y = Math.round(easeScrollY(motion.from, motion.to, ts - motion.start, semRampa || gridBeats.length || motion.to < motion.from ? 0 : LINE_TRANSITION_MS));
+          const y = Math.max(0, Math.min(maxSc, Math.round(motion.elastic && !semRampa
+            ? elasticScrollY(motion.from, motion.to, ts - motion.start, ELASTIC_MS)
+            : easeScrollY(motion.from, motion.to, ts - motion.start, semRampa ? 0 : LINE_TRANSITION_MS))));
           if (y !== actualY) window.scrollTo(0, y);
           appliedYRef.current = window.scrollY;
           if (internalTiming && elapsedRef.current >= duration && y === target) pauseScroll();
@@ -1150,16 +1240,32 @@ export const CifraViewer: React.FC = () => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       prevTimeRef.current = null;
       lineMotionRef.current = null;
+      gestureOriginRef.current = null;
+      elasticNextRef.current = false;
+      setScrollCue(null);
       highlight();
     };
     // Os espelhos do useLatest têm identidade fixa: declarados, não reiniciam o laço.
-  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
+  }, [autoScroll, trainingPlayback, showVideo, cifraForRaf, internalTiming, isMobileRef, loopARef, loopBRef, pauseScroll, scrollMultRef, seekVideo, syncPlayheadToScroll, videoDurationRef]);
 
   // Marca o gesto no primeiro sinal — antes mesmo da página se mover — para o
   // motor não disputar o primeiro pixel do arraste com o dedo do músico.
   useEffect(() => {
     if (!autoScroll) return;
-    const mark = () => {
+    const release = () => {
+      if (touchHeldRef.current) lastTouchRef.current = performance.now();
+      touchHeldRef.current = false;
+    };
+    const mark = (event: Event) => {
+      // Com o dedo na tela o motor espera: disputar o arraste era o que travava a rolagem.
+      const touched = event.target as HTMLElement | null;
+      if (event.type === 'touchstart' && touched && !touched.closest?.('button, input, a, svg, [role="dialog"], [role="slider"]')) {
+        touchHeldRef.current = true;
+        lastTouchRef.current = performance.now();
+        // Um nó retirado da tela no meio do toque recebe o touchend sem propagá-lo até a janela.
+        touched.addEventListener('touchend', release, { once: true });
+        touched.addEventListener('touchcancel', release, { once: true });
+      }
       // No modo por linha, só uma mudança de posição deve buscar outro tempo.
       if (!lineMapRef.current.length) lastGestureRef.current = performance.now();
     };
@@ -1167,7 +1273,12 @@ export const CifraViewer: React.FC = () => {
     window.addEventListener('wheel', mark, opts);
     window.addEventListener('touchstart', mark, opts);
     window.addEventListener('touchmove', mark, opts);
+    window.addEventListener('touchend', release, opts);
+    window.addEventListener('touchcancel', release, opts);
     return () => {
+      release();
+      window.removeEventListener('touchend', release);
+      window.removeEventListener('touchcancel', release);
       window.removeEventListener('wheel', mark);
       window.removeEventListener('touchstart', mark);
       window.removeEventListener('touchmove', mark);
@@ -1460,6 +1571,7 @@ export const CifraViewer: React.FC = () => {
     setLineRepeat(null);
     scrollStartRef.current = null;
     setShowVideo(false);
+    setScalePracticeOpen(false);
     setTrainingPlayback(false);
     setVideoDuration(null);
     setLoopA(null);
@@ -1609,9 +1721,9 @@ export const CifraViewer: React.FC = () => {
     [scrollTimeline, syncedChordLines, timingMedia?.chordTimes]);
   const chordStrip = chordStripAtTime(chordTimeline, elapsedDisplay);
   const navigationActive = autoScroll && lineMode && !!timingMedia && !scrollChooser;
-  const navigation = useChordNavigation({ active: navigationActive, pageRef, contentRef,
+  const navigation = useChordNavigation({ active: navigationActive, pageRef,
     timeline: chordTimeline, timeRef: elapsedRef, seek: seekToTime,
-    audioStart: timingMedia?.audioStart ?? 0, busyRef: navigationBusyRef });
+    audioStart: timingMedia?.audioStart ?? 0 });
   useLayoutEffect(() => { chordTimelineRef.current = chordTimeline; }, [chordTimeline]);
   // O painel lê acordes já transpostos, então o grau é medido contra o tom que está na tela.
   const chordLabel = useNotationStore(s => s.chordLabel);
@@ -1631,6 +1743,24 @@ export const CifraViewer: React.FC = () => {
     row?.classList.add('cifra-chord-line-playing');
     return () => row?.classList.remove('cifra-chord-line-playing');
   }, [activeChordLine, displayHtml, showTabs, geometryToken]);
+
+  // O acorde que está soando, dentro da linha: a frase fica roxa e o acorde ganha outra
+  // cor, para quem toca saber em que ponto da linha está. Vale nas linhas de acordes sobre
+  // a letra e nas de compassos (versão Automático).
+  const chordSlots = useMemo(() => buildChordSlots(scrollTimeline, syncedChordLines, timingMedia?.chordTimes),
+    [scrollTimeline, syncedChordLines, timingMedia?.chordTimes]);
+  const currentSlot = chordSlotAtTime(chordSlots, elapsedDisplay);
+  const currentChordLine = currentSlot?.lineIndex;
+  const currentChordIndex = currentSlot?.chordIndex;
+  useLayoutEffect(() => {
+    if (!autoScroll || currentChordLine === undefined || currentChordIndex === undefined) return;
+    const row = contentRef.current?.querySelector<HTMLElement>(`[data-timing-chord="${currentChordLine}"], [data-timing-line="${currentChordLine}"]`);
+    // Num par acorde+letra os acordes ficam em .cifra-word-chord; numa linha só de acordes, direto.
+    const chords = row ? Array.from(row.querySelectorAll<HTMLElement>('.cifra-word-chord b, b')).filter((el, i, all) => all.indexOf(el) === i) : [];
+    const chord = chords[currentChordIndex];
+    chord?.classList.add('cifra-chord-playing');
+    return () => chord?.classList.remove('cifra-chord-playing');
+  }, [autoScroll, currentChordLine, currentChordIndex, displayHtml, showTabs, geometryToken]);
 
   // Split displayHtml into html/tab segments for the tab transposer
   const cifraSegments = useMemo(() => {
@@ -1751,7 +1881,7 @@ export const CifraViewer: React.FC = () => {
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', measure);
     };
-  }, [timingMedia, scrollTimeline, lineMode, totalTime, cifraSegments, showTabs, geometryToken, autoScroll, syncPlayheadToScroll, bracketLanes, showMelody]);
+  }, [timingMedia, scrollTimeline, lineMode, totalTime, cifraSegments, showTabs, geometryToken, autoScroll, syncPlayheadToScroll, bracketLanes]);
 
   useLayoutEffect(() => {
     const content = contentRef.current;
@@ -1982,15 +2112,21 @@ export const CifraViewer: React.FC = () => {
     });
   }, [voicingFilter, allVoicings, variationIndices, currentChords, lockedVariations, excludedFromFilter]);
 
+  // Desenhos da gravação só valem no tom original e na afinação em que foram escolhidos.
+  const recordingShapes = useMemo(() => {
+    const shapes = timingMedia?.chordShapes;
+    if (!shapes || transposeOffset !== 0) return undefined;
+    const same = (t: number[]) => t.length === currentTuning.strings.length && t.every((n, i) => n === currentTuning.strings[i]);
+    const out: Record<string, number[]> = {};
+    for (const s of shapes) if (same(s.tuning)) out[s.chord] = s.frets;
+    return Object.keys(out).length ? out : undefined;
+  }, [timingMedia?.chordShapes, transposeOffset, currentTuning]);
   const chordVoicingContext: ChordVoicingContext = useMemo(() => ({
     chordNames: currentChords, displayedVoicings, instrumentId: currentInst.id, tuning: currentTuning,
     songSlug, rankings: chordRankingsById, favorites: favoritesById, orderMode: voicingOrderMode,
-    variations: variationIndices, locked: lockedVariations, custom: customVoicings,
+    variations: variationIndices, locked: lockedVariations, custom: customVoicings, recording: recordingShapes,
   }), [currentChords, displayedVoicings, currentInst.id, currentTuning, songSlug,
-    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings]);
-  const previewVoicing = useMemo(() => navigation.preview
-    ? displayedChordVoicing(navigation.preview.name, chordVoicingContext).bestVoicing : null,
-  [navigation.preview, chordVoicingContext]);
+    chordRankingsById, favoritesById, voicingOrderMode, variationIndices, lockedVariations, customVoicings, recordingShapes]);
   const syncedVoicings: Record<string, Voicing | null> = {};
   if (autoScroll && showSyncedChords) {
     for (const chord of [chordStrip.previous, chordStrip.current, chordStrip.next]) {
@@ -2002,7 +2138,9 @@ export const CifraViewer: React.FC = () => {
 
   const lyricsVoicings: Voicing[] = lyricsPopup ? (() => {
     const cidx = currentChords.indexOf(lyricsPopup.chord);
-    if (cidx >= 0) return displayedVoicings[cidx] ?? [];
+    // A mesma ordem dos diagramas de cima (gravação, favoritos, curadoria): o índice da
+    // variação é compartilhado, então as duas listas precisam ser a mesma.
+    if (cidx >= 0) return displayedChordVoicing(lyricsPopup.chord, chordVoicingContext).voicings;
     try {
       const { root, suffix, bass } = parseChordString(lyricsPopup.chord);
       if (!root) return [];
@@ -2099,12 +2237,58 @@ export const CifraViewer: React.FC = () => {
   // Mesma ordem usada pelo mapa de tempo; aqui só para exibir no painel.
   const effectiveDuration = cifra?.duration ?? videoDuration ?? null;
   const countIn = autoScroll ? countInAtTime(scrollTimeline, elapsedDisplay, timingMedia) : null;
+  // Só timings guardados na API têm id para relatar; o de dentro da cifra não.
+  const abrirRelatoTiming = timingMedia?.id && !internalTiming
+    ? () => setRelatoTiming({ id: timingMedia.id, tempo: elapsedDisplay > 0 ? elapsedDisplay : null })
+    : undefined;
+  const abrirRelatoCifra = () => setRelatoCifra({
+    instrumento: currentInst.name,
+    afinacao: currentTuning.name,
+    transposicao: transposeOffset,
+    tom: tomAtual,
+    modo: lineMode ? 'linhas' : autoScroll ? 'rolagem' : 'cifra',
+    largura: window.innerWidth,
+    altura: window.innerHeight,
+    navegador: navegadorResumido(navigator.userAgent),
+    idioma,
+    tempoVideo: elapsedDisplay > 0 ? Math.round(elapsedDisplay * 10) / 10 : undefined,
+    rota: window.location.pathname,
+  });
+  // Abrir o treino pausa a rolagem e o vídeo: o microfone não pode competir com a gravação.
+  const openScalePractice = () => {
+    if (autoScroll) pauseScroll();
+    else videoControlsRef.current?.pause();
+    setScalePracticeOpen(true);
+  };
+
+  const melodyParts: MelodyView = { vocal: !!timingMedia?.melody?.vocal.length,
+    guitar: !!timingMedia?.melody?.instrumental.some(section => section.notes.length > 0) };
+  const melodyDock = autoScroll && lineMode && timingMedia?.melody
+    && ((melodyView.vocal && melodyParts.vocal) || (melodyView.guitar && melodyParts.guitar)) ? (
+      <SyncedMelody timing={timingMedia} tuning={currentTuning} view={melodyView} frameRef={melodyFrameRef} time={elapsedDisplay} onSeek={seekToTime} />
+    ) : null;
+  const undoScroll = () => {
+    if (!scrollCue) return;
+    elasticNextRef.current = true;
+    setScrollCue(null);
+    seekToTime(scrollCue.origin);
+  };
+  const instrumentalIndicator = (wide: boolean) => activeInstrumental && (
+    <InstrumentalIndicator wide={wide} label={activeInstrumental.label ?? ''}
+      countdown={instrumentalCountdown(scrollTimeline, elapsedDisplay)}
+      progress={(elapsedDisplay - activeInstrumental.startTime) / (activeInstrumental.endTime - activeInstrumental.startTime)} />
+  );
   const pulseControls = <>
-    {lineMode && timingMedia?.melody && (timingMedia.melody.vocal.length > 0 || timingMedia.melody.instrumental.some(s => s.notes.length > 0)) && (
-      <button type="button" onClick={toggleMelody} aria-pressed={showMelody}
-        className={`bevel-out px-2 py-1 border border-gray-400 text-[10px] font-bold ${showMelody ? 'bg-[#316ac5] text-white' : 'bg-[#ece9d8] text-[#002fa7]'}`}>
+    {lineMode && (melodyParts.vocal || melodyParts.guitar) && (
+      <span role="group" aria-label={t('melody.group')} className="inline-flex items-center gap-1 text-[10px] font-bold text-[#002fa7]">
         {t('melody.toggle')}
-      </button>
+        {(['vocal', 'guitar'] as const).filter(part => melodyParts[part]).map(part => (
+          <button key={part} type="button" onClick={() => toggleMelody(part)} aria-pressed={melodyView[part]}
+            className={`bevel-out px-2 py-1.5 md:py-1 border border-gray-400 ${melodyView[part] ? 'bg-[#316ac5] text-white' : 'bg-[#ece9d8] text-[#002fa7]'}`}>
+            {t(part === 'vocal' ? 'melody.showVocal' : 'melody.showGuitar')}
+          </button>
+        ))}
+      </span>
     )}
     {/* Sem grade confiável o botão não teria efeito nenhum; só aparece quando há batidas usáveis. */}
     {beats.length > 0 && (
@@ -2193,6 +2377,10 @@ export const CifraViewer: React.FC = () => {
   const grafoPath = `${cifraPath}/grafo`;
   // A cifra aberta entra como base do mashup; a convidada o músico escolhe lá.
   const mashupPath = `/cifras/mashup?a=${encodeURIComponent(`${artistSlug}/${songSlug}`)}`;
+  const complexidade = useMemo(
+    () => (cifra && deteccao ? complexidadeHarmonica(acordesDaCifra(cifra.content_html), deteccao) : null),
+    [cifra, deteccao],
+  );
   const printPath = `${cifraPath}/print?tom=${transposeOffset}&inst=${encodeURIComponent(selectedInstId)}&afin=${encodeURIComponent(selectedTuningId)}&pos=${tabPosIdx}`;
 
   useSeo(
@@ -2272,10 +2460,6 @@ export const CifraViewer: React.FC = () => {
           {t('cifra.acordeNavegado', { acorde: navigation.announcement.name, tempo: fmtTime(navigation.announcement.startTime) })}
         </span>}
       </div>
-      {navigation.preview && <div className="fixed left-1/2 top-1/3 -translate-x-1/2 z-50 pointer-events-none bevel-out bg-[#ffffe1] border border-[#808080] p-3 text-center shadow-lg">
-        <div className="font-bold text-[#002fa7]">{navigation.preview.name}</div>
-        {previewVoicing && <MiniFretboard voicing={previewVoicing} tuning={currentTuning} width={72} />}
-      </div>}
 
       {/* Info Popup Overlay */}
       {infoPopupChord && (
@@ -2530,6 +2714,25 @@ export const CifraViewer: React.FC = () => {
           da cifra, que é onde a mão está quando a música acaba. */}
       {naLista && <BarraDaLista pos={naLista} posicao="topo" />}
 
+      {relatoCifra && (
+        <ReportarCifraDialog cifra={`${artistSlug ?? ''}/${songSlug ?? ''}`} contexto={relatoCifra} onClose={() => setRelatoCifra(null)} />
+      )}
+      {relatoTiming && (
+        <ReportarTimingDialog timingId={relatoTiming.id} tempo={relatoTiming.tempo} onClose={() => setRelatoTiming(null)} />
+      )}
+      {scalePracticeOpen && deteccao && (
+        <ScalePracticeDialog
+          key={`${cifraPath}:${tomAtual}:${currentInst.id}:${currentTuning.id}`}
+          tonic={pitchClass(deteccao.tonic + transposeOffset)}
+          keyName={tomAtual}
+          minor={deteccao.minor}
+          tuning={currentTuning}
+          melody={timingMedia?.melody}
+          songKey={cifraPath}
+          onClose={() => setScalePracticeOpen(false)}
+        />
+      )}
+
       {/* Preview timing banner */}
       {previewTiming && (
         <div className="bevel-out bg-[#d4edda] border border-green-500 px-3 py-1 text-xs flex items-center justify-between gap-2 shrink-0">
@@ -2572,6 +2775,8 @@ export const CifraViewer: React.FC = () => {
               <span className="flex items-center gap-0.5"><Eye size={11} className="text-blue-600" /> {cifra.views || 1}</span>
               <span className="flex items-center gap-0.5"><Heart size={11} className="text-red-500" /> {cifra.favorited || 0}</span>
             </div>
+
+            {complexidade && <div><SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} /></div>}
 
             <div className="flex items-center gap-1">
               <span className="font-bold text-[10px] uppercase text-gray-500 shrink-0">{t('cifra.rotuloTom')}</span>
@@ -2672,6 +2877,16 @@ export const CifraViewer: React.FC = () => {
               <button onClick={() => navigate(grafoPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1" title={t('cifra.grafoDica')}>
                 <Share2 size={11} /> {t('cifra.verGrafo')}
               </button>
+              {/* Treino de escala junto das outras ferramentas da música; no celular fica no menu Opções. */}
+              <button type="button" disabled={!deteccao} onClick={openScalePractice}
+                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1 disabled:opacity-60"
+                title={deteccao ? undefined : t('treinoEscala.semTom')}>
+                <Guitar size={11} /> {t('treinoEscala.titulo')}
+              </button>
+              <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')}
+                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1">
+                <Bug size={11} className="text-[#b3261e]" /> {t('cifra.relatoBotao')}
+              </button>
             </div>
 
             {/* Auto-scroll */}
@@ -2753,6 +2968,7 @@ export const CifraViewer: React.FC = () => {
                   />
                   <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} />
                 </div>
+                {complexidade && <SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} compacto />}
                 <div className="flex items-center gap-1">
                   <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloVariacoes')}</label>
                   <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className="bevel-in bg-white px-1 py-0 text-xs outline-none cursor-pointer max-w-[100px] sm:max-w-[120px] disabled:opacity-60 disabled:cursor-default">
@@ -2863,6 +3079,15 @@ export const CifraViewer: React.FC = () => {
                 </button>
                 <button onClick={() => navigate(printPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.imprimirDica')}>
                   <Printer size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('cifra.imprimir')}</span>
+                </button>
+                <button type="button" disabled={!deteccao} onClick={openScalePractice}
+                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white disabled:opacity-60"
+                  title={deteccao ? t('treinoEscala.titulo') : t('treinoEscala.semTom')}>
+                  <Guitar size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('treinoEscala.titulo')}</span>
+                </button>
+                <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')} aria-label={t('cifra.relatoBotao')}
+                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white">
+                  <Bug size={13} className="text-[#b3261e]" />
                 </button>
                 <button onClick={() => void handleTraining()} className="bevel-out px-2 py-1 text-xs font-bold text-[#002fa7] border border-gray-400 hover:bg-white">{t('cifra.treinar')}</button>
                 {sourceVideoUrl && (
@@ -3098,8 +3323,15 @@ export const CifraViewer: React.FC = () => {
                   }
                 };
 
+                const asRecorded = !!bestVoicing && !!recordingShapes?.[chordName]
+                  && recordingShapes[chordName].join(',') === bestVoicing.frets.join(',');
                 return (
                   <div key={idx} className="bg-white bevel-in p-0.5 sm:p-1 flex flex-col items-center shrink-0 min-w-[56px] sm:min-w-[70px]">
+                    {asRecorded && (
+                      <span className="text-[9px] leading-none font-bold text-[var(--color-winxp-green)] mb-0.5" title={t('cifra.comoNaGravacaoDica')}>
+                        {t('cifra.comoNaGravacao')}
+                      </span>
+                    )}
                     {bestVoicing ? (
                       <FretboardDiagram
                         voicing={bestVoicing}
@@ -3171,17 +3403,12 @@ export const CifraViewer: React.FC = () => {
 
         {/* Cifra Content - Notepad Style */}
         <div className="cifra-synced-layout flex-1 min-h-0 flex gap-2">
-          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className="relative flex-1 min-w-0 min-h-0 bevel-in bg-white p-2 sm:p-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto" style={{ paddingLeft: bracketPadding, touchAction: navigationActive ? 'pan-x pinch-zoom' : undefined }}>
-            {activeInstrumental && sectionMarker?.line === activeInstrumental.lineIndex && (
+          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className="relative flex-1 min-w-0 min-h-0 bevel-in bg-white p-2 sm:p-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto" style={{ paddingLeft: bracketPadding }}>
+            {/* No telefone o aviso vai para a barra: aqui ele cobria os acordes da primeira linha. */}
+            {!isMobile && activeInstrumental && sectionMarker?.line === activeInstrumental.lineIndex && (
               <div className="absolute right-2 z-10 pointer-events-none" style={{ top: sectionMarker.top }}>
-                <InstrumentalIndicator label={activeInstrumental.label ?? ''}
-                  countdown={instrumentalCountdown(scrollTimeline, elapsedDisplay)}
-                  progress={(elapsedDisplay - activeInstrumental.startTime) / (activeInstrumental.endTime - activeInstrumental.startTime)} />
+                {instrumentalIndicator(false)}
               </div>
-            )}
-            {autoScroll && lineMode && showMelody && timingMedia?.melody && (
-              <SyncedMelody timing={timingMedia} tuning={currentTuning} contentRef={contentRef}
-                frameRef={melodyFrameRef} time={elapsedDisplay} layoutKey={cifraSegments} showTabs={showTabs} />
             )}
             {repeatBrackets.map(({ range, lane, top, height }, index) => bracketLanes.has(range) && (
               <div
@@ -3262,6 +3489,8 @@ export const CifraViewer: React.FC = () => {
           audioStart={timingMedia?.audioStart}
           cuts={timingMedia?.cuts}
           autoPlay={trainingPlayback}
+          onPlaybackReady={handleVideoPlaybackReady}
+          compact={isMobile && trainingPlayback}
           mediaType={videoTiming?.mediaType === 'audio' && videoTiming.mediaUrl?.trim() ? 'audio' : 'youtube'}
           videoUrl={sourceVideoUrl}
           title={cifra.title}
@@ -3335,7 +3564,8 @@ export const CifraViewer: React.FC = () => {
 
       {/* Transporte flutuante do desktop. No telefone quem manda é a MobileCifraBar. */}
       {!isMobile && (
-        <div className="fixed right-4 bottom-12 z-50 max-w-[calc(100vw-2rem)] bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl text-xs select-none">
+        <div data-barra-fixa className="fixed right-4 bottom-12 z-50 max-w-[calc(100vw-2rem)] bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl text-xs select-none">
+          {melodyDock}
           {autoScroll && lineMode && totalTime > 0 && (
             <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
               label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
@@ -3369,6 +3599,11 @@ export const CifraViewer: React.FC = () => {
                 <button type="button" onClick={() => void openScrollChooser(true)} className="text-[#002fa7] underline">
                   {t('cifra.rolagemTrocarTiming')}
                 </button>
+                {abrirRelatoTiming && (
+                  <button type="button" onClick={abrirRelatoTiming} className="text-[#002fa7] underline">
+                    {t('cifra.reportarTiming')}
+                  </button>
+                )}
                 <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
                   {repeatLabel}
                 </span>
@@ -3423,14 +3658,19 @@ export const CifraViewer: React.FC = () => {
         </div>
       )}
 
+      {isMobile && scrollCue && <ScrollCue cue={scrollCue} innerRef={scrollCueRef} onUndo={undoScroll} />}
+
       {isMobile && (
         <MobileCifraBar
           aberto={folhaAberta}
           onAbrir={setFolhaAberta}
           rolando={autoScroll}
-          timeline={autoScroll && lineMode && totalTime > 0 ? (
+          timeline={autoScroll && lineMode && totalTime > 0 ? (<>
+            {instrumentalIndicator(true)}
+            {melodyDock}
             <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
               label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
+          </>
           ) : null}
           transporte={<TransporteMobile
             pulseControls={pulseControls}
@@ -3448,6 +3688,7 @@ export const CifraViewer: React.FC = () => {
             syncLabel={syncLabel}
             repeatLabel={repeatLabel}
             onSwitchTiming={() => void openScrollChooser(true)}
+            onReportTiming={abrirRelatoTiming}
             loopA={loopA}
             loopB={loopB}
             onLoopA={() => markLoop('a')}
@@ -3548,6 +3789,11 @@ export const CifraViewer: React.FC = () => {
                         {versionOptions.map(v => (<option key={v.id} value={v.slug}>{v.version_name || t('cifra.versaoPrincipal')}</option>))}
                       </select>
                     </LinhaAjuste>
+                    {complexidade && (
+                      <LinhaAjuste rotulo={t('cifra.folhaHarmonia')} dica={contaDaHarmonia(t, complexidade)}>
+                        <SeloHarmonia complexidade={complexidade} onClick={() => { setFolhaAberta(null); navigate(grafoPath); }} />
+                      </LinhaAjuste>
+                    )}
                     <LinhaAjuste rotulo={t('cifra.folhaTabs')} dica={t('cifra.folhaTabsDica')}>
                       <BotaoFolha ativo={!showTabs} onClick={toggleTabs} disabled={tabsForcedHidden}>
                         {showTabs ? t('cifra.folhaOcultar') : t('cifra.folhaMostrar')}
@@ -3573,8 +3819,21 @@ export const CifraViewer: React.FC = () => {
                   </GrupoAjustes>
 
                   <GrupoAjustes titulo={t('cifra.folhaAcoes')}>
-                    <BotaoFolha onClick={() => void handleTraining()}>{t('cifra.treinar')}</BotaoFolha>
                     <div className="grid grid-cols-2 gap-1.5 p-2">
+                      <div className="col-span-2 grid">
+                        <BotaoFolha onClick={() => void handleTraining()} ativo>{t('cifra.treinar')}</BotaoFolha>
+                      </div>
+                      <div className="col-span-2 grid">
+                        <BotaoFolha onClick={() => { setFolhaAberta(null); openScalePractice(); }} disabled={!deteccao}
+                          title={deteccao ? undefined : t('treinoEscala.semTom')}>
+                          <Guitar size={13} /> {t('treinoEscala.titulo')}
+                        </BotaoFolha>
+                      </div>
+                      <div className="col-span-2 grid">
+                        <BotaoFolha onClick={() => { setFolhaAberta(null); abrirRelatoCifra(); }} title={t('cifra.relatoDica')}>
+                          <Bug size={13} className="text-[#b3261e]" /> {t('cifra.relatoBotao')}
+                        </BotaoFolha>
+                      </div>
                       <BotaoFolha onClick={handleFavorite} disabled={isFavoriting} ativo={isFavorited} title={isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar')}>
                         <Heart size={13} className={isFavorited ? 'fill-current' : ''} />
                         {isFavorited ? t('cifra.favoritado') : t('cifra.favoritar')}

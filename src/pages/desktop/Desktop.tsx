@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Music, Music2, Guitar, BookOpen, Ear, Blend, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings } from 'lucide-react';
+import { Music, Music2, Guitar, BookOpen, Ear, Blend, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings, Sparkles, AudioLines } from 'lucide-react';
 import { StarIcon } from '../../components/Icons';
 import { IconNotepad } from '../../components/FretboardDiagram';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -46,6 +46,8 @@ interface Shortcut {
    * da grade de apps.
    */
   faixaNoTelefone?: boolean;
+  /** Só na área de trabalho do computador: no telefone a janela própria já faz o papel. */
+  soNoComputador?: boolean;
 }
 
 function useShortcuts(): Shortcut[] {
@@ -53,13 +55,15 @@ function useShortcuts(): Shortcut[] {
   const t = useT();
   // O atalho de cifras é o único com rótulo próprio: na área de trabalho ele é um VERBO
   // ("Explorar Cifras"), porque ali se está escolhendo o que abrir, e não lendo o nome de
-  // uma aba já aberta. Os outros repetem o rótulo da aba de propósito; Mashups não tem aba e mora dentro de Cifras.
+  // uma aba já aberta.
   return [
     { to: '/cifras', label: t('desktop.explorarCifras'), shortLabel: t('abasCurtas.cifras'), icon: <Music /> },
+    { to: '/cifras/gerar', label: t('gerar.atalho'), shortLabel: t('gerar.atalhoCurto'), icon: <Sparkles />, soNoComputador: true },
     { to: '/favoritos', label: t('abas.favorites'), shortLabel: t('abasCurtas.favorites'), icon: <StarIcon />, badge: favorites.entries.length },
     { to: '/minhascifras', label: t('abas.minhascifras'), shortLabel: t('abasCurtas.minhascifras'), icon: <IconNotepad className="w-full h-full" /> },
     { to: '/chords', label: t('abas.chords'), shortLabel: t('abasCurtas.chords'), icon: <Guitar /> },
     { to: '/treinos', label: t('abas.train'), shortLabel: t('abasCurtas.train'), icon: <BookOpen /> },
+    { to: '/afinador', label: t('abas.afinador'), shortLabel: t('abas.afinador'), icon: <AudioLines />, faixaNoTelefone: true },
     { to: '/ouvido', label: t('abas.ear'), shortLabel: t('abasCurtas.ear'), icon: <Ear /> },
     { to: '/cifras/mashup/todos', label: t('desktop.mashups'), shortLabel: t('desktop.mashups'), icon: <Blend /> },
     { to: '/preferencias', label: t('abas.preferencias'), shortLabel: t('abasCurtas.preferencias'), icon: <Settings />, faixaNoTelefone: true },
@@ -350,6 +354,14 @@ const SearchWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
         {carregando && sugestoes.length === 0 && (
           <p className="px-2 py-1.5 text-xs text-gray-500 italic">{t('comum.buscando')}</p>
         )}
+        {/* Busca sem resultado: a música pode não estar no acervo, mas existir no YouTube. */}
+        {modo === 'musicas' && !carregando && q.trim().length >= 2 && sugestoes.length === 0 && (
+          <Link to={`/cifras/gerar?q=${encodeURIComponent(q.trim())}`}
+                className="bevel-out bg-[#ffffe1] px-2 py-1.5 text-xs flex items-center gap-1 hover:bg-white text-inherit no-underline">
+            <Sparkles size={12} className="shrink-0 text-[#0058e6]" />
+            <span>{t('gerar.foraDoAcervo', { termo: q.trim() })}</span>
+          </Link>
+        )}
         {sugestoes.length > 0 && (
           <ul className={`bevel-in bg-white max-h-64 overflow-y-auto retro-scrollbar transition-opacity ${carregando ? 'opacity-50' : 'opacity-100'}`}>
             {sugestoes.map(s => (
@@ -368,6 +380,14 @@ const SearchWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
                 </Link>
               </li>
             ))}
+            {modo === 'musicas' && (
+              <li className="border-t border-gray-200">
+                <Link to={`/cifras/gerar?q=${encodeURIComponent(q.trim())}`}
+                      className="flex items-center gap-1 px-2 py-1.5 text-xs text-[#0058e6] hover:bg-[#316ac5] hover:text-white no-underline">
+                  <Sparkles size={12} className="shrink-0" />{t('gerar.nenhumaDestas')}
+                </Link>
+              </li>
+            )}
           </ul>
         )}
       </form>
@@ -380,6 +400,41 @@ const SearchWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
  * app: numa SPA sem prerender, esta é a única página que oferece links internos estáveis
  * pro crawler encontrar as cifras.
  */
+/**
+ * Janela "Gerar cifra de um vídeo": para a música que o acervo não tem. Leva à tela de
+ * gerar já buscando o termo no YouTube.
+ */
+const GerarWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
+  const [q, setQ] = useState('');
+  const navigate = useNavigate();
+  const t = useT();
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const termo = q.trim();
+    navigate(termo ? `/cifras/gerar?q=${encodeURIComponent(termo)}` : '/cifras/gerar');
+  };
+  return (
+    <section className={`bg-[#ece9d8] border-[3px] border-[#0058e6] rounded-t-lg shadow-2xl ${className}`}>
+      <h2 className="winxp-gradient-blue text-white px-3 py-1.5 flex items-center gap-2 font-bold text-xs sm:text-sm tracking-wide font-mono border-b-2 border-[#002fa7] select-none">
+        <Sparkles size={14} className="shrink-0" />
+        {t('gerar.titulo')}
+        <span className="text-[10px] font-normal bg-white/20 px-1">beta</span>
+      </h2>
+      <form onSubmit={submit} className="p-2 flex flex-col gap-1.5">
+        <p className="text-[11px] text-gray-600 leading-snug">{t('gerar.janelaDica')}</p>
+        <div className="flex items-stretch gap-1">
+          <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder={t('gerar.placeholder')}
+                 aria-label={t('gerar.placeholder')} enterKeyHint="search" className="bevel-in px-2 py-1.5 text-sm w-full outline-none min-w-0" />
+          <button type="submit" title={t('gerar.buscar')}
+                  className="bevel-out bg-[#316ac5] text-white px-3 shrink-0 flex items-center justify-center hover:brightness-110 cursor-pointer">
+            <Sparkles size={16} />
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+};
+
 const EmAltaPanel: React.FC<{ className?: string }> = ({ className = '' }) => {
   const [mode, setMode] = useState<TopMode>('vistas');
   const { songs, hasAny } = useTopSongs(mode);
@@ -504,7 +559,9 @@ const PhoneHome: React.FC<{ shortcuts: Shortcut[] }> = ({ shortcuts }) => {
 
   // A ordem da lista manda nos dois grupos: quem vira faixa sai da grade sem furar a
   // sequência do que ficou, e a área de trabalho do desktop continua lendo a lista inteira.
-  const grade = shortcuts.filter(s => !s.faixaNoTelefone);
+  // O atalho de gerar fica fora: a janela "Gerar cifra" logo abaixo já está na tela, e um
+  // décimo ícone deixava um sozinho na última linha da grade de três.
+  const grade = shortcuts.filter(s => !s.faixaNoTelefone && !s.soNoComputador);
   const faixas = shortcuts.filter(s => s.faixaNoTelefone);
 
   return (
@@ -620,6 +677,7 @@ export const Desktop: React.FC = () => {
           <PhoneHome shortcuts={shortcuts} />
           <div className="px-3 pb-3 flex flex-col gap-3">
             <SearchWindow />
+            <GerarWindow />
             <EmAltaPanel className="max-h-[55vh]" />
           </div>
         </div>
@@ -635,6 +693,7 @@ export const Desktop: React.FC = () => {
         <DesktopIcons shortcuts={shortcuts} />
         <div className="flex flex-col gap-4 w-[320px] shrink-0 pt-4 pr-3">
           <SearchWindow />
+          <GerarWindow />
           <EmAltaPanel className="max-h-[55vh]" />
         </div>
       </div>

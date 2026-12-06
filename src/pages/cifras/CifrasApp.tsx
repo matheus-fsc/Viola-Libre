@@ -7,6 +7,9 @@ import { TimingEditorPage } from './TimingEditorPage';
 import { GrafoPage } from './GrafoPage';
 import { MashupPage } from './MashupPage';
 import { MashupsPage } from './MashupsPage';
+import { GerarPage } from './GerarPage';
+import { GerarVerPage } from './GerarVerPage';
+import { GerarProgressoPage } from './GerarProgressoPage';
 
 export const CifrasApp: React.FC = () => {
   return (
@@ -17,6 +20,10 @@ export const CifrasApp: React.FC = () => {
         <Route path="/cifras/mashup" element={<MashupPage />} />
         {/* Antes de `:artistSlug/*`, que leria "mashup/todos" como uma cifra. */}
         <Route path="/cifras/mashup/todos" element={<MashupsPage />} />
+        {/* Antes de `:artistSlug`: "gerar" não é artista. */}
+        <Route path="/cifras/gerar" element={<GerarPage />} />
+        <Route path="/cifras/gerar/progresso" element={<GerarProgressoPage />} />
+        <Route path="/cifras/gerar/:videoId" element={<GerarVerPage />} />
         <Route path="/cifras/:artistSlug" element={<SongList />} />
         <Route path="/cifras/:artistSlug/:songSlug/timing" element={<TimingEditorPage />} />
         {/* Antes do curinga `:artistSlug/*`, senão o CifraViewer engoliria a rota. */}
