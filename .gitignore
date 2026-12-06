@@ -66,3 +66,6 @@ CLAUDE.md
 # reservados — este repositório é público e AGPL, e não pode carregar conteúdo alheio.
 referencia/
 ceo_docs/
+
+# Índice de mashups gerado por scripts/gerar-mashups.mjs (derivado do banco)
+public/mashups-indice.json

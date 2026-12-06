@@ -34,7 +34,7 @@ describe('avaliação de mashup', () => {
     post.mockResolvedValue({ data: { votos: 3, casa: 1, media: null, minha: { casa: false } } });
     expect(await avaliarMashup(A, B, { casa: false }, 0.5)).toMatchObject({ votos: 3, casa: 1, local: false });
     expect(post.mock.calls[0][1]).toEqual({
-      a: A, b: B, casa: false, nota_motor: 0.5, versao_motor: 'mashup-1', user_hash: '0'.repeat(32),
+      a: A, b: B, casa: false, nota_motor: 0.5, versao_motor: 'mashup-2', user_hash: '0'.repeat(32),
     });
   });
 

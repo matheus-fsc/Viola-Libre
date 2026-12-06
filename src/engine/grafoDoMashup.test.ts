@@ -35,13 +35,21 @@ describe('raridade', () => {
     const rara = raridadeDoPar(sujeito, palpite, tabela);
     const comum = raridadeDoPar(batidas[0], batidas[1], tabela);
     expect(rara.emComum.map(e => e.aresta)).toEqual(expect.arrayContaining(['0M>2M', '2M>5M', '5M>0M']));
-    expect(rara.raridade).toBeGreaterThan(0.75);
+    expect(rara.raridade).toBeGreaterThan(0.6);
     expect(comum.raridade).toBeLessThan(0.1);
   });
 
   it('sem seção que case, não há transição em comum', () => {
     const menor = musica('Menor', ['Am', 'G', 'F', 'G']);
     expect(raridadeDoPar(sujeito, menor, tabela)).toEqual({ raridade: 0, emComum: [] });
+  });
+
+  it('muitas transições batidas não somam como uma rara', () => {
+    // Duas músicas em I–IV–V dividem quatro transições comuns.
+    const tres = Array.from({ length: 30 }, (_, i) => musica(`tres${i}`, ['C', 'F', 'G', 'F', 'C', 'G', 'C']));
+    const acervo = montarTabelaDeRaridade([...tres, ...batidas, sujeito, palpite]);
+    expect(raridadeDoPar(tres[0], tres[1], acervo).raridade).toBeLessThan(0.1);
+    expect(raridadeDoPar(sujeito, palpite, acervo).raridade).toBeGreaterThan(0.6);
   });
 
   it('a nota do par batido cai, mas não zera', () => {

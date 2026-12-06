@@ -102,7 +102,7 @@ export interface AnaliseMashup {
  * Versão do motor, gravada junto de cada avaliação. Mudou o cálculo da nota (pesos, limiares,
  * métrica de semelhança), muda a versão: senão votos dados sobre notas diferentes se misturam.
  */
-export const VERSAO_MOTOR = 'mashup-1';
+export const VERSAO_MOTOR = 'mashup-2';
 
 /** A partir daqui o trecho da B entra na sequência, logo depois do trecho da A. */
 export const LIMIAR_EMENDAR = 0.6;
