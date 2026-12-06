@@ -69,3 +69,4 @@ ceo_docs/
 
 # Índice de mashups gerado por scripts/gerar-mashups.mjs (derivado do banco)
 public/mashups-indice.json
+public/mashups-conhecidos.json
