@@ -18,6 +18,20 @@ export interface SecaoDaCifra {
   ordem: number;
   /** Acordes na ordem da cifra, com repetições. */
   acordes: string[];
+  /**
+   * Primeira e última linha da seção, inclusivas, na MESMA contagem dos timings
+   * (`cifraTimingLines`): é por elas que a seção acha o seu trecho no vídeo.
+   */
+  linhaInicio: number;
+  linhaFim: number;
+  /**
+   * O texto da seção, linha a linha, sem tags e com as entidades HTML preservadas: pronto
+   * para voltar a ser HTML marcado por `formatCifraChordHtml`. O rótulo sai da primeira
+   * linha, porque a página mostra a seção com o rótulo dela.
+   */
+  texto: string[];
+  /** Em que linha (contagem dos timings) começa o `texto`, já sem as linhas em branco. */
+  linhaTexto: number;
 }
 
 const ROTULO_RE = /^\s*\[([^\]]+)\]/;
@@ -38,26 +52,50 @@ function acordesDaLinha(linha: string): string[] {
   return acordes;
 }
 
+/** Tira as linhas em branco das pontas: o respiro entre seções não é conteúdo de nenhuma. */
+function aparar(linhas: string[]): { texto: string[]; pulo: number } {
+  let inicio = 0;
+  let fim = linhas.length;
+  while (inicio < fim && !linhas[inicio].trim()) inicio++;
+  while (fim > inicio && !linhas[fim - 1].trim()) fim--;
+  return { texto: linhas.slice(inicio, fim), pulo: inicio };
+}
+
 export function secoesDaCifra(html: string): SecaoDaCifra[] {
-  const marcado = formatCifraChordHtml(html);
   const secoes: SecaoDaCifra[] = [];
-  let atual: { label: string; tab: boolean; acordes: string[] } = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] };
-  const fechar = () => {
+  let atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] as string[], inicio: 0, texto: [] as string[] };
+  const fechar = (fim: number) => {
     if (!atual.tab && atual.acordes.length > 0) {
-      secoes.push({ label: atual.label, ordem: secoes.length, acordes: atual.acordes });
+      const { texto, pulo } = aparar(atual.texto);
+      secoes.push({
+        label: atual.label,
+        ordem: secoes.length,
+        acordes: atual.acordes,
+        linhaInicio: atual.inicio,
+        linhaFim: fim,
+        texto,
+        linhaTexto: atual.inicio + pulo,
+      });
     }
   };
-  for (const linha of marcado.split(/\n|<br\s*\/?>/i)) {
-    const texto = linha.replace(/<[^>]*>/g, '');
+  // Quebra só no '\n', como `cifraTimingLines`: o índice de linha tem de ser o mesmo que os
+  // timings usam, senão a seção apontaria para o trecho errado do vídeo.
+  const linhas = html.split('\n');
+  for (const [i, linha] of linhas.entries()) {
+    // Sem tag nenhuma e com o que sobrou de < e > escapado: o texto volta a virar HTML na
+    // cifra fundida, e uma marcação quebrada do acervo não pode virar elemento na página.
+    let texto = linha.replace(/<[^>]*>/g, '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const rotulo = ROTULO_RE.exec(texto);
     if (rotulo) {
-      fechar();
+      fechar(i - 1);
       const label = rotulo[1].trim();
-      atual = { label, tab: TAB_RE.test(label), acordes: [] };
+      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [] };
+      texto = texto.slice(rotulo.index + rotulo[0].length);
     }
     // A linha do marcador também conta: "[Intro] E  F#/E  A2" abre a seção já com acordes.
-    atual.acordes.push(...acordesDaLinha(linha));
+    atual.acordes.push(...acordesDaLinha(formatCifraChordHtml(linha)));
+    atual.texto.push(texto);
   }
-  fechar();
+  fechar(linhas.length - 1);
   return secoes;
 }

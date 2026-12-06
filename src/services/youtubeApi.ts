@@ -24,6 +24,9 @@ export interface YTPlayer {
   getDuration(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   setPlaybackRate?(rate: number): void;
+  getAvailablePlaybackRates?(): number[];
+  setVolume?(volume: number): void;
+  getPlayerState?(): number;
   playVideo(): void;
   pauseVideo(): void;
   destroy(): void;

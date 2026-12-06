@@ -740,8 +740,12 @@ function App() {
     : 48; // padding padrão quando flutuante, fechado, ou fora da aba 'ear'
 
   return (
+    // `overflow-x-clip`, e não `hidden`: o `hidden` transforma a raiz num container de rolagem
+    // que nunca rola, e todo `position: sticky` das páginas passava a se prender a ela, ou
+    // seja, a nada (o player do mashup subia junto com a cifra). O `clip` corta igual sem
+    // criar o container. O `hidden` fica de reserva para navegador sem `clip`.
     <div
-      className="min-h-screen flex flex-col justify-between overflow-x-hidden font-sans select-none relative"
+      className="min-h-screen flex flex-col justify-between overflow-x-hidden supports-[overflow:clip]:overflow-x-clip font-sans select-none relative"
       style={{ paddingBottom: sequencerPad }}
     >
       {/* Título da página para leitor de tela e para o buscador: visualmente oculto,
