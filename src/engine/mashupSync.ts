@@ -17,59 +17,107 @@ export interface FraseCronometrada {
 export interface Trecho {
   inicio: number;
   fim: number;
+  /**
+   * As medidas da emenda, presentes quando o timing traz os tempos fortes. Com elas,
+   * `passosDoRoteiro` escolhe o corte de quem sai e a entrada de quem entra JUNTOS, para o
+   * compasso seguir contando de uma gravação para a outra.
+   */
+  emenda?: Emenda;
+}
+
+export interface Emenda {
+  /** Tempo forte em que a seção começa de fato (a anacruse, se houver, vem antes dele). */
+  entrada: number;
+  /** Começo da primeira frase: a entrada natural, já com a anacruse. */
+  primeiraFrase: number;
+  /** Fim da frase anterior da gravação: começar antes disso vaza o fim dela. */
+  inicioMinimo: number;
+  /** Tempo forte em que a seção seguinte da gravação começaria: o compasso que a seção fecha. */
+  saida: number;
+  /** Fim da última frase cronometrada: cortar antes disso come a letra. */
+  ultimoCanto: number;
+  /** Começo da frase seguinte da gravação: cortar depois disso vaza a anacruse dela. */
+  fimMaximo: number;
 }
 
 /** Tolerância para considerar que uma frase começa "em cima" do tempo forte. */
 const FOLGA_DO_COMPASSO = 0.15;
+const SEGURA_SEM_COMPASSO_S = 3;
 
-/**
- * Leva as pontas do trecho para as barras de compasso.
- *
- * A frase cantada quase nunca começa no tempo 1: tem anacruse, tem respiro. Cortar no fim da
- * última sílaba e entrar na primeira sílaba da outra música joga o pulso fora, e é isso que
- * faz a troca "não casar". Com as pontas no tempo forte, a base termina o compasso dela e a
- * convidada entra no compasso dela, e o ouvido segue contando.
- *
- * O começo recua até o tempo forte anterior à primeira frase (inclui a anacruse); o fim
- * avança até o tempo forte seguinte à última frase (deixa o compasso fechar). Sem tempos
- * fortes no timing, as pontas ficam nas frases.
- */
-export function alinharAoCompasso(trecho: Trecho, temposFortes: readonly number[]): Trecho {
-  if (temposFortes.length === 0) return trecho;
-  let inicio = trecho.inicio;
-  let fim = trecho.fim;
-  for (const t of temposFortes) {
-    if (t <= trecho.inicio + FOLGA_DO_COMPASSO) inicio = t;
-    else break;
-  }
-  for (const t of temposFortes) {
-    if (t >= trecho.fim - FOLGA_DO_COMPASSO) {
-      fim = t;
-      break;
-    }
-  }
-  // Um tempo forte longe demais (timing com buraco) esticaria o trecho por nada.
-  const compasso = temposFortes.length > 1 ? (temposFortes[temposFortes.length - 1] - temposFortes[0]) / (temposFortes.length - 1) : Infinity;
-  if (trecho.inicio - inicio > compasso * 1.5) inicio = trecho.inicio;
-  if (fim - trecho.fim > compasso * 1.5) fim = trecho.fim;
-  return { inicio, fim };
+function duracaoDoCompasso(temposFortes: readonly number[]): number {
+  return temposFortes.length > 1
+    ? (temposFortes[temposFortes.length - 1] - temposFortes[0]) / (temposFortes.length - 1)
+    : Infinity;
 }
 
-/** O trecho da gravação em que a seção é cantada, ou null se o timing não a cobre. */
+/**
+ * O trecho da gravação em que a seção é cantada, ou null se o timing não a cobre.
+ *
+ * Sozinho (primeiro passo, ou "tocar daqui"), ele vai da primeira frase, sem invadir a frase
+ * anterior, até o começo da frase seguinte, sem passar do compasso em que a seção fecha. O
+ * timing marca o fim da última frase cedo demais quando a palavra é segurada (o "passado" de
+ * Sujeito de Sorte), por isso o fim olha para a frase seguinte, não para o fim cronometrado.
+ */
 export function trechoDaSecao(
   secao: SecaoDeEntrada,
   frases: FraseCronometrada[],
   temposFortes: readonly number[] = [],
 ): Trecho | null {
   if (secao.linhaInicio === undefined || secao.linhaFim === undefined) return null;
-  let inicio = Infinity;
-  let fim = -Infinity;
+  let primeira = Infinity;
+  let ultimoCanto = -Infinity;
   for (const f of frases) {
     if (f.lineIndex < secao.linhaInicio || f.lineIndex > secao.linhaFim) continue;
-    if (f.startTime < inicio) inicio = f.startTime;
-    if (f.endTime > fim) fim = f.endTime;
+    if (f.startTime < primeira) primeira = f.startTime;
+    if (f.endTime > ultimoCanto) ultimoCanto = f.endTime;
   }
-  return fim > inicio ? alinharAoCompasso({ inicio, fim }, temposFortes) : null;
+  if (!(ultimoCanto > primeira)) return null;
+
+  let inicioMinimo = 0;
+  let fimMaximo = Infinity;
+  for (const f of frases) {
+    if (f.lineIndex >= secao.linhaInicio && f.lineIndex <= secao.linhaFim) continue;
+    if (f.endTime <= primeira + FOLGA_DO_COMPASSO && f.endTime > inicioMinimo) inicioMinimo = Math.min(f.endTime, primeira);
+    if (f.startTime >= ultimoCanto - FOLGA_DO_COMPASSO && f.startTime < fimMaximo) fimMaximo = f.startTime;
+  }
+
+  const compasso = duracaoDoCompasso(temposFortes);
+  // A nota segurada depois da última frase cabe em até um compasso (3 s sem tempos fortes):
+  // mais que isso é solo ou intervalo, e não faz parte da seção.
+  const segura = Number.isFinite(compasso) ? compasso : SEGURA_SEM_COMPASSO_S;
+  const fimDoCanto = Math.min(fimMaximo, ultimoCanto + segura);
+  const entrada = temposFortes.find(t => t >= primeira - FOLGA_DO_COMPASSO);
+  // A seção fecha no tempo forte em que o compasso da nota segurada termina.
+  const saida = temposFortes.find(t => t >= fimDoCanto - FOLGA_DO_COMPASSO);
+  const anterior = [...temposFortes].reverse().find(t => t <= primeira + FOLGA_DO_COMPASSO);
+
+  // Tempo forte longe demais é buraco no timing: aí valem só as frases.
+  const perto = (t: number | undefined, de: number) => t !== undefined && Math.abs(t - de) <= compasso * 1.5;
+  const inicio = perto(anterior, primeira) ? Math.max(anterior!, inicioMinimo) : Math.max(primeira, inicioMinimo);
+  const fim = perto(saida, fimDoCanto) ? Math.min(saida!, fimMaximo) : fimDoCanto;
+
+  const emenda = perto(entrada, primeira) && perto(saida, fimDoCanto)
+    ? { entrada: entrada!, primeiraFrase: primeira, inicioMinimo, saida: saida!, ultimoCanto, fimMaximo: Math.min(fimMaximo, saida!) }
+    : undefined;
+  return { inicio, fim, ...(emenda && { emenda }) };
+}
+
+/**
+ * Emenda dois trechos de gravações diferentes sem o pulso tropeçar.
+ *
+ * Quem entra quer começar na própria anacruse (o "E aí" de Palpite vem 1 s antes do tempo
+ * forte). Para o tempo forte dela cair onde cairia o da música que sai, quem sai é cortado o
+ * mesmo tanto antes do tempo forte em que ela fecharia. O corte nunca come a última palavra
+ * de quem sai nem deixa vazar a frase seguinte dela; se não couber, a entrada se ajusta.
+ */
+export function emendar(sai: Trecho, entra: Trecho): { fim: number; inicio: number } {
+  const a = sai.emenda;
+  const b = entra.emenda;
+  if (!a || !b) return { fim: sai.fim, inicio: entra.inicio };
+  const anacruse = b.entrada - Math.max(b.primeiraFrase, b.inicioMinimo);
+  const corte = Math.min(a.fimMaximo, Math.max(a.ultimoCanto, a.saida - anacruse));
+  const inicio = Math.max(b.inicioMinimo, b.entrada - (a.saida - corte));
+  return { fim: corte, inicio };
 }
 
 export interface BlocoCronometrado {
@@ -150,5 +198,16 @@ export function passosDoRoteiro(roteiro: BlocoDoRoteiro[], tempos: BlocoCronomet
     if (bloco.modo !== 'b' && tempo.a) passos.push({ bloco: i, musica: 'a', trecho: tempo.a });
     if (bloco.modo !== 'a' && tempo.b) passos.push({ bloco: i, musica: 'b', trecho: tempo.b });
   });
-  return passos;
+  // Cada troca (de música, ou de um ponto a outro da mesma gravação) é emendada no compasso.
+  const ajustados = passos.map(p => ({ ...p, trecho: { ...p.trecho } }));
+  for (let k = 1; k < ajustados.length; k++) {
+    const sai = ajustados[k - 1].trecho;
+    const entra = ajustados[k].trecho;
+    const continua = ajustados[k - 1].musica === ajustados[k].musica && Math.abs(entra.inicio - sai.fim) < 0.5;
+    if (continua) continue;
+    const { fim, inicio } = emendar(sai, entra);
+    if (fim > sai.inicio) sai.fim = fim;
+    if (inicio < entra.fim) entra.inicio = inicio;
+  }
+  return ajustados;
 }
