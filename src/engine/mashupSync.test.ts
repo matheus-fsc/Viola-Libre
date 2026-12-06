@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlocoDoRoteiro } from './mashup';
-import { alinharAoCompasso, cronometrarRoteiro, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
+import { cronometrarRoteiro, emendar, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
 
 const secao = (linhaInicio: number, linhaFim: number) => ({ label: 'x', ordem: 0, acordes: [], linhaInicio, linhaFim });
 const FRASES = [
@@ -10,9 +10,10 @@ const FRASES = [
 ];
 
 describe('trechoDaSecao', () => {
-  it('vai da primeira à última frase dentro das linhas da seção', () => {
-    expect(trechoDaSecao(secao(0, 17), FRASES)).toEqual({ inicio: 0.2, fim: 4.9 });
-    expect(trechoDaSecao(secao(18, 30), FRASES)).toEqual({ inicio: 21.5, fim: 23.4 });
+  it('vai da primeira frase até a nota segurada depois da última, sem engolir o solo', () => {
+    // Depois da linha 5 vem um intervalo de 16 s: só 3 s dele entram, para a nota terminar.
+    expect(trechoDaSecao(secao(0, 17), FRASES)).toEqual({ inicio: 0.2, fim: 7.9 });
+    expect(trechoDaSecao(secao(18, 30), FRASES)).toEqual({ inicio: 21.5, fim: 26.4 });
   });
 
   it('null quando o timing não cobre a seção ou ela não sabe as linhas', () => {
@@ -30,7 +31,7 @@ describe('roteiro cronometrado', () => {
   const tempos = cronometrarRoteiro(roteiro, [secao(0, 17), secao(18, 30)], [secao(0, 10), secao(60, 70)], FRASES, FRASES);
 
   it('acha os trechos das duas músicas', () => {
-    expect(tempos[0]).toEqual({ a: { inicio: 0.2, fim: 4.9 }, b: { inicio: 0.2, fim: 4.9 } });
+    expect(tempos[0]).toEqual({ a: { inicio: 0.2, fim: 7.9 }, b: { inicio: 0.2, fim: 7.9 } });
     expect(tempos[1].b).toBeNull();
   });
 
@@ -64,23 +65,59 @@ describe('velocidadeDaConvidada', () => {
   });
 });
 
-describe('alinharAoCompasso', () => {
-  // Compassos de 2,72 s (88 BPM em 4/4).
-  const FORTES = [0, 2.72, 5.44, 8.16, 10.88, 13.6, 16.32, 19.04, 21.76];
+describe('emenda no compasso (Sujeito de Sorte com Palpite, timings reais)', () => {
+  // Sujeito, Primeira Parte: a última frase ("...sofrer no ano passado") está cronometrada até
+  // 19,34 s, mas "passado" é segurado; a Segunda Parte começa com a anacruse "Te-" em 21,5 s,
+  // antes do tempo forte de 22,1 s.
+  const SUJEITO = [
+    { lineIndex: 3, startTime: 0.25, endTime: 2.31 },
+    { lineIndex: 16, startTime: 15.9, endTime: 19.34 },
+    { lineIndex: 21, startTime: 21.5, endTime: 23.43 },
+  ];
+  const FORTES_SUJEITO = [0.7, 3.44, 6.16, 8.9, 11.52, 14.18, 16.88, 19.44, 22.1, 24.76];
+  const PRIMEIRA_PARTE = { label: 'Primeira Parte', ordem: 0, acordes: ['E'], linhaInicio: 0, linhaFim: 17 };
 
-  it('recua o começo até o tempo forte antes da anacruse e fecha o compasso no fim', () => {
-    expect(alinharAoCompasso({ inicio: 0.25, fim: 19.3 }, FORTES)).toEqual({ inicio: 0, fim: 21.76 });
+  // Palpite: "Me sinto só" vai até 62,1 s, e ali mesmo começa o "E aí", anacruse do tempo
+  // forte de 63,14 s.
+  const PALPITE = [
+    { lineIndex: 76, startTime: 57.5, endTime: 60.14 },
+    { lineIndex: 78, startTime: 60.14, endTime: 62.1 },
+    { lineIndex: 83, startTime: 62.1, endTime: 66.92 },
+    { lineIndex: 91, startTime: 80, endTime: 83.5 },
+    { lineIndex: 96, startTime: 83.5, endTime: 86 },
+  ];
+  const FORTES_PALPITE = [57.32, 60.24, 63.14, 66.04, 68.96, 71.86, 74.78, 77.68, 80.6, 83.5, 86.4];
+  const REFRAO = { label: 'Refrão', ordem: 3, acordes: ['E'], linhaInicio: 80, linhaFim: 92 };
+
+  const base = trechoDaSecao(PRIMEIRA_PARTE, SUJEITO, FORTES_SUJEITO)!;
+  const convidada = trechoDaSecao(REFRAO, PALPITE, FORTES_PALPITE)!;
+
+  it('sozinho, o trecho não corta a palavra segurada nem invade a anacruse seguinte', () => {
+    expect(base.fim).toBe(21.5);
   });
 
-  it('frase que já começa no tempo forte fica onde está', () => {
-    expect(alinharAoCompasso({ inicio: 5.5, fim: 10.8 }, FORTES)).toEqual({ inicio: 5.44, fim: 10.88 });
+  it('sozinho, a entrada não volta para dentro da frase anterior ("me sinto só")', () => {
+    expect(convidada.inicio).toBe(62.1);
   });
 
-  it('sem tempos fortes, as pontas ficam nas frases', () => {
-    expect(alinharAoCompasso({ inicio: 0.25, fim: 19.3 }, [])).toEqual({ inicio: 0.25, fim: 19.3 });
+  it('na emenda, a convidada entra no "E aí" e a base é cortada a mesma distância do tempo forte', () => {
+    const { fim, inicio } = emendar(base, convidada);
+    expect(inicio).toBeCloseTo(62.1);
+    expect(fim).toBeCloseTo(22.1 - (63.14 - 62.1));
+    expect(fim).toBeGreaterThan(19.34);
+    expect(fim).toBeLessThan(21.5);
   });
 
-  it('não estica o trecho até um tempo forte distante, quando o timing tem buraco', () => {
-    expect(alinharAoCompasso({ inicio: 30, fim: 40 }, FORTES)).toEqual({ inicio: 30, fim: 40 });
+  it('passosDoRoteiro aplica a emenda na troca de música', () => {
+    const roteiro = [{ modo: 'sobrepor' as const, a: 0, b: 0, acordes: [] }];
+    const [a, b] = passosDoRoteiro(roteiro, [{ a: base, b: convidada }]);
+    expect(a.trecho.fim).toBeCloseTo(21.06);
+    expect(b.trecho.inicio).toBeCloseTo(62.1);
+  });
+
+  it('sem tempos fortes, o trecho fica nas frases e a emenda não mexe em nada', () => {
+    const solto = trechoDaSecao(PRIMEIRA_PARTE, SUJEITO)!;
+    expect(solto).toEqual({ inicio: 0.25, fim: 21.5 });
+    expect(emendar(solto, convidada)).toEqual({ fim: 21.5, inicio: 62.1 });
   });
 });
