@@ -50,6 +50,10 @@ describe('passoDoAcorde', () => {
   it('devolve null para o que não tem fundamental', () => {
     expect(passoDoAcorde('N.C.', 0)).toBeNull();
   });
+
+  it('não derruba a análise com grafia fora da tabela de notas', () => {
+    expect(() => passoDoAcorde('E#', 0)).not.toThrow();
+  });
 });
 
 describe('cicloDe', () => {
