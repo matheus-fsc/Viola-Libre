@@ -148,6 +148,29 @@ describe('analisarMashup', () => {
     expect(r.roteiro[0].modo).toBe('sobrepor');
   });
 
+  it('a introdução da base não vai para o solo da convidada', () => {
+    // Apaga o Fogo Mané e Naquela Mesa: a introdução de uma tem a harmonia do solo da outra.
+    const apaga = {
+      titulo: 'Apaga o Fogo Mané',
+      secoes: [
+        { label: 'Intro', ordem: 0, acordes: ['Dm', 'Gm', 'A7', 'Dm'] },
+        { label: '', ordem: 1, acordes: ['Dm', 'D7', 'Gm', 'A7', 'Dm'] },
+      ],
+    };
+    const naquela = {
+      titulo: 'Naquela Mesa',
+      secoes: [
+        { label: 'Intro', ordem: 0, acordes: ['Dm9/A', 'Bb7M', 'E7/B', 'Gm/Bb', 'A7'] },
+        { label: 'Primeira Parte', ordem: 1, acordes: ['Dm', 'D7', 'Gm', 'Dm', 'A7', 'Dm'] },
+        { label: 'Solo', ordem: 2, acordes: ['Dm', 'Gm', 'A7', 'Dm'] },
+      ],
+    };
+    const r = analisarMashup(apaga, naquela)!;
+    const abertura = r.roteiro.filter(b => b.a === 0);
+    expect(abertura).toEqual([expect.objectContaining({ modo: 'a', a: 0 })]);
+    expect(r.roteiro.some(b => b.b === 2 && r.roteiro.indexOf(b) <= 1)).toBe(false);
+  });
+
   it('sem acordes reconhecíveis não há análise', () => {
     expect(analisarMashup({ titulo: 'x', secoes: [] }, PALPITE)).toBeNull();
   });

@@ -35,7 +35,8 @@ export interface SecaoDaCifra {
 }
 
 const ROTULO_RE = /^\s*\[([^\]]+)\]/;
-const TAB_RE = /^\s*tab\b/i;
+/** Rótulo de tablatura: "[Tab - Intro]", "[Dedilhado - Primeira Parte]". */
+const TAB_RE = /^\s*(tab|dedilhado)\b/i;
 /** Rótulo de quem toca o trecho antes do primeiro marcador da cifra. */
 export const ROTULO_SEM_MARCADOR = '';
 
@@ -48,6 +49,9 @@ export const ROTULO_INSTRUMENTAL = 'Instrumental';
 
 /** Uma estrofe de cifra sem marcador precisa de ao menos tantas linhas de letra para virar seção. */
 const ESTROFE_MINIMA = 2;
+
+/** Quantas linhas com conteúdo olhar adiante procurando a pauta de um sistema da tab. */
+const PAUTA_ADIANTE = 2;
 
 /** Linha de pauta de tablatura: "E|-3-3---5-|", "B|--3h5--|". */
 const LINHA_DE_PAUTA = /^\s*[A-Ga-g][#b]?\s*\|[-\d|hpbrx/\\~().*\s]*$/;
@@ -100,32 +104,46 @@ export function secoesDaCifra(html: string): SecaoDaCifra[] {
   // Quebra só no '\n', como `cifraTimingLines`: o índice de linha tem de ser o mesmo que os
   // timings usam, senão a seção apontaria para o trecho errado do vídeo.
   const linhas = html.split('\n');
+  // O texto volta a virar HTML na cifra fundida, então só sobrevive o `<b>` puro, que é
+  // como a cifra marca o acorde: sem ele, uma linha como "E  (Frase 1)" deixa de parecer
+  // linha de acorde e o acorde sai como texto comum. Toda outra tag cai, e o que sobrar de
+  // < e > é escapado: marcação quebrada do acervo não pode virar elemento na página.
+  const limpas = linhas.map(linha => linha
+    .replace(/<(\/?)b>/gi, '\uE000$1\uE001')
+    .replace(/<[^>]*>/g, '')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\uE000(\/?)\uE001/g, '<$1b>'));
+  /** Há pauta nas próximas linhas com conteúdo: a linha i é título ou acorde de um sistema da tab. */
+  const pautaLogoAbaixo = (i: number) => {
+    for (let j = i + 1, vistas = 0; j < limpas.length && vistas < PAUTA_ADIANTE; j++) {
+      if (!limpas[j].trim()) continue;
+      if (LINHA_DE_PAUTA.test(limpas[j])) return true;
+      vistas++;
+    }
+    return false;
+  };
+  // O rótulo vazio que veio logo antes da tab ("[Primeira Parte]" seguido de "[Dedilhado -
+  // Primeira Parte]"): a letra depois da tab é dele.
+  let rotuloDaLetra = ROTULO_SEM_MARCADOR;
   for (const [i, linha] of linhas.entries()) {
-    // O texto volta a virar HTML na cifra fundida, então só sobrevive o `<b>` puro, que é
-    // como a cifra marca o acorde: sem ele, uma linha como "E  (Frase 1)" deixa de parecer
-    // linha de acorde e o acorde sai como texto comum. Toda outra tag cai, e o que sobrar de
-    // < e > é escapado: marcação quebrada do acervo não pode virar elemento na página.
-    let texto = linha
-      .replace(/<(\/?)b>/gi, '\uE000$1\uE001')
-      .replace(/<[^>]*>/g, '')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/\uE000(\/?)\uE001/g, '<$1b>');
+    let texto = limpas[i];
     const rotulo = ROTULO_RE.exec(texto);
     if (rotulo) {
       fechar(i - 1);
       const label = rotulo[1].trim();
-      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
+      const tab = TAB_RE.test(label);
+      if (tab) rotuloDaLetra = !atual.tab && atual.acordes.length === 0 && !atual.letra ? atual.label : ROTULO_SEM_MARCADOR;
+      atual = { label, tab, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
       texto = texto.slice(rotulo.index + rotulo[0].length);
     }
-    // A tablatura acaba onde a pauta acaba. Sem isto, uma letra sem rótulo depois de um
-    // "[Tab - Intro]" seria lida como parte da tab e sumiria com ela (Apaga o Fogo Mané
-    // ficava só com a introdução). Uma linha com conteúdo que não é pauta, depois de já ter
-    // havido pauta, abre uma parte sem rótulo; se ela também for só riff, o filtro de
-    // tablatura sem marcador a descarta do mesmo jeito.
-    if (!rotulo && atual.tab && atual.pauta > 0 && texto.trim() && !LINHA_DE_PAUTA.test(texto)) {
+    // A tablatura acaba onde a pauta acaba. Sem isto, a letra sem rótulo que vem depois de um
+    // "[Tab - Intro]" seria lida como parte da tab e sumiria com ela (Apaga o Fogo Mané ficava
+    // só com a introdução). O título de cada sistema ("Parte 2 de 6") e o acorde escrito sobre
+    // a pauta têm pauta logo abaixo, e continuam na tab.
+    if (!rotulo && atual.tab && atual.pauta > 0 && texto.trim() && !LINHA_DE_PAUTA.test(texto) && !pautaLogoAbaixo(i)) {
       fechar(i - 1);
-      atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
+      atual = { label: rotuloDaLetra, tab: false, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
     }
     // A linha do marcador também conta: "[Intro] E  F#/E  A2" abre a seção já com acordes.
     const acordes = acordesDaLinha(formatCifraChordHtml(linha));
