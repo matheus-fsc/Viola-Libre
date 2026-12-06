@@ -83,4 +83,20 @@ describe('secoesDaCifra', () => {
     const secoes = secoesDaCifra('<pre>[Intro]\n( <b>E</b>  <b>A2</b> )\n<b>E</b>\nletra</pre>');
     expect(secoes).toHaveLength(1);
   });
+
+  it('cifra sem marcador nenhum é dividida nas estrofes', () => {
+    const cifra = '<pre><b>C</b>\num\n<b>G</b>\ndois\n\n<b>Am</b>\ntres\n<b>F</b>\nquatro</pre>';
+    expect(secoesDaCifra(cifra).map(s => [s.linhaInicio, s.acordes.join(' ')])).toEqual([[0, 'C G'], [4, 'Am F']]);
+  });
+
+  it('parte marcada não se divide nas estrofes', () => {
+    const cifra = '<pre>[Verso]\n<b>C</b>\num\n<b>G</b>\ndois\n\n<b>Am</b>\ntres\n<b>F</b>\nquatro</pre>';
+    expect(secoesDaCifra(cifra)).toHaveLength(1);
+  });
+
+  it('tablatura sem o marcador [Tab] não vira seção', () => {
+    const cifra = '<pre><span class="tablatura"><b>G</b>  <b>D</b>\n<span class="cnt">E|-3-3---5-|\nB|---3-3---|</span></span>\nx2\n\n[Intro]\n<b>D</b> <b>C</b>\n\n[Verso]\n<b>G</b>\nletra</pre>';
+    expect(secoesDaCifra(cifra).map(s => s.label)).toEqual(['Intro', 'Verso']);
+  });
 });
+

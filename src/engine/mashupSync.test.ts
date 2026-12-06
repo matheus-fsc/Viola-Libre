@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlocoDoRoteiro } from './mashup';
-import { cronometrarRoteiro, emendar, primeiraPassada, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
+import { cronometrarRoteiro, emendar, estenderTemposFortes, primeiraPassada, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
 
 const secao = (linhaInicio: number, linhaFim: number) => ({ label: 'x', ordem: 0, acordes: [], linhaInicio, linhaFim });
 const FRASES = [
@@ -131,6 +131,49 @@ describe('primeiraPassada', () => {
       { lineIndex: 46, startTime: 71.05, endTime: 77 },
     ];
     expect(primeiraPassada(frases).map(f => f.startTime)).toEqual([47.11, 50.02]);
+  });
+});
+
+describe('estenderTemposFortes', () => {
+  it('continua a grade para trás até o zero e para frente além do fim', () => {
+    // Como em Fátima: a grade só começa aos 26 s.
+    const grade = [26, 28, 30, 32, 34];
+    const estendida = estenderTemposFortes(grade, 40);
+    expect(estendida[0]).toBe(0);
+    expect(estendida).toContain(24);
+    expect(estendida).toContain(2);
+    expect(estendida[estendida.length - 1]).toBeGreaterThanOrEqual(40);
+  });
+
+  it('grade curta demais para medir o compasso fica como está', () => {
+    expect(estenderTemposFortes([10, 12], 40)).toEqual([10, 12]);
+  });
+});
+
+describe('emendar não corta a primeira sílaba de quem entra', () => {
+  it('sem folga depois do último canto de quem sai, a entrada fica na frase, não no tempo forte', () => {
+    const sai = { inicio: 0, fim: 20, emenda: { entrada: 0, primeiraFrase: 0, inicioMinimo: 0, saida: 20, ultimoCanto: 19.9, fimMaximo: 20 } };
+    // Quem entra tem anacruse de 1,6 s antes do tempo forte de 46,6 s.
+    const entra = { inicio: 45, fim: 60, emenda: { entrada: 46.6, primeiraFrase: 45, inicioMinimo: 44, saida: 60, ultimoCanto: 59, fimMaximo: 60 } };
+    expect(emendar(sai, entra).inicio).toBe(45);
+  });
+});
+
+describe('trecho curto demais', () => {
+  it('sai da fila do player', () => {
+    const roteiro = [{ modo: 'sobrepor' as const, a: 0, b: 0, acordes: [] }];
+    const passos = passosDoRoteiro(roteiro, [{ a: { inicio: 0, fim: 45 }, b: { inicio: 15.1, fim: 16.5 } }]);
+    expect(passos.map(p => p.musica)).toEqual(['a']);
+  });
+
+  it('o mesmo pedaço de áudio não toca duas vezes', () => {
+    const roteiro = [
+      { modo: 'a' as const, a: 0, acordes: [] },
+      { modo: 'a' as const, a: 1, acordes: [] },
+      { modo: 'a' as const, a: 2, acordes: [] },
+    ];
+    const tempos = [{ a: { inicio: 0, fim: 45 }, b: null }, { a: { inicio: 0, fim: 45 }, b: null }, { a: { inicio: 45, fim: 78 }, b: null }];
+    expect(passosDoRoteiro(roteiro, tempos).map(p => p.bloco)).toEqual([0, 2]);
   });
 });
 
