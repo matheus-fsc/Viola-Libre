@@ -98,5 +98,12 @@ describe('secoesDaCifra', () => {
     const cifra = '<pre><span class="tablatura"><b>G</b>  <b>D</b>\n<span class="cnt">E|-3-3---5-|\nB|---3-3---|</span></span>\nx2\n\n[Intro]\n<b>D</b> <b>C</b>\n\n[Verso]\n<b>G</b>\nletra</pre>';
     expect(secoesDaCifra(cifra).map(s => s.label)).toEqual(['Intro', 'Verso']);
   });
+
+  it('a letra sem rótulo depois de uma [Tab] não some com a tablatura', () => {
+    // O formato de Apaga o Fogo Mané: um só rótulo, a tab da introdução e a letra inteira solta.
+    const cifra = '<pre>[Intro] <b>Dm</b>  <b>Gm</b>\n\n<span class="tablatura">[Tab - Intro]\n\n<span class="cnt">E|-13--12-|\nB|-------|</span></span>\n\n'
+      + '<b>A7</b>   <b>Dm</b>\nInez saiu dizendo\n<b>Gm</b>\nPode me esperar\n\n<b>D7</b>\nProcurei na Central\n<b>A7</b>\nAndei a cidade</pre>';
+    expect(secoesDaCifra(cifra).map(s => s.acordes.join(' '))).toEqual(['Dm Gm', 'A7 Dm Gm', 'D7 A7']);
+  });
 });
 
