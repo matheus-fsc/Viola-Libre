@@ -264,6 +264,21 @@ export function secaoInstrumental(label: string): boolean {
   return INSTRUMENTAL_RE.test(label) && !CANTADA_RE.test(label);
 }
 
+/** Rótulo de abertura: "Intro", "Introdução", "Dedilhado - Intro". */
+const ABERTURA_RE = /\b(intro|introdu[cç][aã]o)\b/i;
+
+/**
+ * A seção abre a música: rotulada como introdução, ou a primeira de todas sem canto.
+ *
+ * Abertura só casa com abertura. A introdução da base com o solo da convidada casa na
+ * harmonia, mas soa como pular para o meio da outra música logo no primeiro compasso; e a
+ * introdução da convidada no meio da base soa como a música recomeçando.
+ */
+export function secaoDeAbertura(secoes: readonly { label: string }[], i: number): boolean {
+  const label = secoes[i].label;
+  return (ABERTURA_RE.test(label) && !CANTADA_RE.test(label)) || (i === 0 && secaoInstrumental(label));
+}
+
 /**
  * A sequência sugerida, seguindo a forma da primeira música.
  *
@@ -275,6 +290,7 @@ export function secaoInstrumental(label: string): boolean {
  * Seções cantadas da B têm a preferência sobre as instrumentais. Um solo que anda pela
  * mesma harmonia casa perfeitamente, mas não é o que faz alguém reconhecer a outra música.
  * Cada seção distinta da B entra uma vez só: o mesmo refrão repetido conta como um.
+ * Abertura só casa com abertura (`secaoDeAbertura`); sem par, a base abre sozinha.
  */
 function montarRoteiro(
   secoesA: SecaoEmGraus[],
@@ -294,7 +310,8 @@ function montarRoteiro(
   const roteiro: BlocoDoRoteiro[] = [];
   for (const [i, secao] of secoesA.entries()) {
     const par = pares
-      .filter(p => p.a === i && p.score >= LIMIAR_EMENDAR && !usadasB.has(secoesB[p.b].chave))
+      .filter(p => p.a === i && p.score >= LIMIAR_EMENDAR && !usadasB.has(secoesB[p.b].chave)
+        && secaoDeAbertura(secoesA, p.a) === secaoDeAbertura(secoesB, p.b))
       .sort((x, y) => preferencia(y) - preferencia(x) || x.b - y.b)[0];
     if (!par) {
       roteiro.push({ modo: 'a', a: i, acordes: secao.acordes });

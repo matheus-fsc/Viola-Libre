@@ -105,5 +105,12 @@ describe('secoesDaCifra', () => {
       + '<b>A7</b>   <b>Dm</b>\nInez saiu dizendo\n<b>Gm</b>\nPode me esperar\n\n<b>D7</b>\nProcurei na Central\n<b>A7</b>\nAndei a cidade</pre>';
     expect(secoesDaCifra(cifra).map(s => s.acordes.join(' '))).toEqual(['Dm Gm', 'A7 Dm Gm', 'D7 A7']);
   });
+
+  it('o dedilhado é tablatura, e a letra depois dele é da parte vazia que veio antes', () => {
+    // O formato de Naquela Mesa: a parte, o dedilhado dela em sistemas numerados, e a letra.
+    const cifra = '<pre>[Primeira Parte]\n\n[Dedilhado - Primeira Parte]\n\nParte 1 de 2\n<b>Dm</b>\nE|---1---|\nB|-3---3-|\n\n'
+      + 'Parte 2 de 2\n<b>Gm</b>\nE|---3---|\nB|-3---3-|\n\n<b>Dm</b>\nNaquela mesa ele sentava\n<b>A7</b>\nE me dizia sempre</pre>';
+    expect(secoesDaCifra(cifra).map(s => [s.label, s.acordes.join(' ')])).toEqual([['Primeira Parte', 'Dm A7']]);
+  });
 });
 
