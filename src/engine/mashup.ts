@@ -284,14 +284,92 @@ function montarRoteiro(
   return roteiro;
 }
 
-export function analisarMashup(a: MusicaDoMashup, b: MusicaDoMashup): AnaliseMashup | null {
-  const tomA = detectKey(a.secoes.flatMap(s => s.acordes));
-  const tomB = detectKey(b.secoes.flatMap(s => s.acordes));
-  if (!tomA || !tomB) return null;
+/** Uma música já lida: tom detectado e seções em graus. Vale para todos os pares dela. */
+export interface MusicaPreparada {
+  musica: MusicaDoMashup;
+  tom: DeteccaoTom;
+  secoes: SecaoEmGraus[];
+  /** Progressões distintas da música e quantas seções têm cada uma. */
+  distintas: { passos: string[]; vezes: number }[];
+}
 
+/**
+ * Lê a música uma vez só.
+ *
+ * Detectar o tom é, de longe, a parte cara da análise. Num par avulso tanto faz, mas para
+ * cruzar o acervo inteiro (n músicas, n² pares) refazer a detecção a cada par multiplicava
+ * o custo por mil. Preparadas, as músicas entram em `notaDoPar` só com o que é comparado.
+ */
+export function prepararMusica(musica: MusicaDoMashup): MusicaPreparada | null {
+  const tom = detectKey(musica.secoes.flatMap(s => s.acordes));
+  if (!tom) return null;
+  const secoes = secoesEmGraus(musica.secoes, tom);
+  const contagem = new Map<string, { passos: string[]; vezes: number }>();
+  for (const secao of secoes) {
+    const chave = secao.passos.join(' ');
+    const atual = contagem.get(chave);
+    if (atual) atual.vezes++;
+    else contagem.set(chave, { passos: secao.passos, vezes: 1 });
+  }
+  return { musica, tom, secoes, distintas: [...contagem.values()] };
+}
+
+export interface NotaDoPar {
+  nota: number;
+  harmonia: number;
+  transposicaoB: number;
+  andamento: Andamento | null;
+}
+
+function harmoniaENota(
+  melhor: number,
+  cobertura: number,
+  transposicaoB: number,
+  andamento: Andamento | null,
+): { harmonia: number; nota: number } {
+  // A harmonia olha o MELHOR encaixe e a cobertura: um único trecho perfeito já faz um
+  // mashup, mas vários trechos encaixando fazem um melhor.
+  const harmonia = Math.round((0.6 * melhor + 0.4 * cobertura) * 1000) / 1000;
+  // Transpor é sempre possível, mas cada semitom afasta a B da região em que foi composta
+  // para a voz. A penalidade é leve: uma terça (4 semitons) tira 12%.
+  const custoDoTom = 1 - 0.03 * Math.abs(transposicaoB);
+  const pesoAndamento = andamento ? 0.75 + 0.25 * andamento.score : 1;
+  return { harmonia, nota: Math.round(harmonia * custoDoTom * pesoAndamento * 1000) / 1000 };
+}
+
+/**
+ * Só a nota de um par, sem roteiro: o caminho rápido para varrer o acervo.
+ *
+ * Compara progressões DISTINTAS em vez de seções: o refrão que aparece três vezes é
+ * comparado uma vez e pesa três na cobertura. O número sai idêntico ao de `analisarMashup`.
+ */
+export function notaDoPar(a: MusicaPreparada, b: MusicaPreparada): NotaDoPar {
+  const transposicaoB = shortestTranspose(a.tom.tonic - b.tom.tonic);
+  let melhor = 0;
+  let soma = 0;
+  let total = 0;
+  for (const da of a.distintas) {
+    let melhorDaSecao = 0;
+    for (const db of b.distintas) {
+      const score = semelhancaDeSecoes(da.passos, db.passos);
+      if (score > melhorDaSecao) melhorDaSecao = score;
+    }
+    if (melhorDaSecao > melhor) melhor = melhorDaSecao;
+    soma += melhorDaSecao * da.vezes;
+    total += da.vezes;
+  }
+  const andamento = a.musica.bpm && b.musica.bpm ? compararAndamento(a.musica.bpm, b.musica.bpm) : null;
+  const { harmonia, nota } = harmoniaENota(melhor, total ? soma / total : 0, transposicaoB, andamento);
+  return { nota, harmonia, transposicaoB, andamento };
+}
+
+export function analisarMashup(a: MusicaDoMashup, b: MusicaDoMashup): AnaliseMashup | null {
+  const pa = prepararMusica(a);
+  const pb = prepararMusica(b);
+  if (!pa || !pb) return null;
+  const { tom: tomA, secoes: secoesA } = pa;
+  const { tom: tomB, secoes: secoesB } = pb;
   const transposicaoB = shortestTranspose(tomA.tonic - tomB.tonic);
-  const secoesA = secoesEmGraus(a.secoes, tomA);
-  const secoesB = secoesEmGraus(b.secoes, tomB);
 
   const pares: ParDeSecoes[] = [];
   for (const [i, sa] of secoesA.entries()) {
@@ -303,19 +381,11 @@ export function analisarMashup(a: MusicaDoMashup, b: MusicaDoMashup): AnaliseMas
   // Empate vai para a seção que vem antes na B, para o roteiro seguir a ordem dela.
   pares.sort((x, y) => y.score - x.score || x.a - y.a || x.b - y.b);
 
-  // A harmonia olha o MELHOR encaixe e a cobertura: um único trecho perfeito já faz um
-  // mashup, mas vários trechos encaixando fazem um melhor.
   const melhorPorA = secoesA.map((_, i) => pares.find(p => p.a === i)?.score ?? 0);
   const melhor = pares[0]?.score ?? 0;
   const cobertura = melhorPorA.length ? melhorPorA.reduce((s, v) => s + v, 0) / melhorPorA.length : 0;
-  const harmonia = Math.round((0.6 * melhor + 0.4 * cobertura) * 1000) / 1000;
-
   const andamento = a.bpm && b.bpm ? compararAndamento(a.bpm, b.bpm) : null;
-  // Transpor é sempre possível, mas cada semitom afasta a B da região em que foi composta
-  // para a voz. A penalidade é leve: uma terça (4 semitons) tira 12%.
-  const custoDoTom = 1 - 0.03 * Math.abs(transposicaoB);
-  const pesoAndamento = andamento ? 0.75 + 0.25 * andamento.score : 1;
-  const nota = Math.round(harmonia * custoDoTom * pesoAndamento * 1000) / 1000;
+  const { harmonia, nota } = harmoniaENota(melhor, cobertura, transposicaoB, andamento);
 
   return {
     tomA,

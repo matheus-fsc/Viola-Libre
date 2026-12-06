@@ -3,6 +3,8 @@ import {
   analisarMashup,
   cicloDe,
   compararAndamento,
+  notaDoPar,
+  prepararMusica,
   LIMIAR_SOBREPOR,
   passoDoAcorde,
   secaoInstrumental,
@@ -144,5 +146,15 @@ describe('analisarMashup', () => {
 
   it('sem acordes reconhecíveis não há análise', () => {
     expect(analisarMashup({ titulo: 'x', secoes: [] }, PALPITE)).toBeNull();
+  });
+});
+
+describe('notaDoPar', () => {
+  it('dá a mesma nota que a análise completa', () => {
+    const completa = analisarMashup(SUJEITO, PALPITE)!;
+    const rapida = notaDoPar(prepararMusica(SUJEITO)!, prepararMusica(PALPITE)!);
+    expect(rapida.nota).toBe(completa.nota);
+    expect(rapida.harmonia).toBe(completa.harmonia);
+    expect(rapida.transposicaoB).toBe(completa.transposicaoB);
   });
 });
