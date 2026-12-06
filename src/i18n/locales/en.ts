@@ -1706,6 +1706,7 @@ export const en: Dicionario = {
 
   desktop: {
     explorarCifras: 'Explore Charts',
+    mashups: 'Mashups',
     buscarTitulo: 'Search charts',
     buscarDica: 'Search',
     abaArtistas: 'Artists',

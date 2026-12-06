@@ -1735,6 +1735,7 @@ export const ptBR = {
 
   desktop: {
     explorarCifras: 'Explorar Cifras',
+    mashups: 'Mashups',
     buscarTitulo: 'Buscar cifras',
     buscarDica: 'Buscar',
     abaArtistas: 'Artistas',

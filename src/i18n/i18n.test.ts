@@ -89,6 +89,7 @@ describe('dicionários', () => {
       'cifra.folhaInstrumentoCurto',
       'cifra.folhaApiBpm',
       'tom.pontos',
+      'desktop.mashups',
       // Exemplo de cifra: é uma letra brasileira, e traduzir a letra de exemplo
       // ensinaria a sintaxe com um dado que o acervo não tem.
       'minhasCifras.colchetesExemplo',
