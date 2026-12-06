@@ -50,7 +50,15 @@ function htmlDaSecao(secao: SecaoEmGraus, semitons: number): string {
  * DOM, sumia antes de aparecer na tela.
  */
 const HtmlDaSecao = memo(function HtmlDaSecao({ html, musica, className }: { html: string; musica: 'a' | 'b'; className: string }) {
-  return <div className={className} data-musica={musica} dangerouslySetInnerHTML={{ __html: html }} />;
+  // Linha sem espaço (a pauta de uma tablatura) rola para o lado em vez de quebrar no meio:
+  // o `break-word` do visualizador picava "E|-3-3---5-|" em pedaços soltos na coluna estreita.
+  return (
+    <div
+      className={`${className} overflow-x-auto ![overflow-wrap:normal] ![word-wrap:normal]`}
+      data-musica={musica}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 });
 
 /** A linha da cifra que está sendo cantada no instante `tempo`, pelas frases do timing. */

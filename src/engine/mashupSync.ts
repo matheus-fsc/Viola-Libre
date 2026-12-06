@@ -61,6 +61,29 @@ const FOLGA_DO_COMPASSO = 0.15;
 const SEGURA_SEM_COMPASSO_S = 3;
 /** Até essa distância, duas seções seguidas da mesma gravação tocam emendadas, sem salto. */
 const SEGUE_RETO_S = 3;
+/** Menor trecho que entra na fila do player. */
+const TRECHO_MINIMO_S = 4;
+
+/**
+ * A grade de tempos fortes estendida pelas pontas.
+ *
+ * O detector de compasso do timing automático costuma pegar a grade só depois que a música
+ * engrena (em Fátima o primeiro tempo forte é aos 26 s) e às vezes solta antes do fim. Intro e
+ * final ficavam sem onde alinhar e a emenda caía fora do compasso. Como a grade é regular, ela
+ * é continuada para trás até o zero e para frente até `ate`, com o compasso médio das pontas.
+ */
+export function estenderTemposFortes(temposFortes: readonly number[], ate: number): number[] {
+  if (temposFortes.length < 4) return [...temposFortes];
+  const ponta = (xs: readonly number[]) => (xs[xs.length - 1] - xs[0]) / (xs.length - 1);
+  const noInicio = ponta(temposFortes.slice(0, 5));
+  const noFim = ponta(temposFortes.slice(-5));
+  if (!(noInicio > 0) || !(noFim > 0)) return [...temposFortes];
+  const antes: number[] = [];
+  for (let t = temposFortes[0] - noInicio; t >= -noInicio / 2; t -= noInicio) antes.unshift(Math.max(0, t));
+  const depois: number[] = [];
+  for (let t = temposFortes[temposFortes.length - 1] + noFim; t <= ate + noFim; t += noFim) depois.push(t);
+  return [...antes, ...temposFortes, ...depois];
+}
 
 function duracaoDoCompasso(temposFortes: readonly number[]): number {
   return temposFortes.length > 1
@@ -119,6 +142,7 @@ export function trechoDaSecao(
     if (i.inicio >= ultimoCanto - FOLGA_DO_COMPASSO && i.inicio < fimMaximo) fimMaximo = Math.max(i.inicio, ultimoCanto);
   }
 
+  temposFortes = estenderTemposFortes(temposFortes, Math.max(ultimoCanto, Number.isFinite(fimMaximo) ? fimMaximo : 0) + 30);
   const compasso = duracaoDoCompasso(temposFortes);
   // A nota segurada depois da última frase cabe em até um compasso (3 s sem tempos fortes):
   // mais que isso é solo ou intervalo, e não faz parte da seção.
@@ -213,7 +237,13 @@ export function emendar(sai: Trecho, entra: Trecho): { fim: number; inicio: numb
   if (!a || !b) return { fim: sai.fim, inicio: entra.inicio };
   const anacruse = b.entrada - Math.max(b.primeiraFrase, b.inicioMinimo);
   const corte = Math.min(a.fimMaximo, Math.max(a.ultimoCanto, a.saida - anacruse));
-  const inicio = Math.max(b.inicioMinimo, b.entrada - (a.saida - corte));
+  // Nunca depois da primeira sílaba de quem entra: quando o pulso não fecha sem cortar
+  // palavra (quem sai não tem folga depois do último canto), a palavra vence e o tempo forte
+  // de quem entra chega um pouco depois.
+  const inicio = Math.min(
+    Math.max(b.inicioMinimo, b.entrada - (a.saida - corte)),
+    Math.max(b.primeiraFrase, b.inicioMinimo),
+  );
   return { fim: corte, inicio };
 }
 
@@ -294,8 +324,22 @@ export function passosDoRoteiro(roteiro: BlocoDoRoteiro[], tempos: BlocoCronomet
     if (bloco.modo !== 'b' && tempo.a) passos.push({ bloco: i, musica: 'a', trecho: tempo.a });
     if (bloco.modo !== 'a' && tempo.b) passos.push({ bloco: i, musica: 'b', trecho: tempo.b });
   });
+  // Trecho curto demais (uma frase solta de 1 s) soa como erro, não como mashup: fica de fora.
+  // E o mesmo pedaço de áudio não toca duas vezes: duas seções da cifra podem cair no mesmo
+  // instrumental do timing (a linha de acordes antes do [Intro] e a própria Intro), e o
+  // player voltaria ao começo do vídeo para repetir o que acabou de tocar.
+  const tocados: Record<'a' | 'b', Trecho[]> = { a: [], b: [] };
+  const audiveis = passos.filter(p => {
+    const duracao = p.trecho.fim - p.trecho.inicio;
+    if (duracao < TRECHO_MINIMO_S) return false;
+    const repetido = tocados[p.musica].some(t =>
+      Math.min(t.fim, p.trecho.fim) - Math.max(t.inicio, p.trecho.inicio) > duracao / 2);
+    if (repetido) return false;
+    tocados[p.musica].push(p.trecho);
+    return true;
+  });
   // Cada troca (de música, ou de um ponto a outro da mesma gravação) é emendada no compasso.
-  const ajustados = passos.map(p => ({ ...p, trecho: { ...p.trecho } }));
+  const ajustados = (audiveis.length ? audiveis : passos).map(p => ({ ...p, trecho: { ...p.trecho } }));
   for (let k = 1; k < ajustados.length; k++) {
     const sai = ajustados[k - 1].trecho;
     const entra = ajustados[k].trecho;

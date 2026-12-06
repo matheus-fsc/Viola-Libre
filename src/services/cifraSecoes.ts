@@ -46,6 +46,12 @@ export const ROTULO_SEM_MARCADOR = '';
  */
 export const ROTULO_INSTRUMENTAL = 'Instrumental';
 
+/** Uma estrofe de cifra sem marcador precisa de ao menos tantas linhas de letra para virar seção. */
+const ESTROFE_MINIMA = 2;
+
+/** Linha de pauta de tablatura: "E|-3-3---5-|", "B|--3h5--|". */
+const LINHA_DE_PAUTA = /^\s*[A-Ga-g][#b]?\s*\|[-\d|hpbrx/\\~().*\s]*$/;
+
 /** Linha que é só acorde entre parênteses: a convenção da cifra para o trecho tocado. */
 const LINHA_ENTRE_PARENTESES = /^\s*\(.*\)\s*$/;
 
@@ -73,9 +79,12 @@ function aparar(linhas: string[]): { texto: string[]; pulo: number } {
 
 export function secoesDaCifra(html: string): SecaoDaCifra[] {
   const secoes: SecaoDaCifra[] = [];
-  let atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] as string[], inicio: 0, texto: [] as string[], letra: false };
+  let atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] as string[], inicio: 0, texto: [] as string[], letra: false, linhasDeLetra: 0, pauta: 0 };
   const fechar = (fim: number) => {
-    if (!atual.tab && atual.acordes.length > 0) {
+    // Tablatura sem o marcador [Tab]: a parte sem rótulo que só tem pauta, nenhuma letra.
+    // O acorde escrito sobre a pauta é do riff, não da harmonia da música.
+    const tabSemMarcador = atual.label === ROTULO_SEM_MARCADOR && atual.pauta > 0 && atual.linhasDeLetra === 0;
+    if (!atual.tab && !tabSemMarcador && atual.acordes.length > 0) {
       const { texto, pulo } = aparar(atual.texto);
       secoes.push({
         label: atual.label,
@@ -106,7 +115,7 @@ export function secoesDaCifra(html: string): SecaoDaCifra[] {
     if (rotulo) {
       fechar(i - 1);
       const label = rotulo[1].trim();
-      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [], letra: false };
+      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
       texto = texto.slice(rotulo.index + rotulo[0].length);
     }
     // A linha do marcador também conta: "[Intro] E  F#/E  A2" abre a seção já com acordes.
@@ -116,9 +125,21 @@ export function secoesDaCifra(html: string): SecaoDaCifra[] {
     // nos instrumentais do timing).
     if (!rotulo && atual.letra && acordes.length > 0 && LINHA_ENTRE_PARENTESES.test(texto.replace(/<\/?b>/g, ''))) {
       fechar(i - 1);
-      atual = { label: ROTULO_INSTRUMENTAL, tab: false, acordes: [], inicio: i, texto: [], letra: false };
+      atual = { label: ROTULO_INSTRUMENTAL, tab: false, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
     }
-    if (acordes.length === 0 && /\p{L}{2,}/u.test(texto.replace(/<\/?b>|&[a-z]+;/g, ' '))) atual.letra = true;
+    // Cifra sem marcador nenhum: a música inteira viraria uma seção só, e o mashup tocaria a
+    // base toda antes de a outra entrar. Ali a estrofe (o bloco entre linhas em branco) é a
+    // seção. Só onde não há marcador: uma parte marcada continua inteira.
+    if (!rotulo && !texto.trim() && atual.label === ROTULO_SEM_MARCADOR && !atual.tab
+      && atual.linhasDeLetra >= ESTROFE_MINIMA && atual.acordes.length > 0) {
+      fechar(i - 1);
+      atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [], inicio: i, texto: [], letra: false, linhasDeLetra: 0, pauta: 0 };
+    }
+    if (LINHA_DE_PAUTA.test(texto)) atual.pauta++;
+    else if (acordes.length === 0 && /\p{L}{2,}/u.test(texto.replace(/<\/?b>|&[a-z]+;/g, ' '))) {
+      atual.letra = true;
+      atual.linhasDeLetra++;
+    }
     atual.acordes.push(...acordes);
     atual.texto.push(texto);
   }
