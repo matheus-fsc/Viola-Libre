@@ -636,10 +636,13 @@ export const ptBR = {
     geradoEm: 'Índice gerado em {data}',
     ouvir: 'Ouvir {a} com {b}',
     passagem: 'Passagem que as duas dividem',
-    com: 'com',
   },
 
   mashup: {
+    combinamCom: 'Combinam com {titulo}',
+    estaMusica: 'esta música',
+    melhoresDoAcervo: 'Os pares que mais combinam no acervo',
+    semParceiros: 'Nenhuma música do índice divide uma passagem rara com esta. Busque a outra acima.',
     verTodos: 'Ver todos os mashups',
     seoTitle: 'Mashup de cifras',
     seoDescription: 'Descubra onde duas músicas cabem uma dentro da outra: mesmo tom, mesma harmonia, mesmo andamento.',

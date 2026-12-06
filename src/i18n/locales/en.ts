@@ -622,10 +622,13 @@ export const en: Dicionario = {
     geradoEm: 'Index generated on {data}',
     ouvir: 'Play {a} with {b}',
     passagem: 'Passage both songs share',
-    com: 'with',
   },
 
   mashup: {
+    combinamCom: 'Goes well with {titulo}',
+    estaMusica: 'this song',
+    melhoresDoAcervo: 'Best matching pairs in the library',
+    semParceiros: 'No song in the index shares a rare passage with this one. Search for the other one above.',
     verTodos: 'See all mashups',
     seoTitle: 'Chart mashup',
     seoDescription: 'Find where two songs fit inside each other: same key, same harmony, same tempo.',

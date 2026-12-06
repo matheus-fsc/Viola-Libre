@@ -28,6 +28,7 @@ import { useMashupPlayer } from './mashup/useMashupPlayer';
 import { PlayerDoMashup } from './mashup/PlayerDoMashup';
 import { CifraFundida } from './mashup/CifraFundida';
 import { AvaliarMashup } from './mashup/AvaliarMashup';
+import { SugestoesDeMashup } from './mashup/SugestoesDeMashup';
 
 /** "artista/musica[/versao]" → as duas partes que a API pede. */
 function lerReferencia(valor: string | null): { artista: string; musica: string } | null {
@@ -564,7 +565,10 @@ export function MashupPage() {
       ) : estadoA.tipo === 'carregando' || estadoB.tipo === 'carregando' ? (
         <p className="px-1 text-sm text-gray-600">{t('mashup.carregando')}</p>
       ) : (
-        <p className="px-1 text-sm text-gray-600">{t('mashup.escolhaDuas')}</p>
+        <>
+          <p className="px-1 text-sm text-gray-600">{t('mashup.escolhaDuas')}</p>
+          <SugestoesDeMashup refA={refA} refB={refB} />
+        </>
       )}
     </div>
   );
