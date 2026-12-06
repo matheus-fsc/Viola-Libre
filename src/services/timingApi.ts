@@ -179,6 +179,8 @@ export function normalizeBeatGrid(raw: Record<string, unknown>): BeatGrid {
     }
   }
   if (raw.timeSignature === '4/4' || raw.timeSignature === '3/4') grid.timeSignature = raw.timeSignature;
+  // A API guarda o compasso como beatsPerBar; sem isto a contagem de um 3/4 saía em quatro.
+  else if (raw.beatsPerBar === 3 || raw.beatsPerBar === 4) grid.timeSignature = raw.beatsPerBar === 3 ? '3/4' : '4/4';
   if (typeof raw.beatConfidence === 'number' && Number.isFinite(raw.beatConfidence)
     && raw.beatConfidence >= 0 && raw.beatConfidence <= 1) grid.beatConfidence = raw.beatConfidence;
   if (raw.bpmSource === 'audio' || raw.bpmSource === 'cifra' || raw.bpmSource === 'default') grid.bpmSource = raw.bpmSource;
@@ -198,6 +200,7 @@ export interface TimingContribution extends BeatGrid {
   phrases: TimingPhrase[];
   chordTimes?: TimingChordTime[];
   melody?: TimingMelody;
+  chordShapes?: RecordingChordShape[];
   recordingTranspose?: RecordingTranspose;
   sections: TimingSection[];
   markers: TimingMarker[];
@@ -233,8 +236,9 @@ export interface TimingSubmitPayload extends BeatGrid {
 
 export type MediaType = 'youtube' | 'audio' | 'other' | null;
 
-type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'melody' | 'recordingTranspose'>> & {
+type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'chordShapes' | 'melody' | 'recordingTranspose'>> & {
   chordTimes?: unknown;
+  chordShapes?: unknown;
   melody?: unknown;
   recordingTranspose?: unknown;
   loops?: (Omit<TimingLoop, 'occurrences'> & { occurrences?: unknown })[];
@@ -256,6 +260,29 @@ export function normalizeLoopOccurrences(raw: unknown): TimingOccurrence[] {
       && typeof endTime === 'number' && Number.isFinite(endTime) && endTime > startTime;
   });
   return occurrences.sort((a, b) => a.startTime - b.startTime);
+}
+
+/**
+ * Desenho de acorde que soa como a gravação (versões "Automático"): as notas que o violão
+ * e o baixo da gravação tocam enquanto o acorde soa, escolhidas entre os desenhos tocáveis.
+ * `frets` segue o motor do site (-1 = corda muda); `tuning` são as alturas MIDI das cordas
+ * soltas para as quais o desenho foi escolhido (só vale nessa afinação).
+ */
+export interface RecordingChordShape {
+  chord: string;
+  frets: number[];
+  tuning: number[];
+  explained: number;
+}
+
+export function normalizeChordShapes(raw: unknown): RecordingChordShape[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const ok = (x: unknown) => Array.isArray(x) && x.every(n => Number.isInteger(n));
+  const shapes = raw.filter((s): s is RecordingChordShape => !!s && typeof s === 'object'
+    && typeof (s as RecordingChordShape).chord === 'string' && ok((s as RecordingChordShape).frets)
+    && ok((s as RecordingChordShape).tuning) && (s as RecordingChordShape).frets.length === (s as RecordingChordShape).tuning.length)
+    .map(({ chord, frets, tuning, explained }) => ({ chord, frets, tuning, explained: Number(explained) || 0 }));
+  return shapes.length ? shapes : undefined;
 }
 
 export function normalizeChordTimes(raw: unknown): TimingChordTime[] | undefined {
@@ -285,6 +312,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
     source = 'manual', reviewed, reviewedFrom = raw.reviewed_from,
   } = raw;
   const chordTimes = normalizeChordTimes(raw.chordTimes);
+  const chordShapes = normalizeChordShapes(raw.chordShapes);
   const melody = normalizeMelody(raw.melody);
   const recordingTranspose = normalizeRecordingTranspose(raw.recordingTranspose);
   let phrases = raw.phrases;
@@ -305,6 +333,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
     ...(raw.cuts != null && { cuts: normalizeCuts(raw.cuts) }),
     ...(raw.audioStart != null && { audioStart: raw.audioStart }),
     ...(chordTimes && { chordTimes }),
+    ...(chordShapes && { chordShapes }),
     ...(melody && { melody }),
     ...(recordingTranspose && { recordingTranspose }),
     loops: (raw.loops ?? []).map(({ occurrences: rawOccurrences, ...loop }) => {
@@ -388,6 +417,19 @@ export async function voteTiming(timingId: string): Promise<{ votes: number }> {
     { headers: cabecalhoChavePublica() }
   );
   return data;
+}
+
+export type MotivoRelato = 'adiantado' | 'atrasado' | 'letra_errada' | 'sem_letra' | 'outro';
+
+/** Relato de timing com problema; o segundo do vídeo ajuda a achar o ponto exato. */
+export async function reportTiming(
+  timingId: string,
+  relato: { motivo: MotivoRelato; tempo?: number | null; comentario?: string },
+): Promise<void> {
+  // Como o voto, a rota pede a chave pública: obriga o preflight do navegador.
+  await api.post(`/api/timings/${encodeURIComponent(timingId)}/report`, relato, {
+    headers: cabecalhoChavePublica(),
+  });
 }
 
 export async function fetchBestTiming(slug: string): Promise<TimingContribution | null> {

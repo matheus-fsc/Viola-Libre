@@ -80,7 +80,7 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
       {/* A barra some quando a folha está aberta: a folha já ocupa o alcance do polegar,
           e as duas juntas empilhariam dois níveis de controle no mesmo canto. */}
       {!folha && (
-        <div className="fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)]">
+        <div data-barra-fixa className="fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)]">
           {rolando && timeline}
           {rolando ? (
             transporte
@@ -258,6 +258,8 @@ interface TransporteProps {
   syncLabel: string | null;
   repeatLabel: string | null;
   onSwitchTiming(): void;
+  /** Abre o relato de timing com problema; ausente quando o timing não tem id. */
+  onReportTiming?(): void;
   loopA: number | null;
   loopB: number | null;
   onLoopA(): void;
@@ -356,6 +358,11 @@ export function TransporteMobile(p: TransporteProps) {
           <button type="button" onClick={p.onSwitchTiming} className="text-[#002fa7] underline">
             {t('cifra.rolagemTrocarTiming')}
           </button>
+          {p.onReportTiming && (
+            <button type="button" onClick={p.onReportTiming} className="text-[#002fa7] underline">
+              {t('cifra.reportarTiming')}
+            </button>
+          )}
           <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
             {p.repeatLabel}
           </span>

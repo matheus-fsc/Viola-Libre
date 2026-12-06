@@ -1,7 +1,7 @@
 import { createCutClock, derivedToMedia, type MediaCut } from '../engine/mediaCuts';
 import { playbackStartTime } from '../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { MoveDiagonal2 } from 'lucide-react';
+import { ChevronDown, ChevronUp, FastForward, MoveDiagonal2, Pause, Play, Rewind, X } from 'lucide-react';
 import { useT } from '../i18n';
 import { extractYouTubeId } from '../services/timingApi';
 import { loadYouTubeApi, type YTPlayer } from '../services/youtubeApi';
@@ -27,6 +27,8 @@ interface SourceVideoPanelProps {
   audioStart?: number | null;
   cuts?: readonly MediaCut[] | null;
   autoPlay?: boolean;
+  /** Treino no celular: barra no topo, com o vídeo recolhido e controles do tamanho do dedo. */
+  compact?: boolean;
   mediaType?: 'youtube' | 'audio';
   /** Título da música exibido na barra do painel. */
   title: string;
@@ -38,6 +40,8 @@ interface SourceVideoPanelProps {
   onDurationDetected(seconds: number): void;
   onPlayingClockChange(clock: SourceVideoClock | null): void;
   onSeekReady?(seek: ((time: number) => void) | null): void;
+  /** Tocar e pausar a gravação de fora do painel (o "Pausar" da rolagem segura o vídeo junto). */
+  onPlaybackReady?(controls: { play(): void; pause(): void } | null): void;
 }
 
 /**
@@ -57,16 +61,15 @@ interface SourceVideoPanelProps {
  * reprodução ao encolher.
  */
 export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
-  videoUrl, audioStart, cuts, autoPlay = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady,
+  videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
 }) => {
   const t = useT();
-  const [collapsed, setCollapsed] = useState(false);
   const [mobile] = useState(getIsMobile);
   // O que mora no pé da tela: no desktop a barra de tarefas (h-10 do App), no celular a
   // barra de destinos da cifra (56px de altura mais 8px de folga, mais a margem).
   const baseOcupada = mobile ? 72 : 40;
   const { janelaRef, barra, canto, reassentar } = useFloatingWindow({
-    chave: `viola_video_janela_${mobile ? 'mobile' : 'desktop'}`,
+    chave: `viola_video_janela_${compact ? 'treino' : mobile ? 'mobile' : 'desktop'}`,
     baseOcupada,
     inicial: (alturaDe) => {
       const vw = window.innerWidth;
@@ -79,6 +82,9 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   const [failed, setFailed] = useState(false);
   // O player só nasce depois que a pessoa autoriza o JS não-livre do YouTube.
   const ytAllowed = useYouTubeJsAllowed();
+  // O pedido de autorização mora dentro do vídeo, então sem ela a barra abre inteira.
+  const [collapsed, setCollapsed] = useState(compact && mediaType === 'youtube' && ytAllowed);
+  const [startCollapsed] = useState(collapsed);
 
   const hostWrapRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -87,6 +93,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   // nova referência a cada render destrua e recrie o player no meio da música.
   const onDurationRef = useLatest(onDurationDetected);
   const onSeekReadyRef = useLatest(onSeekReady);
+  const onPlaybackReadyRef = useLatest(onPlaybackReady);
   const audioStartRef = useLatest(audioStart);
   const autoPlayRef = useLatest(autoPlay);
 
@@ -113,6 +120,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
 
     let cancelled = false;
     const notifySeekReady = onSeekReadyRef.current;
+    const notifyPlayback = onPlaybackReadyRef.current;
     // O YT.Player SUBSTITUI pelo <iframe> o elemento que recebe. Entregamos um nó
     // criado à mão para que o React nunca tente remover um filho que o YouTube já
     // trocou por outro; o wrapper continua sendo o único nó que o React governa.
@@ -139,6 +147,10 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
               }
               // Buscar pausado precisa do mesmo relógio de cortes sem iniciar a reprodução.
               notifySeekReady?.(seekCutTime);
+              notifyPlayback?.({
+                play: () => playerRef.current?.playVideo(),
+                pause: () => playerRef.current?.pauseVideo(),
+              });
               const dur = Math.round(playerRef.current?.getDuration() ?? 0);
               if (dur > 0) onDurationRef.current(dur);
             },
@@ -162,19 +174,25 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     return () => {
       cancelled = true;
       notifySeekReady?.(null);
+      notifyPlayback?.(null);
       onPlayingClockChange(null);
       try { playerRef.current?.destroy(); } catch { /* o player pode já ter sumido */ }
       playerRef.current = null;
       wrap.replaceChildren();
     };
     // onDurationRef vem do useLatest, identidade fixa: não recria o player.
-  }, [mediaType, videoId, ytAllowed, onDurationRef, audioStartRef, autoPlayRef, onPlayingClockChange, onSeekReadyRef, seekCutTime, cuts, sampleTime]);
+  }, [mediaType, videoId, ytAllowed, onDurationRef, audioStartRef, autoPlayRef, onPlayingClockChange, onSeekReadyRef, onPlaybackReadyRef, seekCutTime, cuts, sampleTime]);
 
   useEffect(() => {
     if (mediaType !== 'audio') return;
+    const notifyPlayback = onPlaybackReadyRef.current;
+    notifyPlayback?.({
+      play: () => { void audioRef.current?.play().catch(() => {}); },
+      pause: () => audioRef.current?.pause(),
+    });
     // Ao fechar o áudio, remove o relógio para a cifra não consultar um elemento desmontado.
-    return () => onPlayingClockChange(null);
-  }, [mediaType, onPlayingClockChange]);
+    return () => { onPlayingClockChange(null); notifyPlayback?.(null); };
+  }, [mediaType, onPlayingClockChange, onPlaybackReadyRef]);
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
@@ -215,12 +233,24 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     const el = videoRef.current;
     if (!el) return;
     el.style.height = p >= 1 ? '' : `${Math.max(0, p) * el.offsetWidth * 9 / 16}px`;
-  }, 1);
-  const alternarRecolhido = () => {
-    const recolher = !collapsed;
+  }, startCollapsed ? 0 : 1);
+  useLayoutEffect(() => {
+    if (startCollapsed && videoRef.current) videoRef.current.style.height = '0px';
+  }, [startCollapsed]);
+  const recolherPara = useCallback((recolher: boolean) => {
     setCollapsed(recolher);
     recolhimento.ir(recolher ? 0 : 1, recolher ? undefined : reassentar);
-  };
+  }, [recolhimento, reassentar]);
+  const alternarRecolhido = () => recolherPara(!collapsed);
+  // Celulares costumam barrar o play automático; o primeiro toque precisa ser no próprio vídeo.
+  const startedRef = useRef(false);
+  useEffect(() => { if (playing) startedRef.current = true; }, [playing]);
+  useEffect(() => {
+    if (!startCollapsed) return;
+    const timer = setTimeout(() => { if (!startedRef.current) recolherPara(false); }, 5000);
+    return () => clearTimeout(timer);
+  }, [startCollapsed, recolherPara]);
+  const saltar = (segundos: number) => seekCutTime(Math.max(0, sampleTime() + segundos));
 
   const btn = 'bevel-out bg-[var(--color-winxp-panel)] text-black px-1.5 py-0 text-[11px] leading-tight font-bold border border-gray-400 hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
 
@@ -241,7 +271,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
           title={t('cifra.videoArrastar')}
         >
           <span className="truncate flex-1" title={title}>▶ {title}</span>
-          <button onClick={togglePlay} className={btn} title={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')}>
+          {!compact && <><button onClick={togglePlay} className={btn} title={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')}>
             {playing ? '⏸' : '▶'}
           </button>
           <button
@@ -251,8 +281,21 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
           >
             {collapsed ? '▲' : '▼'}
           </button>
-          <button onClick={fechar} className={`${btn} text-[#cc3300]`} title={t('cifra.videoFechar')}>✕</button>
+          <button onClick={fechar} className={`${btn} text-[#cc3300]`} title={t('cifra.videoFechar')}>✕</button></>}
         </div>
+        {compact && (
+          <div className="flex items-stretch gap-1 p-1 touch-manipulation">
+            <TrainingButton onClick={() => saltar(-5)} label={t('cifra.barraVoltarSegundosAria', { s: 5 })}><Rewind size={18} /></TrainingButton>
+            <TrainingButton onClick={togglePlay} label={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')} className="flex-[2] bg-[#316ac5] text-white">
+              {playing ? <Pause size={20} /> : <Play size={20} />}
+            </TrainingButton>
+            <TrainingButton onClick={() => saltar(5)} label={t('cifra.barraAvancarSegundosAria', { s: 5 })}><FastForward size={18} /></TrainingButton>
+            <TrainingButton onClick={alternarRecolhido} label={collapsed ? t('cifra.videoMostrar') : t('cifra.videoRecolher')}>
+              {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+            </TrainingButton>
+            <TrainingButton onClick={fechar} label={t('cifra.videoFechar')} className="flex-1 text-[#cc3300]"><X size={18} /></TrainingButton>
+          </div>
+        )}
 
         {/* Vídeo: 16:9 preservado, a largura vem da janela. */}
         <div
@@ -295,7 +338,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
             discreta no canto. Dedo (`pointer-coarse`): o rodapé cresce para 44px, o alvo
             mínimo de toque, e a alça vira um botão separado por um filete, para não ser
             confundida com o link. O comportamento de cada uma está no hook. */}
-        <div className="flex items-stretch text-[9px] pointer-coarse:text-[11px] text-gray-600">
+        <div className={`${compact && collapsed ? 'hidden' : 'flex'} items-stretch text-[9px] pointer-coarse:text-[11px] text-gray-600`}>
           <div className="flex-1 min-w-0 px-2 py-0.5 pointer-coarse:py-0 flex items-center justify-between gap-2">
             <span className="truncate">{t(mediaType === 'audio' ? 'cifra.audioReferencia' : 'cifra.videoHospedado')}</span>
             <a
@@ -331,3 +374,14 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     </div>
   );
 };
+
+function TrainingButton({ onClick, label, className = 'flex-1 text-[#002fa7]', children }: {
+  onClick(): void; label: string; className?: string; children: React.ReactNode;
+}) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} title={label}
+      className={`bevel-out border border-gray-400 min-h-11 flex items-center justify-center active:border-t-gray-500 active:border-l-gray-500 ${className}`}>
+      {children}
+    </button>
+  );
+}

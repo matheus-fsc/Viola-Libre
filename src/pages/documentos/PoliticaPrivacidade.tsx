@@ -54,6 +54,7 @@ export const PoliticaPrivacidade: React.FC = () => {
           <li>{t('documentos.priv2i6')}</li>
         </Lista>
         <p>{t('documentos.priv2b')}</p>
+        <p>{t('documentos.privMicrofone')}</p>
       </Section>
 
       <Section n={3} title={t('documentos.privSec3')}>
