@@ -162,3 +162,13 @@ describe('notaDoPar', () => {
     expect(rapida.transposicaoB).toBe(completa.transposicaoB);
   });
 });
+
+describe('secaoInstrumental', () => {
+  it('reconhece intro, solo e instrumental', () => {
+    for (const l of ['Intro', 'Solo', 'Instrumental', 'Final']) expect(secaoInstrumental(l)).toBe(true);
+  });
+
+  it('"Refrão Final" e "Segunda Parte" são cantados', () => {
+    for (const l of ['Refrão Final', 'Segunda Parte', 'Pré-Refrão']) expect(secaoInstrumental(l)).toBe(false);
+  });
+});

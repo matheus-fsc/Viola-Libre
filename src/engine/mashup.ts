@@ -257,8 +257,11 @@ export function compararAndamento(bpmA: number, bpmB: number): Andamento {
 /** Trechos sem voz: casam fácil (são a base pura) e por isso não devem roubar o lugar da letra. */
 const INSTRUMENTAL_RE = /\b(intro|introdu[cç][aã]o|solo|instrumental|interl[uú]dio|final|outro|riff|base|dedilhado|ponte instrumental)\b/i;
 
+/** Rótulo de parte cantada: vence a palavra instrumental ("Refrão Final" é cantado). */
+const CANTADA_RE = /\b(refr[aã]o|parte|verso|estrofe|coro|chorus|verse|pr[eé]-refr[aã]o)\b/i;
+
 export function secaoInstrumental(label: string): boolean {
-  return INSTRUMENTAL_RE.test(label);
+  return INSTRUMENTAL_RE.test(label) && !CANTADA_RE.test(label);
 }
 
 /**
@@ -282,7 +285,11 @@ function montarRoteiro(
 ): BlocoDoRoteiro[] {
   const transpor = (acordes: string[]) =>
     transposicaoB === 0 ? acordes : acordes.map(a => transposeChordString(a, transposicaoB, bemol));
-  const preferencia = (p: ParDeSecoes) => p.score + (secaoInstrumental(secoesB[p.b].label) ? 0 : 0.2);
+  // Mesma natureza primeiro: parte cantada com parte cantada, instrumental com instrumental.
+  // Uma letra emendada numa introdução vira letra, instrumental, instrumental: o canto some
+  // justamente na troca, que é onde o mashup precisa dele.
+  const preferencia = (p: ParDeSecoes) =>
+    p.score + (secaoInstrumental(secoesA[p.a].label) === secaoInstrumental(secoesB[p.b].label) ? 0.2 : 0);
   const usadasB = new Set<string>();
   const roteiro: BlocoDoRoteiro[] = [];
   for (const [i, secao] of secoesA.entries()) {
