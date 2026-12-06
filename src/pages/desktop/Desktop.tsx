@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Music, Music2, Guitar, BookOpen, Ear, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings } from 'lucide-react';
+import { Music, Music2, Guitar, BookOpen, Ear, Blend, Flame, Heart, Search, ScrollText, ShieldCheck, HeartHandshake, Settings } from 'lucide-react';
 import { StarIcon } from '../../components/Icons';
 import { IconNotepad } from '../../components/FretboardDiagram';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -53,7 +53,7 @@ function useShortcuts(): Shortcut[] {
   const t = useT();
   // O atalho de cifras é o único com rótulo próprio: na área de trabalho ele é um VERBO
   // ("Explorar Cifras"), porque ali se está escolhendo o que abrir, e não lendo o nome de
-  // uma aba já aberta. Os outros oito repetem o rótulo da aba de propósito.
+  // uma aba já aberta. Os outros repetem o rótulo da aba de propósito; Mashups não tem aba e mora dentro de Cifras.
   return [
     { to: '/cifras', label: t('desktop.explorarCifras'), shortLabel: t('abasCurtas.cifras'), icon: <Music /> },
     { to: '/favoritos', label: t('abas.favorites'), shortLabel: t('abasCurtas.favorites'), icon: <StarIcon />, badge: favorites.entries.length },
@@ -61,6 +61,7 @@ function useShortcuts(): Shortcut[] {
     { to: '/chords', label: t('abas.chords'), shortLabel: t('abasCurtas.chords'), icon: <Guitar /> },
     { to: '/treinos', label: t('abas.train'), shortLabel: t('abasCurtas.train'), icon: <BookOpen /> },
     { to: '/ouvido', label: t('abas.ear'), shortLabel: t('abasCurtas.ear'), icon: <Ear /> },
+    { to: '/cifras/mashup/todos', label: t('desktop.mashups'), shortLabel: t('desktop.mashups'), icon: <Blend /> },
     { to: '/preferencias', label: t('abas.preferencias'), shortLabel: t('abasCurtas.preferencias'), icon: <Settings />, faixaNoTelefone: true },
     { to: '/termos', label: t('abas.termos'), shortLabel: t('abasCurtas.termos'), icon: <ScrollText /> },
     { to: '/privacidade', label: t('abasCurtas.privacidade'), shortLabel: t('abasCurtas.privacidade'), icon: <ShieldCheck /> },
