@@ -567,7 +567,7 @@ export function MashupPage() {
       ) : (
         <>
           <p className="px-1 text-sm text-gray-600">{t('mashup.escolhaDuas')}</p>
-          <SugestoesDeMashup refA={refA} refB={refB} />
+          <SugestoesDeMashup refA={refA} refB={refB} tituloDaEscolhida={(a ?? b)?.cifra.title} />
         </>
       )}
     </div>

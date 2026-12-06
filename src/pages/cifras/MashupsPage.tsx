@@ -1,97 +1,76 @@
 /**
- * Todos os mashups do acervo, para navegar sem saber o que procurar.
+ * Os mashups da comunidade: o que as pessoas montaram e avaliaram, mais os conhecidos.
  *
- * Duas leituras do mesmo índice. "Por família" junta os pares pela passagem rara que eles
- * dividem (I → II → IV junta Sujeito de Sorte, Palpite e Duvião): é como um músico pensa,
- * "o que mais anda por aqui?". "Ranking" é a lista corrida, do melhor par para o pior.
+ * A lista não é calculada pela máquina. O motor sabe quando duas harmonias casam, mas não
+ * sabe se as letras cabem juntas (um rap ao lado de um louvor casa na harmonia e não casa em
+ * mais nada). Aqui só entra par que alguém montou e avaliou, ou que alguém já publicou na
+ * internet. Quem quer descobrir um par novo vai para a página de comparar.
  *
- * Cada par leva direto ao player do mashup. A busca filtra pelos dois lados (título ou
- * artista da base ou da convidada), então "belchior" mostra todo par em que ele entra.
+ * Três ordens, todas da API: mais votados, mais bem avaliados e avaliados por último. A
+ * busca filtra o que já chegou, pelos dois lados (título ou artista da base ou da convidada).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Blend, ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { Blend, Search } from 'lucide-react';
 import { tSeo, useIdioma, useT } from '../../i18n';
-import { carregarIndiceEmCache, type FamiliaDoIndice, type IndiceAberto, type ParDoIndice } from '../../services/mashupIndice';
+import { isAbortError } from '../../services/api';
+import { listarPopulares, type OrdemDosPopulares, type ParPopular } from '../../services/mashupPopulares';
 import { useSeo } from '../../hooks/useSeo';
-import { LinhaDoPar, Passagem } from './mashup/ParesDoIndice';
-
-type Visao = 'familias' | 'ranking';
+import { CartaoDePar } from './mashup/CartaoDePar';
 
 const BOTAO = 'bevel-out flex min-h-8 cursor-pointer items-center gap-1 bg-[var(--color-winxp-panel)] px-2 text-xs hover:bg-white';
-const NOTAS_MINIMAS = [0, 0.7, 0.8] as const;
-/** Pares por página no ranking, e pares mostrados de cada família antes de abrir. */
-const PAGINA = 50;
-const PREVIA_DA_FAMILIA = 3;
+/** Quantos pares pedir por vez: o máximo da rota, para a busca ter onde procurar. */
+const PAGINA = 200;
 
 function normalizar(texto: string): string {
   return texto.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 }
 
-function CartaoDaFamilia({ familia, pares }: { familia: FamiliaDoIndice; pares: ParDoIndice[] }) {
-  const t = useT();
-  const [aberta, setAberta] = useState(false);
-  const visiveis = aberta ? pares : pares.slice(0, PREVIA_DA_FAMILIA);
-  // Conta só o que está na tela: com a busca ativa, a família mostra uma parte dos pares.
-  const musicas = new Set(pares.flatMap(p => [p.base.cifra, p.convidada.cifra])).size;
-  return (
-    <section className="bevel-out flex flex-col bg-white">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-300 bg-[#f3eefb] px-2 py-1.5">
-        <Passagem trechos={familia.trechos} />
-        <span className="text-xs text-gray-600">{t('mashups.paresDaFamilia', { pares: pares.length, musicas })}</span>
-      </header>
-      <ul className="m-0 list-none p-0">
-        {visiveis.map(par => <LinhaDoPar key={`${par.base.cifra}|${par.convidada.cifra}`} par={par} />)}
-      </ul>
-      {pares.length > PREVIA_DA_FAMILIA && (
-        <button className="flex min-h-8 cursor-pointer items-center justify-center gap-1 bg-transparent text-xs text-[#002fa7] hover:bg-[#eef3ff]" onClick={() => setAberta(v => !v)} aria-expanded={aberta}>
-          {aberta ? <><ChevronUp size={13} /> {t('mashups.verMenos')}</> : <><ChevronDown size={13} /> {t('mashups.verTodosDaFamilia', { n: pares.length })}</>}
-        </button>
-      )}
-    </section>
-  );
+interface Lista {
+  pares: ParPopular[];
+  total: number;
 }
 
 export function MashupsPage() {
   const t = useT();
   const idioma = useIdioma();
-  const [indice, setIndice] = useState<IndiceAberto | null | undefined>(undefined);
-  const [visao, setVisao] = useState<Visao>('familias');
+  const [ordem, setOrdem] = useState<OrdemDosPopulares>('votos');
+  // O resultado lembra a ordem que o pediu: trocando de aba, a lista vira undefined
+  // (carregando) até chegar a da ordem nova. null: nem a API nem o arquivo responderam.
+  const [resultado, setResultado] = useState<{ ordem: OrdemDosPopulares; lista: Lista | null } | null>(null);
+  const lista = resultado?.ordem === ordem ? resultado.lista : undefined;
+  const [carregandoMais, setCarregandoMais] = useState(false);
   const [busca, setBusca] = useState('');
-  const [notaMinima, setNotaMinima] = useState<number>(0);
-  const [limite, setLimite] = useState(PAGINA);
 
   useSeo({ title: tSeo('mashups.seoTitle'), description: tSeo('mashups.seoDescription'), path: '/cifras/mashup/todos', noindex: true });
 
   useEffect(() => {
-    let vivo = true;
-    carregarIndiceEmCache().then(i => { if (vivo) setIndice(i); });
-    return () => { vivo = false; };
-  }, []);
+    const controle = new AbortController();
+    listarPopulares({ ordem, limit: PAGINA }, controle.signal)
+      .then(pagina => setResultado({ ordem, lista: pagina && { pares: pagina.pares, total: pagina.total } }))
+      .catch(e => { if (!isAbortError(e)) setResultado({ ordem, lista: null }); });
+    return () => controle.abort();
+  }, [ordem]);
 
-  const filtrados = useMemo(() => {
-    if (!indice) return [];
+  const carregarMais = () => {
+    if (!lista) return;
+    setCarregandoMais(true);
+    listarPopulares({ ordem, limit: PAGINA, offset: lista.pares.length })
+      .then(pagina => { if (pagina) setResultado({ ordem, lista: { pares: [...lista.pares, ...pagina.pares], total: pagina.total } }); })
+      .finally(() => setCarregandoMais(false));
+  };
+
+  const visiveis = useMemo(() => {
+    if (!lista) return [];
     const termo = normalizar(busca.trim());
-    return indice.pares.filter(p => p.nota >= notaMinima && (!termo
-      || normalizar(`${p.base.titulo} ${p.base.artista} ${p.convidada.titulo} ${p.convidada.artista}`).includes(termo)));
-  }, [indice, busca, notaMinima]);
+    if (!termo) return lista.pares;
+    return lista.pares.filter(p => normalizar(`${p.a.titulo} ${p.a.artista} ${p.b.titulo} ${p.b.artista}`).includes(termo));
+  }, [lista, busca]);
 
-  const familias = useMemo(() => {
-    if (!indice) return [];
-    const porId = new Map<number, ParDoIndice[]>();
-    for (const par of filtrados) {
-      const lista = porId.get(par.familia) ?? [];
-      lista.push(par);
-      porId.set(par.familia, lista);
-    }
-    return indice.familias.filter(f => porId.has(f.id)).map(f => ({ familia: f, pares: porId.get(f.id)! }));
-  }, [indice, filtrados]);
-
-  const familiaDe = useMemo(() => new Map(indice?.familias.map(f => [f.id, f]) ?? []), [indice]);
-
-  const abas: { id: Visao; rotulo: string }[] = [
-    { id: 'familias', rotulo: t('mashups.porFamilia') },
-    { id: 'ranking', rotulo: t('mashups.ranking') },
+  const abas: { id: OrdemDosPopulares; rotulo: string }[] = [
+    { id: 'votos', rotulo: t('mashups.maisVotados') },
+    { id: 'media', rotulo: t('mashups.melhorAvaliados') },
+    { id: 'recentes', rotulo: t('mashups.recentes') },
   ];
 
   return (
@@ -99,85 +78,59 @@ export function MashupsPage() {
       <div className="bevel-out flex flex-wrap items-center gap-x-2 gap-y-1 bg-[var(--color-winxp-panel)] px-2 py-1.5">
         <Blend size={15} />
         <h1 className="text-sm font-bold">{t('mashups.titulo')}</h1>
-        {indice && (
-          <span className="text-xs text-gray-700">
-            {t('mashups.resumo', { pares: indice.pares.length.toLocaleString(idioma), familias: indice.familias.length.toLocaleString(idioma) })}
-          </span>
-        )}
+        {lista && lista.total > 0 && <span className="text-xs text-gray-700">{t('mashups.resumo', { pares: lista.total.toLocaleString(idioma) })}</span>}
         <Link to="/cifras/mashup" className={`${BOTAO} ml-auto text-black no-underline`}>
-          <Blend size={12} /> {t('mashups.compararDuas')}
+          <Blend size={12} /> {t('mashups.montarUm')}
         </Link>
       </div>
 
       <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashups.explicacao')}</p>
 
-      {indice === undefined && <p className="px-1 text-sm">{t('mashups.carregando')}</p>}
-      {indice === null && <p className="bevel-in bg-white p-3 text-sm">{t('mashups.semIndice')}</p>}
+      <label className="bevel-in flex min-h-8 items-center gap-1.5 bg-white px-2">
+        <Search size={13} className="text-gray-500" aria-hidden />
+        <input
+          type="search"
+          value={busca}
+          onChange={e => setBusca(e.target.value)}
+          placeholder={t('mashups.buscar')}
+          aria-label={t('mashups.buscar')}
+          className="min-w-0 flex-1 border-0 bg-transparent py-1 text-sm outline-none"
+        />
+      </label>
 
-      {indice && (
-        <>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <label className="bevel-in flex min-h-8 flex-1 items-center gap-1.5 bg-white px-2">
-              <Search size={13} className="text-gray-500" aria-hidden />
-              <input
-                type="search"
-                value={busca}
-                onChange={e => { setBusca(e.target.value); setLimite(PAGINA); }}
-                placeholder={t('mashups.buscar')}
-                aria-label={t('mashups.buscar')}
-                className="min-w-0 flex-1 border-0 bg-transparent py-1 text-sm outline-none"
-              />
-            </label>
-            <label className="flex items-center gap-1.5 text-xs">
-              {t('mashups.notaMinima')}
-              <select
-                value={notaMinima}
-                onChange={e => { setNotaMinima(Number(e.target.value)); setLimite(PAGINA); }}
-                className="bevel-in min-h-8 bg-white px-1 text-xs"
-              >
-                {NOTAS_MINIMAS.map(n => <option key={n} value={n}>{n === 0 ? t('mashups.qualquerNota') : `${Math.round(n * 100)}%`}</option>)}
-              </select>
-            </label>
-          </div>
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-400 px-1">
+        {abas.map(aba => (
+          <button
+            key={aba.id}
+            role="tab"
+            aria-selected={ordem === aba.id}
+            onClick={() => setOrdem(aba.id)}
+            className={`-mb-px shrink-0 cursor-pointer border border-gray-400 px-3 py-1 text-xs ${ordem === aba.id ? 'border-b-white bg-white font-bold' : 'bg-[var(--color-winxp-panel)] hover:bg-white'}`}
+          >
+            {aba.rotulo}
+          </button>
+        ))}
+      </div>
 
-          <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1">
-            {abas.map(aba => (
-              <button
-                key={aba.id}
-                role="tab"
-                aria-selected={visao === aba.id}
-                onClick={() => setVisao(aba.id)}
-                className={`-mb-px cursor-pointer border border-gray-400 px-3 py-1 text-xs ${visao === aba.id ? 'border-b-white bg-white font-bold' : 'bg-[var(--color-winxp-panel)] hover:bg-white'}`}
-              >
-                {aba.rotulo}
-              </button>
-            ))}
-          </div>
+      {lista === undefined && <p className="px-1 text-sm">{t('mashups.carregando')}</p>}
+      {(lista === null || (lista && lista.pares.length === 0)) && (
+        <div className="bevel-in flex flex-col items-start gap-2 bg-white p-3 text-sm">
+          <p>{t('mashups.vazio')}</p>
+          <Link to="/cifras/mashup" className={`${BOTAO} text-black no-underline`}><Blend size={12} /> {t('mashups.montarUm')}</Link>
+        </div>
+      )}
+      {lista && lista.pares.length > 0 && visiveis.length === 0 && <p className="bevel-in bg-white p-3 text-sm">{t('mashups.nenhum')}</p>}
 
-          {filtrados.length === 0 && <p className="bevel-in bg-white p-3 text-sm">{t('mashups.nenhum')}</p>}
+      {visiveis.length > 0 && (
+        <ul className="bevel-out m-0 grid list-none gap-0 bg-white p-0 lg:grid-cols-2 lg:gap-x-2">
+          {visiveis.map(par => <CartaoDePar key={`${par.a.cifra}|${par.b.cifra}`} par={par} />)}
+        </ul>
+      )}
 
-          {visao === 'familias' && (
-            <div className="grid gap-2 lg:grid-cols-2">
-              {familias.slice(0, limite).map(({ familia, pares }) => <CartaoDaFamilia key={familia.id} familia={familia} pares={pares} />)}
-            </div>
-          )}
-
-          {visao === 'ranking' && filtrados.length > 0 && (
-            <ul className="bevel-out m-0 list-none bg-white p-0">
-              {filtrados.slice(0, limite).map(par => (
-                <LinhaDoPar key={`${par.base.cifra}|${par.convidada.cifra}`} par={par} familia={familiaDe.get(par.familia)} />
-              ))}
-            </ul>
-          )}
-
-          {(visao === 'familias' ? familias.length : filtrados.length) > limite && (
-            <button className={`${BOTAO} self-center`} onClick={() => setLimite(l => l + PAGINA)}>{t('mashups.mostrarMais')}</button>
-          )}
-
-          <p className="px-1 text-[11px] text-gray-500">
-            {t('mashups.geradoEm', { data: new Date(indice.geradoEm).toLocaleDateString(idioma) })}
-          </p>
-        </>
+      {lista && lista.pares.length < lista.total && (
+        <button className={`${BOTAO} self-center`} onClick={carregarMais} disabled={carregandoMais}>
+          {carregandoMais ? t('mashups.carregando') : t('mashups.mostrarMais')}
+        </button>
       )}
     </div>
   );

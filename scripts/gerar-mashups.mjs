@@ -9,8 +9,10 @@
  *
  * - --api      de onde ler catálogo e cifras (padrão: VITE_API_BASE_URL ou o domínio público).
  *              Pela tailnet (http://100.72.68.118:8000) não há limite de requisições.
- * - --saida    onde gravar o índice (padrão: public/mashups-indice.json, fora do git). O front
- *              usa esse arquivo quando a rota da API ainda não tem índice.
+ * - --saida    onde gravar o índice (padrão: public/mashups-indice.json, fora do git).
+ *
+ * O índice é ferramenta de curadoria, não lista pública: a harmonia casa onde a letra pode
+ * não casar. A página de mashups mostra só o que as pessoas avaliaram e os conhecidos.
  * - --cache    pasta para guardar as cifras baixadas entre uma execução e outra.
  * - --enviar   manda o índice para a rota interna da API. Rotas internas só aceitam chamadas
  *              da tailnet, então o envio vai sempre para o endereço da tailnet, com a chave em
