@@ -19,7 +19,7 @@ import { prettifySlug } from '../../services/cifraFavorites';
 import { avaliarMashup, lerAvaliacao, type AvaliacaoMashup, type ResumoAvaliacao } from '../../services/mashupAvaliacao';
 import { analisarMashup, LIMIAR_EMENDAR } from '../../engine/mashup';
 import type { AnaliseMashup, BlocoDoRoteiro, SecaoEmGraus } from '../../engine/mashup';
-import { blocoTocavel, cronometrarRoteiro, type FraseCronometrada } from '../../engine/mashupSync';
+import { blocoTocavel, cronometrarRoteiro, type FraseCronometrada, type InstrumentalCronometrado } from '../../engine/mashupSync';
 import { derivedToMedia } from '../../engine/mediaCuts';
 import { useSeo } from '../../hooks/useSeo';
 import { useYouTubeJsAllowed } from '../../hooks/useYouTubeJsAllowed';
@@ -49,6 +49,7 @@ interface MusicaCarregada {
   frases: FraseCronometrada[];
   /** Tempos fortes (início de compasso) no tempo do vídeo: é neles que o player troca de música. */
   temposFortes: number[];
+  instrumentais: InstrumentalCronometrado[];
   sincronia: Sincronia;
 }
 
@@ -102,6 +103,15 @@ function useMusica(valor: string | null): Estado {
           }))
           : [];
         const temposFortes = sincronia === 'ok' ? (timing!.downbeats ?? []).map(t => derivedToMedia(t, cortes)) : [];
+        // Os instrumentais marcados no timing: é deles que vem o tempo das seções sem letra.
+        const instrumentais: InstrumentalCronometrado[] = sincronia === 'ok'
+          ? (timing!.instrumentalSections ?? []).flatMap(s => s.mediaTimestampStart == null || s.mediaTimestampEnd == null ? [] : [{
+            inicio: derivedToMedia(s.mediaTimestampStart, cortes),
+            fim: derivedToMedia(s.mediaTimestampEnd, cortes),
+            linhaInicio: s.startLine,
+            linhaFim: s.endLine,
+          }])
+          : [];
         setEstado({
           tipo: 'pronto',
           musica: {
@@ -111,6 +121,7 @@ function useMusica(valor: string | null): Estado {
             videoId: sincronia === 'ok' ? videoDoTiming : videoDaCifra,
             frases,
             temposFortes,
+            instrumentais,
             sincronia,
           },
         });
@@ -383,7 +394,7 @@ export function MashupPage() {
 
   const roteiro = analise?.roteiro ?? SEM_ROTEIRO;
   const tempos = useMemo(() => (analise && a && b
-    ? cronometrarRoteiro(analise.roteiro, analise.secoesA, analise.secoesB, a.frases, b.frases, a.temposFortes, b.temposFortes)
+    ? cronometrarRoteiro(analise.roteiro, analise.secoesA, analise.secoesB, a, b)
     : []), [analise, a, b]);
   const tocavel = (i: number) => Boolean(tempos[i] && blocoTocavel(roteiro[i], tempos[i]));
 

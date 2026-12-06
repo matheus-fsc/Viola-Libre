@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { BlocoDoRoteiro } from './mashup';
-import { cronometrarRoteiro, emendar, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
+import { cronometrarRoteiro, emendar, primeiraPassada, passosDoRoteiro, proximoTocavel, trechoDaSecao, velocidadeDaConvidada } from './mashupSync';
 
 const secao = (linhaInicio: number, linhaFim: number) => ({ label: 'x', ordem: 0, acordes: [], linhaInicio, linhaFim });
 const FRASES = [
@@ -28,7 +28,7 @@ describe('roteiro cronometrado', () => {
     { modo: 'b', b: 1, acordes: [] },
     { modo: 'a', a: 1, acordes: [] },
   ];
-  const tempos = cronometrarRoteiro(roteiro, [secao(0, 17), secao(18, 30)], [secao(0, 10), secao(60, 70)], FRASES, FRASES);
+  const tempos = cronometrarRoteiro(roteiro, [secao(0, 17), secao(18, 30)], [secao(0, 10), secao(60, 70)], { frases: FRASES, temposFortes: [], instrumentais: [] }, { frases: FRASES, temposFortes: [], instrumentais: [] });
 
   it('acha os trechos das duas músicas', () => {
     expect(tempos[0]).toEqual({ a: { inicio: 0.2, fim: 7.9 }, b: { inicio: 0.2, fim: 7.9 } });
@@ -121,3 +121,16 @@ describe('emenda no compasso (Sujeito de Sorte com Palpite, timings reais)', () 
     expect(emendar(solto, convidada)).toEqual({ fim: 21.5, inicio: 62.1 });
   });
 });
+
+describe('primeiraPassada', () => {
+  it('para quando a gravação repete linhas da seção (o "Ano passado" depois do instrumental)', () => {
+    const frases = [
+      { lineIndex: 44, startTime: 47.11, endTime: 50.02 },
+      { lineIndex: 46, startTime: 50.02, endTime: 52.44 },
+      { lineIndex: 44, startTime: 67.5, endTime: 71.05 },
+      { lineIndex: 46, startTime: 71.05, endTime: 77 },
+    ];
+    expect(primeiraPassada(frases).map(f => f.startTime)).toEqual([47.11, 50.02]);
+  });
+});
+

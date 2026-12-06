@@ -14,6 +14,22 @@ export interface FraseCronometrada {
   endTime: number;
 }
 
+/** Um trecho instrumental marcado no timing, já no tempo do vídeo. */
+export interface InstrumentalCronometrado {
+  inicio: number;
+  fim: number;
+  /** Linhas da cifra que ele cobre, quando o timing as conhece. */
+  linhaInicio: number | null;
+  linhaFim: number | null;
+}
+
+/** O que o timing de uma gravação diz, já no tempo do vídeo. */
+export interface GravacaoCronometrada {
+  frases: FraseCronometrada[];
+  temposFortes: readonly number[];
+  instrumentais: readonly InstrumentalCronometrado[];
+}
+
 export interface Trecho {
   inicio: number;
   fim: number;
@@ -43,6 +59,8 @@ export interface Emenda {
 /** Tolerância para considerar que uma frase começa "em cima" do tempo forte. */
 const FOLGA_DO_COMPASSO = 0.15;
 const SEGURA_SEM_COMPASSO_S = 3;
+/** Até essa distância, duas seções seguidas da mesma gravação tocam emendadas, sem salto. */
+const SEGUE_RETO_S = 3;
 
 function duracaoDoCompasso(temposFortes: readonly number[]): number {
   return temposFortes.length > 1
@@ -62,29 +80,50 @@ export function trechoDaSecao(
   secao: SecaoDeEntrada,
   frases: FraseCronometrada[],
   temposFortes: readonly number[] = [],
+  instrumentais: readonly InstrumentalCronometrado[] = [],
 ): Trecho | null {
   if (secao.linhaInicio === undefined || secao.linhaFim === undefined) return null;
+  const { linhaInicio, linhaFim } = secao;
+  // Só a primeira passada da seção. A gravação repete trechos ("Ano passado eu morri" volta
+  // depois do instrumental de Sujeito de Sorte) e o timing cronometra a mesma linha de novo:
+  // juntar as passadas faria o trecho engolir tudo o que tocou entre elas.
+  const passada = new Set(primeiraPassada(frases.filter(f => f.lineIndex >= linhaInicio && f.lineIndex <= linhaFim)));
+  const dentro = (f: FraseCronometrada) => passada.has(f);
   let primeira = Infinity;
   let ultimoCanto = -Infinity;
-  for (const f of frases) {
-    if (f.lineIndex < secao.linhaInicio || f.lineIndex > secao.linhaFim) continue;
+  for (const f of passada) {
     if (f.startTime < primeira) primeira = f.startTime;
     if (f.endTime > ultimoCanto) ultimoCanto = f.endTime;
+  }
+  // Seção sem frase nenhuma (intro, solo, o "( E F#7/E A/E E )" no fim de uma parte): o
+  // tempo vem do instrumental que o timing marcou para ela.
+  const instrumental = ultimoCanto > primeira ? null : instrumentalDaSecao(secao, frases, instrumentais);
+  if (instrumental) {
+    primeira = instrumental.inicio;
+    ultimoCanto = instrumental.fim;
   }
   if (!(ultimoCanto > primeira)) return null;
 
   let inicioMinimo = 0;
   let fimMaximo = Infinity;
   for (const f of frases) {
-    if (f.lineIndex >= secao.linhaInicio && f.lineIndex <= secao.linhaFim) continue;
+    if (dentro(f)) continue;
+    // Dentro do próprio instrumental, frases (as linhas de tab cronometradas) não são vizinhas.
+    if (instrumental && f.startTime >= instrumental.inicio - FOLGA_DO_COMPASSO && f.endTime <= instrumental.fim + FOLGA_DO_COMPASSO) continue;
     if (f.endTime <= primeira + FOLGA_DO_COMPASSO && f.endTime > inicioMinimo) inicioMinimo = Math.min(f.endTime, primeira);
     if (f.startTime >= ultimoCanto - FOLGA_DO_COMPASSO && f.startTime < fimMaximo) fimMaximo = f.startTime;
+  }
+  // Um instrumental logo depois do canto também fecha a seção: ele é a seção seguinte.
+  for (const i of instrumentais) {
+    if (i === instrumental) continue;
+    if (i.inicio >= ultimoCanto - FOLGA_DO_COMPASSO && i.inicio < fimMaximo) fimMaximo = Math.max(i.inicio, ultimoCanto);
   }
 
   const compasso = duracaoDoCompasso(temposFortes);
   // A nota segurada depois da última frase cabe em até um compasso (3 s sem tempos fortes):
   // mais que isso é solo ou intervalo, e não faz parte da seção.
-  const segura = Number.isFinite(compasso) ? compasso : SEGURA_SEM_COMPASSO_S;
+  // Instrumental não tem nota segurada: termina onde o timing diz.
+  const segura = instrumental ? 0 : Number.isFinite(compasso) ? compasso : SEGURA_SEM_COMPASSO_S;
   const fimDoCanto = Math.min(fimMaximo, ultimoCanto + segura);
   const entrada = temposFortes.find(t => t >= primeira - FOLGA_DO_COMPASSO);
   // A seção fecha no tempo forte em que o compasso da nota segurada termina.
@@ -101,6 +140,64 @@ export function trechoDaSecao(
     : undefined;
   return { inicio, fim, ...(emenda && { emenda }) };
 }
+
+/**
+ * O instrumental do timing que pertence à seção sem frases.
+ *
+ * Primeiro o que diz cobrir as linhas dela (a introdução de Palpite cobre as linhas 0 a 52).
+ * Senão, o que está sem linhas e cai no vão entre a última frase antes da seção e a primeira
+ * depois dela (o instrumental de Sujeito de Sorte, de 53 a 67 s, entre "mas esse ano eu não
+ * morro" e a volta da Primeira Parte).
+ */
+function instrumentalDaSecao(
+  secao: SecaoDeEntrada,
+  frases: FraseCronometrada[],
+  instrumentais: readonly InstrumentalCronometrado[],
+): InstrumentalCronometrado | null {
+  const { linhaInicio, linhaFim } = secao as Required<Pick<SecaoDeEntrada, 'linhaInicio' | 'linhaFim'>>;
+  const porLinha = instrumentais.find(i => i.linhaInicio !== null && i.linhaFim !== null
+    && i.linhaInicio <= linhaInicio && linhaFim <= i.linhaFim);
+  if (porLinha) return porLinha;
+  // O vão da primeira passada: do fim da primeira vez em que a linha cantada logo antes da
+  // seção soa até a próxima frase depois disso. As repetições mais adiante não contam.
+  const linhaAntes = Math.max(-1, ...frases.filter(f => f.lineIndex < linhaInicio).map(f => f.lineIndex));
+  const antesDela = frases.filter(f => f.lineIndex === linhaAntes);
+  const antes = antesDela.length ? Math.min(...antesDela.map(f => f.endTime)) : 0;
+  const depois = Math.min(Infinity, ...frases.filter(f => f.lineIndex > linhaFim && f.startTime >= antes - FOLGA_DO_COMPASSO).map(f => f.startTime));
+  const marcado = instrumentais
+    .filter(i => i.linhaInicio === null && i.inicio >= antes - VAO_DO_INSTRUMENTAL_S && i.inicio < depois)
+    .sort((x, y) => x.inicio - y.inicio)[0];
+  if (marcado) return marcado;
+  // Sem instrumental marcado (o solo de Palpite), o próprio vão é a seção, se for de tamanho
+  // de seção: zero é linha sem tempo, e um vão enorme é timing com buraco.
+  const vao = depois - antes;
+  return vao >= VAO_MINIMO_S && vao <= VAO_MAXIMO_S ? { inicio: antes, fim: depois, linhaInicio, linhaFim } : null;
+}
+
+const VAO_MINIMO_S = 4;
+const VAO_MAXIMO_S = 45;
+
+/**
+ * As frases da primeira vez que a seção é tocada: em ordem de tempo, até a linha voltar para
+ * trás ou se repetir (a seção recomeçou) ou o canto parar por mais de `PAUSA_DA_PASSADA_S` (o que vem
+ * depois já é outra passada).
+ */
+export function primeiraPassada(frases: readonly FraseCronometrada[]): FraseCronometrada[] {
+  const ordem = [...frases].sort((x, y) => x.startTime - y.startTime);
+  const passada: FraseCronometrada[] = [];
+  for (const f of ordem) {
+    const ultima = passada[passada.length - 1];
+    if (ultima && (f.lineIndex <= ultima.lineIndex || f.startTime - ultima.endTime > PAUSA_DA_PASSADA_S)) break;
+    passada.push(f);
+  }
+  return passada;
+}
+
+/** Silêncio a partir do qual a próxima frase da seção já é outra passada. */
+const PAUSA_DA_PASSADA_S = 20;
+
+/** Folga para o instrumental marcado à mão encostar um pouco nas frases vizinhas. */
+const VAO_DO_INSTRUMENTAL_S = 1.5;
 
 /**
  * Emenda dois trechos de gravações diferentes sem o pulso tropeçar.
@@ -131,14 +228,13 @@ export function cronometrarRoteiro(
   roteiro: BlocoDoRoteiro[],
   secoesA: SecaoDeEntrada[],
   secoesB: SecaoDeEntrada[],
-  frasesA: FraseCronometrada[],
-  frasesB: FraseCronometrada[],
-  temposFortesA: readonly number[] = [],
-  temposFortesB: readonly number[] = [],
+  a: GravacaoCronometrada,
+  b: GravacaoCronometrada,
 ): BlocoCronometrado[] {
+  const trecho = (secao: SecaoDeEntrada, g: GravacaoCronometrada) => trechoDaSecao(secao, g.frases, g.temposFortes, g.instrumentais);
   return roteiro.map(bloco => ({
-    a: bloco.a !== undefined ? trechoDaSecao(secoesA[bloco.a], frasesA, temposFortesA) : null,
-    b: bloco.b !== undefined ? trechoDaSecao(secoesB[bloco.b], frasesB, temposFortesB) : null,
+    a: bloco.a !== undefined ? trecho(secoesA[bloco.a], a) : null,
+    b: bloco.b !== undefined ? trecho(secoesB[bloco.b], b) : null,
   }));
 }
 
@@ -203,8 +299,12 @@ export function passosDoRoteiro(roteiro: BlocoDoRoteiro[], tempos: BlocoCronomet
   for (let k = 1; k < ajustados.length; k++) {
     const sai = ajustados[k - 1].trecho;
     const entra = ajustados[k].trecho;
-    const continua = ajustados[k - 1].musica === ajustados[k].musica && Math.abs(entra.inicio - sai.fim) < 0.5;
-    if (continua) continue;
+    // Mesma gravação e a seção seguinte começa logo depois (a parte cantada e o instrumental
+    // que a fecha): toca reto, sem corte nenhum.
+    if (ajustados[k - 1].musica === ajustados[k].musica && Math.abs(entra.inicio - sai.fim) <= SEGUE_RETO_S) {
+      sai.fim = entra.inicio;
+      continue;
+    }
     const { fim, inicio } = emendar(sai, entra);
     if (fim > sai.inicio) sai.fim = fim;
     if (inicio < entra.fim) entra.inicio = inicio;

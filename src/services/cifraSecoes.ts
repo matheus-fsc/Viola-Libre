@@ -39,6 +39,16 @@ const TAB_RE = /^\s*tab\b/i;
 /** Rótulo de quem toca o trecho antes do primeiro marcador da cifra. */
 export const ROTULO_SEM_MARCADOR = '';
 
+/**
+ * Rótulo da seção instrumental que a cifra não marcou: o "( E F#7/E A/E E )" que fecha uma
+ * parte cantada. É a mesma palavra em português e em inglês, e é ela que faz o motor tratar
+ * a seção como instrumental.
+ */
+export const ROTULO_INSTRUMENTAL = 'Instrumental';
+
+/** Linha que é só acorde entre parênteses: a convenção da cifra para o trecho tocado. */
+const LINHA_ENTRE_PARENTESES = /^\s*\(.*\)\s*$/;
+
 function acordesDaLinha(linha: string): string[] {
   const acordes: string[] = [];
   for (const [, corpo] of linha.matchAll(/<b>(.*?)<\/b>/gi)) {
@@ -63,7 +73,7 @@ function aparar(linhas: string[]): { texto: string[]; pulo: number } {
 
 export function secoesDaCifra(html: string): SecaoDaCifra[] {
   const secoes: SecaoDaCifra[] = [];
-  let atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] as string[], inicio: 0, texto: [] as string[] };
+  let atual = { label: ROTULO_SEM_MARCADOR, tab: false, acordes: [] as string[], inicio: 0, texto: [] as string[], letra: false };
   const fechar = (fim: number) => {
     if (!atual.tab && atual.acordes.length > 0) {
       const { texto, pulo } = aparar(atual.texto);
@@ -82,18 +92,34 @@ export function secoesDaCifra(html: string): SecaoDaCifra[] {
   // timings usam, senão a seção apontaria para o trecho errado do vídeo.
   const linhas = html.split('\n');
   for (const [i, linha] of linhas.entries()) {
-    // Sem tag nenhuma e com o que sobrou de < e > escapado: o texto volta a virar HTML na
-    // cifra fundida, e uma marcação quebrada do acervo não pode virar elemento na página.
-    let texto = linha.replace(/<[^>]*>/g, '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // O texto volta a virar HTML na cifra fundida, então só sobrevive o `<b>` puro, que é
+    // como a cifra marca o acorde: sem ele, uma linha como "E  (Frase 1)" deixa de parecer
+    // linha de acorde e o acorde sai como texto comum. Toda outra tag cai, e o que sobrar de
+    // < e > é escapado: marcação quebrada do acervo não pode virar elemento na página.
+    let texto = linha
+      .replace(/<(\/?)b>/gi, '\uE000$1\uE001')
+      .replace(/<[^>]*>/g, '')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\uE000(\/?)\uE001/g, '<$1b>');
     const rotulo = ROTULO_RE.exec(texto);
     if (rotulo) {
       fechar(i - 1);
       const label = rotulo[1].trim();
-      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [] };
+      atual = { label, tab: TAB_RE.test(label), acordes: [], inicio: i, texto: [], letra: false };
       texto = texto.slice(rotulo.index + rotulo[0].length);
     }
     // A linha do marcador também conta: "[Intro] E  F#/E  A2" abre a seção já com acordes.
-    atual.acordes.push(...acordesDaLinha(formatCifraChordHtml(linha)));
+    const acordes = acordesDaLinha(formatCifraChordHtml(linha));
+    // Acordes entre parênteses depois da letra são o instrumental que fecha a parte: viram
+    // seção própria, para o mashup poder tratá-los como instrumental (e achar o tempo deles
+    // nos instrumentais do timing).
+    if (!rotulo && atual.letra && acordes.length > 0 && LINHA_ENTRE_PARENTESES.test(texto.replace(/<\/?b>/g, ''))) {
+      fechar(i - 1);
+      atual = { label: ROTULO_INSTRUMENTAL, tab: false, acordes: [], inicio: i, texto: [], letra: false };
+    }
+    if (acordes.length === 0 && /\p{L}{2,}/u.test(texto.replace(/<\/?b>|&[a-z]+;/g, ' '))) atual.letra = true;
+    atual.acordes.push(...acordes);
     atual.texto.push(texto);
   }
   fechar(linhas.length - 1);

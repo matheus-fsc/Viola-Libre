@@ -40,7 +40,7 @@ describe('secoesDaCifra', () => {
 
   it('acordes antes do primeiro marcador ficam numa seção sem rótulo', () => {
     expect(secoesDaCifra('<pre><b>C</b>  <b>G</b>\nletra</pre>')).toEqual([
-      { label: '', ordem: 0, acordes: ['C', 'G'], linhaInicio: 0, linhaFim: 1, texto: ['C  G', 'letra'], linhaTexto: 0 },
+      { label: '', ordem: 0, acordes: ['C', 'G'], linhaInicio: 0, linhaFim: 1, texto: ['<b>C</b>  <b>G</b>', 'letra'], linhaTexto: 0 },
     ]);
   });
 
@@ -52,15 +52,35 @@ describe('secoesDaCifra', () => {
     expect(secoes[2].linhaFim).toBe(linhas.length - 1);
   });
 
+  it('mantém a marcação do acorde quando a linha traz anotação ("E  (Frase 1)")', () => {
+    const [secao] = secoesDaCifra('<pre>[Refrão]\n           <b>E</b>  (Frase 1)\nDa língua tua</pre>');
+    expect(secao.texto[0]).toBe('           <b>E</b>  (Frase 1)');
+  });
+
   it('o texto da seção sai sem o rótulo e sem as linhas em branco das pontas', () => {
     const [intro, primeira] = secoesDaCifra(CIFRA);
-    expect(intro.texto).toEqual([' E  F#/E  A2']);
-    expect(primeira.texto).toEqual(['E', '  Uma linha qualquer', '                F#/E', 'Outra linha qualquer']);
+    expect(intro.texto).toEqual([' <b>E</b>  <b>F#/E</b>  <b>A2</b>']);
+    expect(primeira.texto).toEqual(['<b>E</b>', '  Uma linha qualquer', '                <b>F#/E</b>', 'Outra linha qualquer']);
     expect(CIFRA.split('\n')[primeira.linhaTexto]).toBe('<b>E</b>');
   });
 
   it('escapa o que sobrou de marcação quebrada', () => {
     const [secao] = secoesDaCifra('[Refrão]\n<b>C</b>\na < b e <img src=x');
     expect(secao.texto.join('\n')).not.toMatch(/<(?!\/?b>)/);
+  });
+
+  it('o "( acordes )" que fecha uma parte cantada vira uma seção instrumental', () => {
+    const cifra = '<pre>[Segunda Parte]\n<b>E</b>\nmas esse ano eu não morro\n\n( <b>E</b>  <b>F#7/E</b> )\n( <b>A/E</b>  <b>E</b> )\n\n[Primeira Parte]\n<b>E</b>\nPresentemente</pre>';
+    const secoes = secoesDaCifra(cifra);
+    expect(secoes.map(s => [s.label, s.linhaInicio, s.linhaFim, s.acordes.join(' ')])).toEqual([
+      ['Segunda Parte', 0, 3, 'E'],
+      ['Instrumental', 4, 6, 'E F#7/E A/E E'],
+      ['Primeira Parte', 7, 9, 'E'],
+    ]);
+  });
+
+  it('acordes entre parênteses antes de qualquer letra continuam na seção', () => {
+    const secoes = secoesDaCifra('<pre>[Intro]\n( <b>E</b>  <b>A2</b> )\n<b>E</b>\nletra</pre>');
+    expect(secoes).toHaveLength(1);
   });
 });
