@@ -51,10 +51,17 @@ export function pesoDaTransicao(tabela: TabelaDeRaridade, aresta: string): numbe
 }
 
 /**
- * Quanto peso de raridade satura a nota. Calibrado no acervo: o I–II–IV de Sujeito e Palpite
- * soma por volta de 9, uma dupla em I–IV soma menos de 1.
+ * O peso que uma transição já tem só por existir: o de quem aparece em uma de cada três músicas
+ * (`ln 3 ≈ 1`). Na soma da raridade cada aresta entra só com o que passa disso.
+ *
+ * Sem o desconto, a soma de MUITAS transições comuns igualava a de uma rara: duas músicas em
+ * I–IV–V dividem I→IV, IV→V, V→I e V→IV, que somavam mais de 5, tanto quanto o I→II→IV de
+ * Sujeito de Sorte e Palpite. Com ele, as comuns ficam perto de zero e só a rara pesa.
  */
-const ESCALA_DA_RARIDADE = 4;
+const PESO_DO_BATIDO = 1;
+
+/** Quanto peso acima do batido satura a nota: o I→II→IV de Sujeito e Palpite soma por volta de 3,7. */
+const ESCALA_DA_RARIDADE = 3;
 
 export interface RaridadeDoPar {
   /** De 0 (só transições batidas) a 1 (passagens que quase ninguém usa). */
@@ -84,7 +91,7 @@ export function raridadeDoPar(a: MusicaPreparada, b: MusicaPreparada, tabela: Ta
   const lista = [...emComum]
     .map(aresta => ({ aresta, peso: pesoDaTransicao(tabela, aresta) }))
     .sort((x, y) => y.peso - x.peso || x.aresta.localeCompare(y.aresta));
-  const soma = lista.reduce((s, e) => s + e.peso, 0);
+  const soma = lista.reduce((s, e) => s + Math.max(0, e.peso - PESO_DO_BATIDO), 0);
   return { raridade: 1 - Math.exp(-soma / ESCALA_DA_RARIDADE), emComum: lista };
 }
 

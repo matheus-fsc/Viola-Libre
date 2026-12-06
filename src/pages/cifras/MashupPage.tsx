@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeftRight, Blend, ExternalLink, Search, Settings2, X } from 'lucide-react';
+import { ArrowLeftRight, Blend, ExternalLink, List, Search, Settings2, X } from 'lucide-react';
 import { tSeo, useT, type Chave } from '../../i18n';
 import { nomeDoTom } from '../../i18n/musica';
 import { getCifra, isAbortError, searchSongsGlobal } from '../../services/api';
@@ -464,8 +464,11 @@ export function MashupPage() {
             {analise && <span className="ml-2 text-xs font-bold text-gray-700">{Math.round(analise.nota * 100)}%</span>}
           </span>
         )}
+        <Link to="/cifras/mashup/todos" className={`${BOTAO} ml-auto text-black no-underline`}>
+          <List size={12} /> {t('mashup.verTodos')}
+        </Link>
         {a && b && (
-          <button onClick={() => setEditando(v => !v)} className={`${BOTAO} ml-auto`} aria-expanded={editando}>
+          <button onClick={() => setEditando(v => !v)} className={BOTAO} aria-expanded={editando}>
             <Settings2 size={12} /> {t('mashup.trocarMusicas')}
           </button>
         )}
