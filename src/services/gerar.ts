@@ -21,6 +21,8 @@ export interface Pedido {
   stages?: string[];
   /** Endereço da música no acervo depois de pronta (/artista/musica/). */
   song_url?: string | null;
+  /** false quando nenhum worker deu sinal há meia hora: o pedido fica guardado, mas parado. */
+  processando?: boolean;
 }
 
 export interface VideoEncontrado {
@@ -41,6 +43,7 @@ export interface Painel {
   gerando: ItemDoPainel[];
   fila: ItemDoPainel[];
   prontas: ItemDoPainel[];
+  processando?: boolean;
 }
 
 export interface CifraGerada {
