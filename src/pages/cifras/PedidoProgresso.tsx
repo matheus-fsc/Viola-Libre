@@ -53,6 +53,7 @@ export const PedidoProgresso: React.FC<Props> = ({ videoId, titulo, onClose }) =
     : pedido.status === 'done' ? t(pedido.song_url ? 'gerar.popupPronta' : 'gerar.popupProntaSimples')
     : pedido.status === 'failed' ? t(pedido.reason === 'longo' ? 'gerar.longoDemais' : pedido.reason === 'indisponivel' ? 'gerar.indisponivel' : 'gerar.erroGeral')
     : pedido.status === 'claimed' ? t('gerar.popupEtapa', { etapa: ETAPA[etapas[etapa]] ? t(ETAPA[etapas[etapa]]) : etapas[etapa], n: etapa + 1, total: etapas.length })
+    : pedido.processando === false ? t('gerar.esperaSemProcessamento', { posicao: pedido.position || 1 })
     : pedido.position > 0 ? t('gerar.esperaFila', { posicao: pedido.position, minutos: Math.max(1, Math.round((pedido.eta_seconds ?? 0) / 60)) })
     : t('gerar.popupComecando');
 

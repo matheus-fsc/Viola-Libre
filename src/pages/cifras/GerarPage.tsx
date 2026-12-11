@@ -142,6 +142,11 @@ export const GerarPage: React.FC = () => {
         <p className="bg-[#ffffe1] border border-[#c9b458] px-2 py-1.5 text-[12px] leading-snug">
           <strong>{t('gerar.avisoForte')}</strong> {t('gerar.avisoTexto')}
         </p>
+        {painel?.processando === false && (
+          <p role="status" className="bg-[#fde8e8] border border-[var(--color-winxp-red)] px-2 py-1.5 text-[12px] leading-snug">
+            <strong>{t('gerar.semProcessamentoForte')}</strong> {t('gerar.semProcessamentoTexto')}
+          </p>
+        )}
 
         <section className="bevel-out bg-[var(--color-winxp-bg)] p-2">
           <h2 className="text-[12px] font-bold text-[var(--color-winxp-blue-dark)] mb-1">{t('gerar.passo1')}</h2>
