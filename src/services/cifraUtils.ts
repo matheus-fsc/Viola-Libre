@@ -177,9 +177,12 @@ function buildReflowedPair(chordLine: string, lyricLine: string, timingAttribute
 // Uma linha por <div> permite quebrar o texto em telas estreitas. Quando há letra abaixo,
 // buildReflowedPair mantém o acorde e a palavra correspondente juntos na quebra.
 export function reflowCifraHtml(html: string, firstTimingLine?: number): string {
-  // Drop any stray <pre> wrapper tags left over from upstream tab-block extraction — they'd
-  // otherwise force white-space:pre on part of the content via the browser's own stylesheet.
-  const cleaned = formatCifraChordHtml(html.replace(/<\/?pre[^>]*>/gi, ''));
+  // Tira os <pre> e <div> que a fonte raspada deixa em volta do texto. O <pre> forçaria
+  // white-space:pre em parte da cifra. A <div> (ex.: <div class="undefined _2Y--k"> aberta
+  // na 1ª linha e fechada na última) é pior: partida por \n, ela abre dentro da primeira
+  // .cifra-line e o navegador aninha todas as outras ali, e a cifra vira um bloco só. A
+  // folha de impressão não consegue paginar um bloco único e o corta no pé da coluna.
+  const cleaned = formatCifraChordHtml(html.replace(/<\/?(?:pre|div)\b[^>]*>/gi, ''));
   const lines = cleaned.split(/(\n|<br\s*\/?>)/gi);
   const out: string[] = [];
 

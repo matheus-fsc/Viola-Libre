@@ -127,6 +127,20 @@ describe('índices de linha para o timing', () => {
   });
 });
 
+describe('invólucro da fonte raspada', () => {
+  it('não deixa a <div> da fonte aninhar todas as linhas na primeira', () => {
+    const fonte = '<pre style="overflow:hidden"><div class="undefined _2Y--k">[Intro] <b>Dm</b>\n'
+      + '         <b>Dm</b>\nUm dia frio\nEu sem você não vivo</div></pre>';
+    const html = reflowCifraHtml(fonte);
+    expect(html).not.toContain('_2Y--k');
+    // Cada linha é uma <div> fechada, sem outra <div> dentro: o HTML inteiro tem que ser
+    // só a sequência delas, uma ao lado da outra.
+    const linhas = html.match(/<div class="cifra-line[^>]*>(?:(?!<\/?div)[\s\S])*<\/div>/g) ?? [];
+    expect(linhas).toHaveLength(3);
+    expect(linhas.join('')).toBe(html);
+  });
+});
+
 describe('isChordLine com parênteses soltos', () => {
   it('aceita a sequência de acordes entre parênteses quebrada em duas linhas', () => {
     expect(isChordLine('( A7  D7  C#7  F#m  A7  D7')).toBe(true);
