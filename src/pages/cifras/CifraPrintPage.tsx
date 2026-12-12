@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '../../i18n';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CornerUpLeft, Download, FileDown, Pencil, Printer, Scissors } from 'lucide-react';
+import { ArrowLeft, CornerUpLeft, Download, FileDown, Pencil, Printer, Scissors, SlidersHorizontal, X } from 'lucide-react';
 import { getCifra, type CifraDetail } from '../../services/api';
 import {
   buildChord,
@@ -41,7 +41,9 @@ import './CifraPrint.css';
  */
 interface OpcoesFolha {
   tabs: boolean;
-  colunas: 1 | 2;
+  colunas: 1 | 2 | 3;
+  /** Espaço entre as colunas, em mm. */
+  espacoColunas: number;
   fonte: number;       // px
   entrelinha: number;  // sem unidade
   margemExtra: number; // mm somados à margem do @page
@@ -59,6 +61,7 @@ const OPCOES_PADRAO: OpcoesFolha = {
   // imprime normalmente quer a letra com os acordes em cima.
   tabs: false,
   colunas: 2,
+  espacoColunas: 8,
   fonte: 11,
   entrelinha: 1.45,
   margemExtra: 0,
@@ -97,7 +100,10 @@ function lerOpcoes(): OpcoesFolha {
     if (!parsed || typeof parsed !== 'object') return OPCOES_PADRAO;
     // Merge com o padrão: uma versão antiga guardada sem um campo novo não pode
     // deixar a folha com `undefined` no meio de um cálculo de CSS.
-    return { ...OPCOES_PADRAO, ...(parsed as Partial<OpcoesFolha>) };
+    const o = { ...OPCOES_PADRAO, ...(parsed as Partial<OpcoesFolha>) };
+    if (![1, 2, 3].includes(o.colunas)) o.colunas = OPCOES_PADRAO.colunas;
+    if (!Number.isFinite(o.espacoColunas)) o.espacoColunas = OPCOES_PADRAO.espacoColunas;
+    return o;
   } catch {
     return OPCOES_PADRAO;
   }
@@ -560,11 +566,15 @@ export const CifraPrintPage: React.FC = () => {
     // dela, e o que o cabeçalho e o rodapé roubam é a distância entre as bordas dessa caixa
     // e as do corpo. Medir assim inclui margens sem ter de somá-las na mão, e acompanha
     // qualquer mudança de tipografia — o que sondas de CSS separadas não faziam.
-    const r = folha.getBoundingClientRect();
+    // No celular a pilha de folhas é reduzida por `transform` para caber na tela, e o
+    // getBoundingClientRect devolve a medida reduzida. Dividir pela escala devolve a do papel.
+    const caixaFolha = folha.getBoundingClientRect();
+    const k = folha.offsetWidth > 0 ? caixaFolha.width / folha.offsetWidth : 1;
+    const r = { width: caixaFolha.width / k, height: caixaFolha.height / k };
     const cs = getComputedStyle(folha);
     const larguraUtil = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const alturaUtil = r.height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-    const largura = coluna.getBoundingClientRect().width;
+    const largura = coluna.getBoundingClientRect().width / k;
     if (largura <= 0 || alturaUtil <= 0) return;
 
     // Estas três não dependem da tipografia — só do tamanho do papel e da margem — então
@@ -646,7 +656,7 @@ export const CifraPrintPage: React.FC = () => {
   // convergência legítima precisa (duas, na prática) e muito menos do que trava a aba.
   const passadasRef = React.useRef(0);
   // Zera a cada mudança vinda do usuário: o contador conta só as passadas de convergência.
-  React.useLayoutEffect(() => { passadasRef.current = 0; }, [estiloTexto, htmlDosBlocos, opcoes.colunas, marcas]);
+  React.useLayoutEffect(() => { passadasRef.current = 0; }, [estiloTexto, htmlDosBlocos, opcoes.colunas, opcoes.espacoColunas, marcas]);
   React.useLayoutEffect(() => {
     if (passadasRef.current > 20) return;
     passadasRef.current++;
@@ -669,6 +679,32 @@ export const CifraPrintPage: React.FC = () => {
       coluna, coluna - medidas.topo, medidas.margem,
     );
   }, [blocos, medidas, marcas, opcoes.colunas]);
+
+  // ── Folha encaixada na tela do celular ────────────────────────────────────
+  // A folha tem a largura do A4 (~794px). Num telefone ela passava do dobro da tela e só
+  // se via metade da página. Abaixo de `lg` a pilha é reduzida por transform até caber; o
+  // embrulho ganha o tamanho reduzido para a rolagem acompanhar. Na impressão nada disso vale.
+  const [pilha, setPilha] = useState<HTMLDivElement | null>(null);
+  const [encaixe, setEncaixe] = useState({ escala: 1, w: 0, h: 0 });
+  useEffect(() => {
+    const area = pilha?.closest<HTMLElement>('.folha-conteudo');
+    if (!pilha || !area) return;
+    const largo = window.matchMedia('(min-width: 1024px)');
+    const medir = () => {
+      const w = pilha.offsetWidth, h = pilha.offsetHeight;
+      const cs = getComputedStyle(area);
+      const livre = area.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const escala = largo.matches || w <= 0 ? 1 : Math.min(1, livre / w);
+      setEncaixe(p => (p.escala === escala && p.w === w && p.h === h ? p : { escala, w, h }));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(pilha);
+    ro.observe(area);
+    largo.addEventListener('change', medir);
+    return () => { ro.disconnect(); largo.removeEventListener('change', medir); };
+  }, [pilha]);
+  const reduzida = encaixe.escala < 1;
 
   const baixarTxt = useCallback(() => {
     if (!cifra) return;
@@ -724,6 +760,7 @@ export const CifraPrintPage: React.FC = () => {
 
   const estiloFolha = {
     '--cifra-print-cols': String(opcoes.colunas),
+    '--cifra-print-gap': `${opcoes.espacoColunas}mm`,
     '--cifra-print-fs': `${opcoes.fonte}px`,
     '--cifra-print-lh': String(opcoes.entrelinha),
     '--cifra-print-margem-extra': `${opcoes.margemExtra}mm`,
@@ -835,14 +872,15 @@ export const CifraPrintPage: React.FC = () => {
           <ArrowLeft size={16} strokeWidth={2.5} /> <span className="hidden sm:inline">{t('impressao.voltar')}</span>
         </Link>
         <span className="flex-1 min-w-0 truncate font-bold text-sm font-mono">
-          Imprimir — {cifra.title}
+          {cifra.title}
         </span>
         <button
           onClick={() => setMenuAberto(v => !v)}
-          className="lg:hidden bevel-out bg-[var(--color-winxp-bg)] text-black px-2 py-1 text-xs font-bold border border-gray-400"
+          className={`lg:hidden bevel-out px-2 py-1 text-xs font-bold border flex items-center gap-1 ${menuAberto ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[var(--color-winxp-bg)] text-black border-gray-400'}`}
           aria-expanded={menuAberto}
+          aria-controls="ajustes-folha"
         >
-          {menuAberto ? 'Fechar ajustes' : 'Ajustes'}
+          <SlidersHorizontal size={13} aria-hidden /> {t('impressao.ajustes')}
         </button>
         <button
           onClick={baixarTxt}
@@ -860,19 +898,33 @@ export const CifraPrintPage: React.FC = () => {
         </button>
       </div>
 
-      <div className="folha-conteudo flex-1 flex flex-col lg:flex-row items-start justify-center gap-4 p-2 sm:p-4">
+      <div className="folha-conteudo flex-1 flex flex-col lg:flex-row items-center lg:items-start justify-start lg:justify-center gap-4 p-2 sm:p-4">
         {/* ── Menu de personalização (só na tela) ─────────────────────────────── */}
+        {/* No celular os ajustes sobem como uma folha de baixo, por cima da prévia: dá para
+            mexer e ver a folha mudar logo acima, sem rolar até o fim da página. */}
+        {menuAberto && (
+          <div className="sem-impressao lg:hidden fixed inset-0 z-30 bg-black/20" onClick={() => setMenuAberto(false)} aria-hidden />
+        )}
         <aside
-          className={`sem-impressao w-full lg:w-64 shrink-0 bevel-out bg-[var(--color-winxp-bg)] p-2 flex-col gap-3 text-xs lg:sticky lg:top-14 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto retro-scrollbar ${menuAberto ? 'flex' : 'hidden lg:flex'}`}
+          id="ajustes-folha"
+          className={`sem-impressao w-full lg:w-64 shrink-0 bevel-out bg-[var(--color-winxp-bg)] p-2 flex-col gap-3 text-xs lg:sticky lg:top-14 lg:max-h-[calc(100vh-4rem)] lg:overflow-y-auto retro-scrollbar max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:max-h-[62vh] max-lg:overflow-y-auto max-lg:border-t-2 max-lg:border-t-[#002fa7] max-lg:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-lg:shadow-[0_-6px_18px_rgba(0,0,0,0.3)] ${menuAberto ? 'flex' : 'hidden lg:flex'}`}
         >
-          <h2 className="font-bold text-[10px] uppercase tracking-wider text-gray-600 border-b border-gray-400 pb-1">
-            {t('impressao.personalizar')}
-          </h2>
+          <div className="flex items-center justify-between gap-2 border-b border-gray-400 pb-1 max-lg:sticky max-lg:-top-2 max-lg:-mx-2 max-lg:-mt-2 max-lg:px-2 max-lg:pt-2 max-lg:bg-[var(--color-winxp-bg)] max-lg:z-10">
+            <h2 className="font-bold text-[10px] uppercase tracking-wider text-gray-600">
+              {t('impressao.personalizar')}
+            </h2>
+            <button
+              onClick={() => setMenuAberto(false)}
+              className="lg:hidden inline-flex items-center gap-1 bevel-out bg-[var(--color-winxp-panel)] border border-gray-400 px-2 py-1 font-bold"
+            >
+              <X size={12} aria-hidden /> {t('impressao.fecharAjustes')}
+            </button>
+          </div>
 
           <div className="flex flex-col gap-1">
             <span className="font-bold text-[10px] uppercase text-gray-500">{t('impressao.layout')}</span>
             <div className="flex gap-1">
-              {([1, 2] as const).map(c => (
+              {([1, 2, 3] as const).map(c => (
                 <button
                   key={c}
                   onClick={() => {
@@ -886,15 +938,29 @@ export const CifraPrintPage: React.FC = () => {
                   }}
                   className={`flex-1 py-1 font-bold border leading-tight ${opcoes.colunas === c ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}
                 >
-                  {c === 1 ? t('impressao.umaColuna') : t('impressao.duasColunas')}
+                  {c === 1 ? t('impressao.umaColuna') : c === 2 ? t('impressao.duasColunas') : t('impressao.tresColunas')}
                 </button>
               ))}
             </div>
-            {opcoes.colunas === 2 && (
-              <p className="text-[10px] text-gray-600 leading-snug">
-                {t('impressao.duasColunasNotaA')} <b>{t('impressao.conteudo')}</b>{' '}
-                {t('impressao.duasColunasNotaB')}
-              </p>
+            {opcoes.colunas > 1 && (
+              <>
+                <label className="flex items-center justify-between gap-2 pt-0.5">
+                  <span>{t('impressao.espacoColunas')}</span>
+                  <span className="font-mono font-bold text-[#005500]">{opcoes.espacoColunas}mm</span>
+                </label>
+                <input
+                  type="range" min={2} max={20} step={1} value={opcoes.espacoColunas}
+                  onChange={e => setOpcoes(o => ({ ...o, espacoColunas: Number(e.target.value) }))}
+                  aria-label={t('impressao.espacoColunas')}
+                />
+                <p className="text-[10px] text-gray-600 leading-snug">
+                  {t('impressao.duasColunasNotaA')} <b>{t('impressao.conteudo')}</b>{' '}
+                  {t('impressao.duasColunasNotaB')}
+                </p>
+                {opcoes.colunas === 3 && (
+                  <p className="text-[10px] text-[#8a5a00] leading-snug">{t('impressao.tresColunasNota')}</p>
+                )}
+              </>
             )}
             <label className={caixa}>
               <input type="checkbox" checked={opcoes.tabs} onChange={e => setOpcoes(o => ({ ...o, tabs: e.target.checked }))} />
@@ -999,7 +1065,7 @@ export const CifraPrintPage: React.FC = () => {
                 Com uma coluna só não existe "coluna ao lado" nem "coluna anterior": as duas
                 primeiras sairiam de cena com um clique sem efeito nenhum. */}
             {([
-              ...(opcoes.colunas === 2 ? [
+              ...(opcoes.colunas > 1 ? [
                 { id: 'coluna' as const, Icone: Scissors, rotulo: t('impressao.proximaColuna'), dica: t('impressao.proximaColunaDica') },
                 { id: 'colar' as const, Icone: CornerUpLeft, rotulo: t('impressao.puxarParaTras'), dica: t('impressao.puxarParaTrasDica') },
               ] : []),
@@ -1007,7 +1073,12 @@ export const CifraPrintPage: React.FC = () => {
             ]).map(({ id, Icone, rotulo, dica }) => (
               <button
                 key={id}
-                onClick={() => setModo(m => (m === id ? 'nenhum' : id))}
+                onClick={() => {
+                  setModo(m => (m === id ? 'nenhum' : id));
+                  // No celular a folha de ajustes cobre a prévia; o próximo passo é tocar
+                  // numa linha dela, então a folha sai da frente.
+                  setMenuAberto(false);
+                }}
                 className={`flex items-center justify-center gap-1 px-2 py-1 font-bold border ${modo === id ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[var(--color-winxp-panel)] border-gray-400 hover:bg-white'}`}
                 title={dica}
               >
@@ -1054,7 +1125,13 @@ export const CifraPrintPage: React.FC = () => {
             números o paginador dividiu a folha — e foi assim que apareceu o caso em que ele
             paginava com a tipografia do passo anterior. */}
         <div
+          className="folha-encaixe"
+          style={reduzida ? { width: encaixe.w * encaixe.escala, height: encaixe.h * encaixe.escala } : undefined}
+        >
+        <div
+          ref={setPilha}
           className="folha-pilha"
+          style={reduzida ? { transform: `scale(${encaixe.escala})` } : undefined}
           data-medidas={`pag=${Math.round(medidas.pagina)} topo=${Math.round(medidas.topo)} rodape=${Math.round(medidas.rodape)} margem=${Math.round(medidas.margem)} n=${medidas.alturas.length} soma=${Math.round(medidas.alturas.reduce((a, b) => a + b, 0))} fonte=${opcoes.fonte}`}
         >
           {(folhas ?? [[[]]]).map((colunasDaFolha, p) => (
@@ -1091,6 +1168,7 @@ export const CifraPrintPage: React.FC = () => {
               )}
             </article>
           ))}
+        </div>
         </div>
 
       </div>

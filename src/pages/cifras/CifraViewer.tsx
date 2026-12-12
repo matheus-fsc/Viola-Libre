@@ -1,6 +1,13 @@
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
+import { usePainelColante } from '../../hooks/usePainelColante';
+import { useLarguraMinima } from '../../hooks/useLarguraMinima';
+import { useInterfaceStore, type PosicaoPainel } from '../../stores/useInterfaceStore';
 import { SyncedMelody } from './SyncedMelody';
+import { MelodiaMenu } from './MelodiaMenu';
+import { SeloGerado } from './SeloGerado';
+import { BotaoTreinar, type EstadoTreino, type Ferramenta, CampoPainel, CartaoTarefa, ListaTarefas, PainelTarefa, PassoPainel, RotuloPainel } from './PainelFerramentas';
+import { SELECT_PAINEL, semDoisPontos } from './painelEstilo';
 import { ScrollCue, type ScrollCueState } from './ScrollCue';
 import { ELASTIC_MS, elasticScrollY, scrollCueMode, scrollCuePull } from '../../engine/scrollGesture';
 import { MELODY_VIEW_KEY, readMelodyView, type MelodyView } from '../../engine/melodyView';
@@ -8,7 +15,7 @@ import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Bug, Ellipsis, Eye, FileText, FolderOpen, Guitar, Heart, Music2, Pencil, Pin, Play, Printer, RotateCcw, Save, Share2, Video } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, ArrowLeftRight, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Ellipsis, Eye, FastForward, FileText, Flag, Gauge, Guitar, Hand, Heart, Music2, PanelLeft, PanelRight, PanelTop, Pause, Pencil, Pin, PinOff, Play, Printer, Repeat, Rewind, RotateCcw, Save, Share2, SkipBack, SlidersHorizontal, Upload, UserRound, Video, X } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -157,6 +164,11 @@ type ViewerLineAnchor = LineScrollAnchor & { lineIndex: number; endTime: number;
 type RepeatBracket = { range: RepeatRange; lane: number; top: number; height: number };
 // Salto dos atalhos ← / →.
 const NUDGE_SEC = 5;
+
+// Saltos (início, -5s, +5s) do painel lateral.
+const PAINEL_SALTO = 'flex-1 inline-flex items-center justify-center py-1 border border-gray-400 bg-[#ece9d8] text-[#002fa7] hover:bg-white';
+// Botão quadrado de ícone do transporte flutuante do desktop.
+const TRANSPORTE_BTN = 'bevel-out inline-flex items-center justify-center px-2 py-1 border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
 // Fatia do tempo repartida pela altura da página (o resto vai pela densidade de
 // acordes). 0 = só densidade — é o que fazia a tela voar sobre as tablaturas;
 // 1 = velocidade constante, ignorando a música.
@@ -281,7 +293,12 @@ export const CifraViewer: React.FC = () => {
   // Transpose states
   const [transposeOffset, setTransposeOffset] = useState<number>(0);
   const [tabPosIdx, setTabPosIdx] = useState<number>(0);
-  const [panelPosition, setPanelPosition] = useState<'left' | 'top' | 'right' | 'bottom'>(() => getIsMobile() ? 'top' : 'left');
+  // Sem "embaixo": o painel ali ficava atrás do transporte flutuante e longe dos controles.
+  // Guardado em Preferências; sem escolha, em cima no celular e à esquerda no computador.
+  const posicaoGuardada = useInterfaceStore(s => s.posicaoPainel);
+  const setPanelPosition = useInterfaceStore(s => s.setPosicaoPainel);
+  const [posicaoPadrao] = useState<PosicaoPainel>(() => getIsMobile() ? 'top' : 'left');
+  const panelPosition = posicaoGuardada ?? posicaoPadrao;
   const isMobile = useIsMobile();
   /** Folha aberta na barra do mobile (ver MobileCifraBar). */
   const [folhaAberta, setFolhaAberta] = useState<string | null>(null);
@@ -351,22 +368,37 @@ export const CifraViewer: React.FC = () => {
   // BPM / auto-scroll / loop
   const [localBpm, setLocalBpm] = useState<number | null>(null);
   const [autoScroll, setAutoScroll] = useState(false);
-  const [showSyncedChords, setShowSyncedChords] = useState(() => {
-    try { return localStorage.getItem('viola_synced_chords') !== 'false'; }
-    catch { return true; }
-  });
-  const toggleSyncedChords = () => {
-    const next = !showSyncedChords;
-    setShowSyncedChords(next);
-    // Navegação privada pode negar persistência, mas nunca deve impedir o controle.
-    try { localStorage.setItem('viola_synced_chords', String(next)); } catch { /* A preferência vale nesta sessão. */ }
-  };
+  const showSyncedChords = useInterfaceStore(s => s.acordesSincronizados);
+  const setAcordesSincronizados = useInterfaceStore(s => s.setAcordesSincronizados);
+  const toggleSyncedChords = () => setAcordesSincronizados(!showSyncedChords);
+  // Player fixo: encaixa embaixo do painel de acordes, na coluna da direita, em vez de flutuar.
+  const playerFixo = useInterfaceStore(s => s.playerFixo);
+  const setPlayerFixo = useInterfaceStore(s => s.setPlayerFixo);
+  const alternarPlayerFixo = () => setPlayerFixo(!playerFixo);
+  // Vídeo fixo: a janela do YouTube encaixa na mesma coluna, acima do reprodutor.
+  const videoFixo = useInterfaceStore(s => s.videoFixo);
+  const setVideoFixo = useInterfaceStore(s => s.setVideoFixo);
+  const alternarVideoFixo = useCallback(() => setVideoFixo(!useInterfaceStore.getState().videoFixo), [setVideoFixo]);
+  const [encaixeVideo, setEncaixeVideo] = useState<HTMLDivElement | null>(null);
+  // Mesmo limite da container query que mostra a coluna de acordes (Cifras.css).
+  const { ref: layoutCifraRef, cabe: colunaDireitaCabe } = useLarguraMinima<HTMLDivElement>(900);
   const [melodyView, setMelodyView] = useState(readMelodyView);
   const toggleMelody = (part: keyof MelodyView) => {
-    const next = { ...melodyView, [part]: !melodyView[part] };
-    setMelodyView(next);
-    // O bloqueio de armazenamento não deve impedir a visualização nesta sessão.
-    try { localStorage.setItem(MELODY_VIEW_KEY, JSON.stringify(next)); } catch { /* A escolha continua em memória. */ }
+    // Atualização funcional: duas partes trocadas em seguida não se atropelam.
+    setMelodyView(prev => {
+      const next = { ...prev, [part]: !prev[part] };
+      // O bloqueio de armazenamento não deve impedir a visualização nesta sessão.
+      try { localStorage.setItem(MELODY_VIEW_KEY, JSON.stringify(next)); } catch { /* A escolha continua em memória. */ }
+      return next;
+    });
+  };
+  const hideMelody = (parts: readonly (keyof MelodyView)[]) => {
+    setMelodyView(prev => {
+      const next = { ...prev };
+      for (const part of parts) next[part] = false;
+      try { localStorage.setItem(MELODY_VIEW_KEY, JSON.stringify(next)); } catch { /* A escolha continua em memória. */ }
+      return next;
+    });
   };
   const [scrollMult, setScrollMult] = useState(1);
   const [loopA, setLoopA] = useState<number | null>(null);
@@ -383,6 +415,10 @@ export const CifraViewer: React.FC = () => {
   const [scrollChoice, setScrollChoice] = useState<ScrollTimingChoice | null>(null);
   const [scrollChooser, setScrollChooser] = useState<(ReturnType<typeof buildScrollTimingChoices> & { switching: boolean }) | null>(null);
   const timingMedia = previewTiming ?? (scrollChoice ? scrollChoice.timing : bestTiming) ?? null;
+  // O Treinar segue a gravação quando há timing; sem ele, só abre o vídeo (handleTraining).
+  // Saída do pipeline de geração (api/gerar.py grava video_source = 'gerado').
+  const cifraGerada = cifra?.video_source === 'gerado';
+  const treinoEstado: EstadoTreino = bestTimingResult?.slug !== songSlug ? 'carregando' : bestTiming ? 'sincronizado' : 'semTiming';
   const beats = useMemo(() => trustedBeats(timingMedia), [timingMedia]);
   const [showPulse, setShowPulse] = useState(() => {
     try { return localStorage.getItem('viola_show_pulse') === '1'; } catch { return false; }
@@ -468,6 +504,7 @@ export const CifraViewer: React.FC = () => {
   const touchHeldRef = useRef(false);
   const lastTouchRef = useRef(-Infinity);
   const contentRef = useRef<HTMLDivElement>(null);
+  const { ref: painelColanteRef, top: painelColanteTop } = usePainelColante<HTMLElement>();
   const bestTimingRequestRef = useRef<Promise<TimingContribution | null> | null>(null);
   const scrollRequestRef = useRef<AbortController | null>(null);
   const scrollStartRef = useRef<{ reanchor: boolean; seekSource: boolean } | null>(null);
@@ -493,6 +530,12 @@ export const CifraViewer: React.FC = () => {
   const prevSectionRef = useRef<string | null>(null);
   const lyricsPopupRef = useRef<HTMLDivElement>(null);
   const popupCloseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Card preso pela engrenagem de tamanho: só o clique fora (ou rolar) o fecha.
+  const popupPresoRef = useRef(false);
+  const marcarPopupPreso = useCallback((preso: boolean) => {
+    popupPresoRef.current = preso;
+    if (preso && popupCloseTimer.current) { clearTimeout(popupCloseTimer.current); popupCloseTimer.current = null; }
+  }, []);
   // Transporte — driveY é o alvo em float (acumular em px inteiros trava o
   // rolamento lento no arredondamento); appliedY é o último Y que NÓS escrevemos,
   // e serve para distinguir movimento nosso de movimento do músico.
@@ -797,6 +840,8 @@ export const CifraViewer: React.FC = () => {
   const handleTraining = useCallback(async () => {
     if (!songSlug || !cifra || scrollRequestRef.current) return;
     setFolhaAberta(null);
+    // O treino decide sozinho o timing: a escolha da rolagem aberta só ficaria no caminho.
+    setScrollChooser(null);
     const request = new AbortController();
     scrollRequestRef.current = request;
     const [timings, best] = await Promise.all([
@@ -808,18 +853,20 @@ export const CifraViewer: React.FC = () => {
     const available = timings ?? (best ? [best] : []);
     const { choices } = buildScrollTimingChoices(available, cifraTimingLines(cifra.content_html).map(classifyLine), best ?? null, null);
     const choice = chooseTrainingTiming(choices, best ?? null);
-    if (!choice) { setShowVideo(value => !value); return; }
+    // Sem timing sincronizado, mas com vídeo: a rolagem estimada pela duração acompanha bem
+    // o vídeo, então o treino liga as duas coisas. Sem vídeo nenhum, só alterna o painel.
+    if (!choice && !cifra.video_url) { setShowVideo(value => !value); return; }
     // Começar na gravação evita que a posição de leitura anterior escolha outra passagem do refrão.
     window.scrollTo(0, 0);
-    elapsedRef.current = choice.timing?.audioStart ?? 0;
+    elapsedRef.current = choice?.timing?.audioStart ?? 0;
     setElapsedDisplay(elapsedRef.current);
     appliedYRef.current = window.scrollY;
     lastGestureRef.current = -Infinity;
     startScroll(choice);
     scrollStartRef.current = { reanchor: false, seekSource: false };
-    try { localStorage.setItem(`viola_scroll_choice_${songSlug}`, choice.id); } catch { /* A sessão mantém a escolha. */ }
+    if (choice) try { localStorage.setItem(`viola_scroll_choice_${songSlug}`, choice.id); } catch { /* A sessão mantém a escolha. */ }
     setShowVideo(true);
-    setTrainingPlayback(Boolean(choice.timing?.mediaUrl || cifra.video_url));
+    setTrainingPlayback(Boolean(choice?.timing?.mediaUrl || cifra.video_url));
     setTrainingSession(value => value + 1);
   }, [songSlug, cifra, bestTiming, startScroll]);
 
@@ -1053,6 +1100,20 @@ export const CifraViewer: React.FC = () => {
       const moved = drifted && (!isMobileRef.current || !lines.length || byTouch);
       if (moved && isMobileRef.current && lines.length) lastTouchRef.current = Math.max(lastTouchRef.current, ts - TOUCH_INERTIA_MS + LINE_SETTLE_MS);
       if (moved) lastGestureRef.current = ts;
+      // Subir para além do começo da cifra (carrossel, cabeçalho) é sair da leitura, não
+      // buscar um trecho: ali não há linha, a busca caía na primeira e a tela era puxada de
+      // volta para baixo, brigando com o gesto. Pausa e deixa a tela onde o músico pôs.
+      if (moved && actualY < appliedYRef.current) {
+        const topoCifra = contentRef.current?.getBoundingClientRect().top;
+        if (topoCifra !== undefined && topoCifra > window.innerHeight * READING_LINE) {
+          appliedYRef.current = actualY;
+          gestureOriginRef.current = null;
+          setScrollCue(null);
+          if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+          pauseScroll();
+          return;
+        }
+      }
       const settling = touchHeldRef.current || ts - lastGestureRef.current < (lines.length ? LINE_SETTLE_MS : SETTLE_MS);
       if (seekingRef.current !== settling) { seekingRef.current = settling; setUserSeeking(settling); }
 
@@ -1959,12 +2020,11 @@ export const CifraViewer: React.FC = () => {
      a escolha. O tom original continua marcado como "original" dentro da lista. */
   const tomAtual = transposeChordString(songKey, transposeOffset, false) || '?';
 
-  const PANEL_ICONS: Record<typeof panelPosition, string> = { left: '◧', top: '▀', right: '◨', bottom: '▄' };
-  const cyclePosition = () => setPanelPosition(p =>
-    isMobile
-      ? (p === 'bottom' ? 'top' : 'bottom')
-      : ({ left: 'top', top: 'right', right: 'bottom', bottom: 'left' } as const)[p]
-  );
+  const PANEL_ICONS: Record<typeof panelPosition, React.ReactNode> = {
+    left: <PanelLeft size={13} aria-hidden />, top: <PanelTop size={13} aria-hidden />,
+    right: <PanelRight size={13} aria-hidden />,
+  };
+  const cyclePosition = () => setPanelPosition(({ left: 'top', top: 'right', right: 'left' } as const)[panelPosition]);
 
   // Versão atualmente exibida (slug normalizado para comparar com o param da rota)
   const normSlug = (s?: string) => (s || '').replace(/^\//, '');
@@ -1979,8 +2039,10 @@ export const CifraViewer: React.FC = () => {
     const match = versionOptions.find(s => normSlug(s.slug) === normSlug(songSlug));
     return match ? match.slug : (versionOptions[0]?.slug ?? '');
   }, [versionOptions, songSlug]);
+  // Trocar de variação substitui a entrada do histórico: senão o Voltar da barra de
+  // título desfazia a troca em vez de levar à página de onde a pessoa veio.
   const handleVersionChange = (slug: string) => {
-    navigate(`/cifras/${artistSlug}/${normSlug(slug)}`);
+    navigate(`/cifras/${artistSlug}/${normSlug(slug)}`, { replace: true });
   };
 
   // Pré-computa todos os voicings (fora do .map para reutilizar no proximity sort)
@@ -2169,6 +2231,7 @@ export const CifraViewer: React.FC = () => {
   };
   const schedulePopupClose = () => {
     cancelPopupClose();
+    if (popupPresoRef.current) return;
     popupCloseTimer.current = setTimeout(() => setLyricsPopup(null), 180);
   };
 
@@ -2201,6 +2264,8 @@ export const CifraViewer: React.FC = () => {
   };
 
   const handleLyricsMouseOver = (e: React.MouseEvent) => {
+    // Preso, o card não segue outros acordes: a pessoa está ajustando este.
+    if (popupPresoRef.current) return;
     const hit = showPopupForTarget(e.target as HTMLElement);
     if (!hit && lyricsPopup) schedulePopupClose();
   };
@@ -2265,7 +2330,7 @@ export const CifraViewer: React.FC = () => {
     guitar: !!timingMedia?.melody?.instrumental.some(section => section.notes.length > 0) };
   const melodyDock = autoScroll && lineMode && timingMedia?.melody
     && ((melodyView.vocal && melodyParts.vocal) || (melodyView.guitar && melodyParts.guitar)) ? (
-      <SyncedMelody timing={timingMedia} tuning={currentTuning} view={melodyView} frameRef={melodyFrameRef} time={elapsedDisplay} onSeek={seekToTime} />
+      <SyncedMelody timing={timingMedia} tuning={currentTuning} view={melodyView} frameRef={melodyFrameRef} time={elapsedDisplay} onSeek={seekToTime} onHide={hideMelody} />
     ) : null;
   const undoScroll = () => {
     if (!scrollCue) return;
@@ -2280,15 +2345,7 @@ export const CifraViewer: React.FC = () => {
   );
   const pulseControls = <>
     {lineMode && (melodyParts.vocal || melodyParts.guitar) && (
-      <span role="group" aria-label={t('melody.group')} className="inline-flex items-center gap-1 text-[10px] font-bold text-[#002fa7]">
-        {t('melody.toggle')}
-        {(['vocal', 'guitar'] as const).filter(part => melodyParts[part]).map(part => (
-          <button key={part} type="button" onClick={() => toggleMelody(part)} aria-pressed={melodyView[part]}
-            className={`bevel-out px-2 py-1.5 md:py-1 border border-gray-400 ${melodyView[part] ? 'bg-[#316ac5] text-white' : 'bg-[#ece9d8] text-[#002fa7]'}`}>
-            {t(part === 'vocal' ? 'melody.showVocal' : 'melody.showGuitar')}
-          </button>
-        ))}
-      </span>
+      <MelodiaMenu partes={melodyParts} visao={melodyView} onAlternar={toggleMelody} />
     )}
     {/* Sem grade confiável o botão não teria efeito nenhum; só aparece quando há batidas usáveis. */}
     {beats.length > 0 && (
@@ -2409,6 +2466,35 @@ export const CifraViewer: React.FC = () => {
             noindex: true,
           },
   );
+  // Ferramentas da música: as mesmas no painel lateral e no horizontal.
+  const ferramentasGrupos: Ferramenta[][] = [
+    [
+      // Treino de escala logo abaixo do Treinar; no celular fica no menu Opções.
+      { id: 'escala', icone: <Guitar size={12} className="text-[#2e7d32]" aria-hidden />,
+        rotulo: t('treinoEscala.titulo'), onClick: openScalePractice, desativada: !deteccao,
+        dica: deteccao ? undefined : t('treinoEscala.semTom') },
+    ],
+    [
+      ...(sourceVideoUrl ? [{
+        id: 'video', icone: <Video size={12} className="text-[#c0392b]" aria-hidden />,
+        rotulo: showVideo ? t('cifra.fecharVideo') : t('cifra.verVideo'),
+        onClick: () => setShowVideo(v => !v), dica: t('cifra.verVideoDica'), ativa: showVideo,
+      }] : []),
+      { id: 'timing', icone: <Pencil size={12} className="text-[#d07a00]" aria-hidden />,
+        rotulo: t('cifra.timing'), onClick: () => navigate(`/cifras/${artistSlug}/${songSlug}/timing`) },
+    ],
+    [
+      { id: 'imprimir', icone: <Printer size={12} className="text-[#4a5a78]" aria-hidden />,
+        rotulo: t('cifra.imprimir'), onClick: () => navigate(printPath), dica: t('cifra.imprimirDica') },
+      { id: 'grafo', icone: <Share2 size={12} className="text-[#6b4bb8]" aria-hidden />,
+        rotulo: t('cifra.verGrafo'), onClick: () => navigate(grafoPath), dica: t('cifra.grafoDica') },
+    ],
+    [
+      { id: 'relato', icone: <Bug size={12} className="text-[#b3261e]" aria-hidden />,
+        rotulo: t('cifra.relatoBotao'), onClick: abrirRelatoCifra, dica: t('cifra.relatoDica') },
+    ],
+  ];
+
   useJsonLd(
     useMemo(
       () =>
@@ -2444,6 +2530,139 @@ export const CifraViewer: React.FC = () => {
       </div>
     );
   }
+
+  // Com o pin, o player sai do canto e encaixa embaixo do painel de acordes; a coluna
+  // existe só onde cabe, e fora dela o player volta a flutuar.
+  const playerEncaixado = !isMobile && playerFixo && colunaDireitaCabe;
+  const videoEncaixado = !isMobile && videoFixo && colunaDireitaCabe && showVideo && !!sourceVideoUrl;
+  const conteudoPlayer = (
+    <>
+      {melodyDock}
+      {autoScroll && lineMode && totalTime > 0 && (
+        <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
+          label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
+      )}
+      <div className={`px-2 py-1.5 flex flex-wrap items-center ${playerEncaixado ? 'gap-x-2 gap-y-1.5' : 'gap-2'}`}>
+        <div role="group" aria-label={t('cifra.transporteGrupo')} className="flex items-stretch gap-0.5">
+          <button
+            onClick={handleRestart}
+            className={TRANSPORTE_BTN}
+            title={t('cifra.inicioDica')}
+            aria-label={t('cifra.inicioDica')}
+          >
+            <SkipBack size={14} strokeWidth={2.5} aria-hidden />
+          </button>
+          <button
+            onClick={() => seekBySeconds(-NUDGE_SEC)}
+            className={TRANSPORTE_BTN}
+            title={t('cifra.voltarSegundos', { s: NUDGE_SEC })}
+            aria-label={t('cifra.voltarSegundos', { s: NUDGE_SEC })}
+          >
+            <Rewind size={14} strokeWidth={2.5} aria-hidden />
+          </button>
+          <button
+            onClick={handleToggleAutoScroll}
+            className={`bevel-out inline-flex items-center justify-center gap-1.5 px-3 py-1 font-bold border border-gray-400 min-w-[104px] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white'}`}
+            title={t('cifra.tocarPausarDica')}
+            aria-pressed={autoScroll}
+          >
+            {autoScroll
+              ? (userSeeking ? <Hand size={14} strokeWidth={2.5} aria-hidden /> : <Pause size={14} strokeWidth={2.5} fill="currentColor" aria-hidden />)
+              : <Play size={14} strokeWidth={2.5} fill="currentColor" aria-hidden />}
+            {autoScroll ? (userSeeking ? t('cifra.ajustando') : t('cifra.pausar')) : t('cifra.autoRolar')}
+          </button>
+          <button
+            onClick={() => seekBySeconds(NUDGE_SEC)}
+            className={TRANSPORTE_BTN}
+            title={t('cifra.avancarSegundos', { s: NUDGE_SEC })}
+            aria-label={t('cifra.avancarSegundos', { s: NUDGE_SEC })}
+          >
+            <FastForward size={14} strokeWidth={2.5} aria-hidden />
+          </button>
+        </div>
+        {syncLabel && (
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="inline-flex items-stretch border border-[#3c8a3c] bg-[#e7f5e4] text-[10px] font-bold leading-none">
+              <span className="inline-flex items-center gap-1 px-1.5 py-1 text-[#1e5c1e]">
+                <CircleCheck size={12} strokeWidth={2.75} aria-hidden />
+                {syncLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => void openScrollChooser(true)}
+                className="inline-flex items-center gap-1 border-l border-[#3c8a3c]/50 px-1.5 text-[#002fa7] hover:bg-white"
+              >
+                <ArrowLeftRight size={11} strokeWidth={2.75} aria-hidden />
+                {t('cifra.rolagemTrocarTiming')}
+              </button>
+              {abrirRelatoTiming && (
+                <button
+                  type="button"
+                  onClick={abrirRelatoTiming}
+                  className="inline-flex items-center border-l border-[#3c8a3c]/50 px-1.5 text-[#8a2a00] hover:bg-white"
+                  title={t('cifra.reportarTiming')}
+                  aria-label={t('cifra.reportarTiming')}
+                >
+                  <Flag size={11} strokeWidth={2.75} aria-hidden />
+                </button>
+              )}
+            </span>
+            <span role="status" className="empty:sr-only whitespace-nowrap text-[10px] font-bold text-[#002fa7]">
+              {repeatLabel}
+            </span>
+          </div>
+        )}
+        {totalTime > 0 && (
+          <span className="font-mono text-[11px] font-bold text-[#002fa7] tabular-nums">
+            {fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}
+          </span>
+        )}
+        <div role="group" aria-label={t('cifra.velocidadeRolagem')} className="flex items-center gap-0.5 border-l border-gray-400 pl-2">
+          <Gauge size={13} className="text-[#002fa7] mr-0.5" aria-hidden />
+          {([0.5, 1, 2] as const).map(m => (
+            <button
+              key={m}
+              onClick={() => setScrollMult(m)}
+              aria-pressed={scrollMult === m}
+              className={`text-[10px] font-bold px-1.5 py-0.5 border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}
+            >
+              {m}×
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={toggleTabs}
+          disabled={tabsForcedHidden}
+          aria-expanded={showTabs}
+          className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 border leading-tight disabled:opacity-50 ${!showTabs ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}
+          title={showTabs ? t('cifra.tabsOcultarDica') : t('cifra.tabsMostrarDica')}
+        >
+          {t('cifra.folhaTabs')}
+          {showTabs ? <ChevronDown size={12} strokeWidth={3} aria-hidden /> : <ChevronRight size={12} strokeWidth={3} aria-hidden />}
+        </button>
+        <div className="flex items-center gap-2 empty:hidden">
+          {pulseControls}
+        </div>
+        {effectiveBpm != null && (
+          <span className="font-mono text-[10px] font-bold text-[#005500] border-l border-gray-400 pl-2">{effectiveBpm} BPM</span>
+        )}
+        {(loopA !== null && loopB !== null) && (
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#316ac5] border-l border-gray-400 pl-2">
+            <Repeat size={12} strokeWidth={2.5} aria-hidden />
+            {t('cifra.loop')}
+          </span>
+        )}
+        {currentSection && autoScroll && (
+          <span
+            className="text-[10px] font-bold text-[#660033] border-l border-gray-400 pl-2 max-w-[110px] truncate"
+            title={currentSection}
+          >
+            {currentSection}
+          </span>
+        )}
+      </div>
+    </>
+  );
 
   // pb no mobile: a barra de transporte é fixa e ocupa a largura toda, então sem essa
   // folga ela cobriria as últimas linhas da cifra.
@@ -2666,15 +2885,18 @@ export const CifraViewer: React.FC = () => {
           {/* Quem encolhe é o título, não o nome do artista: com um `truncate` só na
               linha inteira a barra cortava justamente no link ("… — J…"), deixando o
               caminho para o artista ilegível na largura de telefone. */}
-          <h1 className="flex items-baseline gap-1 min-w-0 font-bold text-sm">
+          {/* O artista vira um chip de outra cor, com ícone de pessoa: antes era um sublinhado
+              pontilhado no meio do título, e pouca gente percebia que levava ao perfil dele. */}
+          <h1 className="flex items-center gap-1.5 min-w-0 font-bold text-sm">
             <span className="truncate min-w-0">{cifra.title}</span>
-            <span aria-hidden="true" className="shrink-0">—</span>
+            <span className="sr-only">, </span>
             <Link
               to={artistPath}
               title={t('cifra.verTodasDoArtista', { artista: artistName })}
-              className="shrink-0 truncate max-w-[45%] underline decoration-dotted underline-offset-2 hover:decoration-solid"
+              className="inline-flex shrink-0 max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105"
             >
-              {artistName}
+              <UserRound size={12} strokeWidth={2.5} className="shrink-0" aria-hidden />
+              <span className="truncate">{artistName}</span>
             </Link>
           </h1>
         </div>
@@ -2687,7 +2909,7 @@ export const CifraViewer: React.FC = () => {
             title={t('cifra.todasAsMusicasDe', { artista: artistName })}
             className={`flex ${botaoBarra}`}
           >
-            <FolderOpen size={12} aria-hidden="true" />
+            <UserRound size={12} aria-hidden="true" />
             {t('cifra.verArtista')}
           </Link>
           {/* Só existe quando existe passo anterior. Link direto, compartilhado ou aberto
@@ -2763,197 +2985,21 @@ export const CifraViewer: React.FC = () => {
         {/* ── Painel adaptativo (lateral ou horizontal) ──
             Só no desktop: no telefone tudo isto vive na MobileCifraBar, lá embaixo. */}
         {isMobile ? null : isVertical ? (
-          <aside className={`bevel-out bg-[var(--color-winxp-panel)] flex flex-col gap-1.5 p-2 shrink-0 overflow-y-auto text-xs w-44 ${panelPosition === 'right' ? 'order-last' : ''}`}>
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.painel')}</span>
-              <button onClick={cyclePosition} className="bevel-out bg-[var(--color-winxp-panel)] px-1 py-0 text-sm leading-none border border-gray-400" title={t('cifra.moverPainel')}>{PANEL_ICONS[panelPosition]}</button>
-            </div>
-
-            <div className="flex gap-2 text-[10px] text-gray-600">
-              <span className="flex items-center gap-0.5"><Eye size={11} className="text-blue-600" /> {cifra.views || 1}</span>
-              <span className="flex items-center gap-0.5"><Heart size={11} className="text-red-500" /> {cifra.favorited || 0}</span>
-            </div>
-
-            {complexidade && <div><SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} /></div>}
-
-            <div className="flex items-center gap-1">
-              <span className="font-bold text-[10px] uppercase text-gray-500 shrink-0">{t('cifra.rotuloTom')}</span>
-              <SeletorDeTom
-                songKey={songKey}
-                descricao={descricaoDoTom(deteccao, t)}
-                deteccao={deteccao}
-                offset={transposeOffset}
-                onSelect={setTransposeOffset}
-                aberto={tomPickerOpen}
-                onAbrir={setTomPickerOpen}
-                gatilho={tomAtual}
-              />
-            </div>
-            {/* Linha própria: o painel lateral tem 176px e o botão não caberia ao lado do
-                mostrador sem espremer os dois. */}
-            <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} className="self-start max-w-full" />
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloVariacoes')}</label>
-              <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className="bevel-in bg-white px-1 py-0 text-xs w-full outline-none cursor-pointer disabled:opacity-60 disabled:cursor-default">
-                {versionOptions.map(v => (<option key={v.id} value={v.slug}>{v.version_name || t('cifra.versaoPrincipal')}</option>))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloInstrumento')}</label>
-              <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className="bevel-in bg-white px-1 py-0 text-xs w-full outline-none cursor-pointer">
-                {PRESET_INSTRUMENTS.map(inst => (<option key={inst.id} value={inst.id}>{inst.name}</option>))}
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloAfinacao')}</label>
-              <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className="bevel-in bg-white px-1 py-0 text-xs w-full outline-none cursor-pointer">
-                {currentInst.tunings.map(tuning => (<option key={tuning.id} value={tuning.id}>{tuning.name.split(' (')[0]}</option>))}
-              </select>
-            </div>
-
-            <hr className="border-gray-300" />
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloTomCurto')}</label>
-              <div className="flex items-center gap-1">
-                <button onClick={() => setTransposeOffset(p => p - 1)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">-½</button>
-                <span className="font-mono text-xs font-bold flex-1 text-center text-[#cc3300]">{transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}</span>
-                <button onClick={() => setTransposeOffset(p => p + 1)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">+½</button>
+          <aside ref={painelColanteRef} style={{ top: painelColanteTop }} className={`bevel-out bg-[var(--color-winxp-panel)] flex flex-col gap-2 p-1.5 shrink-0 text-xs w-44 sticky z-20 self-start ${panelPosition === 'right' ? 'order-last' : ''}`}>
+            {/* Acompanha a cifra (usePainelColante): sem isso, o fim do painel virava um vão vazio ao lado da letra. */}
+            <div className="flex items-center justify-between px-0.5">
+              <div className="flex gap-2.5 text-[10px] font-bold text-gray-600">
+                <span className="flex items-center gap-1" title={t('cifra.visualizacoes')}><Eye size={11} className="text-[#215dc6]" aria-hidden /> {cifra.views || 1}</span>
+                <span className="flex items-center gap-1" title={t('cifra.favoritos')}><Heart size={11} className="text-red-500" aria-hidden /> {cifra.favorited || 0}</span>
               </div>
+              <button onClick={cyclePosition} className="bevel-out inline-flex items-center bg-[var(--color-winxp-panel)] p-0.5 text-[#002fa7] border border-gray-400 hover:bg-white" title={t('cifra.moverPainel')} aria-label={t('cifra.moverPainel')}>{PANEL_ICONS[panelPosition]}</button>
             </div>
 
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloPosTab')}</label>
-              <div className="flex items-center gap-1">
-                <button onClick={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">◀</button>
-                <span className="font-mono text-xs font-bold flex-1 text-center text-[#005500]">{TAB_POSITIONS[tabPosIdx].label}</span>
-                <button onClick={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">▶</button>
-              </div>
-            </div>
-
-            <hr className="border-gray-300" />
-
-            {/* BPM */}
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500 flex items-center justify-between">
-                <span>BPM {bpmModified && <span className="text-[#cc3300]">*</span>}</span>
-                {cifra.bpm != null && <span className="font-normal text-gray-600 text-[9px]">API: {cifra.bpm}</span>}
-              </label>
-              <div className="flex items-center gap-1">
-                <button onClick={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">−</button>
-                <span className={`font-mono text-xs font-bold flex-1 text-center ${bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}`}>{effectiveBpm ?? '—'}</span>
-                <button onClick={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">+</button>
-              </div>
-              {bpmModified && (
-                <button onClick={() => setLocalBpm(null)} className="bevel-out bg-[var(--color-winxp-panel)] px-1.5 py-0.5 text-xs w-full border border-gray-400 hover:bg-white" title={t('cifra.restaurarBpmDica')}>↺ {t('cifra.restaurar')}</button>
-              )}
-              {durationStr && (
-                <span className="text-[9px] text-gray-600 text-center" title={durationFromVideo ? t('cifra.duracaoDoVideo') : t('cifra.duracaoDaApi')}>
-                  ⏱ {durationStr}{durationFromVideo && ' 📺'}
-                </span>
-              )}
-              <button disabled className="bevel-out bg-[#f0f0f0] px-2 py-0.5 text-[9px] w-full border border-gray-300 text-gray-600 cursor-not-allowed" title={t('cifra.enviarBpmDica')}>↑ {t('cifra.enviarBpm')}</button>
-              <button onClick={() => void handleTraining()} className="bevel-out px-2 py-1 text-xs font-bold text-[#002fa7] border border-gray-400 hover:bg-white">{t('cifra.treinar')}</button>
-              {sourceVideoUrl && (
-                <button
-                  onClick={() => setShowVideo(v => !v)}
-                  className={`bevel-out px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold ${showVideo ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-black hover:bg-white'}`}
-                  title={t('cifra.verVideoDica')}
-                >
-                  📺 {showVideo ? t('cifra.fecharVideo') : t('cifra.verVideo')}
-                </button>
-              )}
-              <button onClick={() => navigate(`/cifras/${artistSlug}/${songSlug}/timing`)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black">
-                ✏️ {t('cifra.timing')}
-              </button>
-              <button onClick={() => navigate(printPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1" title={t('cifra.imprimirDica')}>
-                <Printer size={11} /> {t('cifra.imprimir')}
-              </button>
-              <button onClick={() => navigate(grafoPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1" title={t('cifra.grafoDica')}>
-                <Share2 size={11} /> {t('cifra.verGrafo')}
-              </button>
-              {/* Treino de escala junto das outras ferramentas da música; no celular fica no menu Opções. */}
-              <button type="button" disabled={!deteccao} onClick={openScalePractice}
-                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1 disabled:opacity-60"
-                title={deteccao ? undefined : t('treinoEscala.semTom')}>
-                <Guitar size={11} /> {t('treinoEscala.titulo')}
-              </button>
-              <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')}
-                className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-[9px] w-full border border-gray-400 font-bold hover:bg-white text-black flex items-center justify-center gap-1">
-                <Bug size={11} className="text-[#b3261e]" /> {t('cifra.relatoBotao')}
-              </button>
-            </div>
-
-            {/* Auto-scroll */}
-            <div className="flex flex-col gap-0.5">
-              <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rolarAuto')}</label>
-              <button onClick={handleToggleAutoScroll} className={`bevel-out px-2 py-1 text-xs font-bold w-full border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-black hover:bg-white'}`} title={t('cifra.rolarDica')}>
-                {autoScroll ? (userSeeking ? `✋ ${t('cifra.ajustando')}` : `⏸ ${t('cifra.parar')}`) : `▶ ${t('cifra.rolar')}`}
-              </button>
-              <div className="flex gap-1">
-                <button onClick={handleRestart} className="flex-1 text-[10px] font-bold py-0.5 border border-gray-400 bg-[#ece9d8] hover:bg-white leading-tight" title={t('cifra.inicioDica')}>⏮</button>
-                <button onClick={() => seekBySeconds(-NUDGE_SEC)} className="flex-1 text-[10px] font-bold py-0.5 border border-gray-400 bg-[#ece9d8] hover:bg-white leading-tight" title={t('cifra.voltarSegundos', { s: NUDGE_SEC })}>◀◀</button>
-                <button onClick={() => seekBySeconds(NUDGE_SEC)} className="flex-1 text-[10px] font-bold py-0.5 border border-gray-400 bg-[#ece9d8] hover:bg-white leading-tight" title={t('cifra.avancarSegundos', { s: NUDGE_SEC })}>▶▶</button>
-              </div>
-              {totalTime > 0 && (
-                <span className="font-mono text-[10px] font-bold text-[#002fa7] text-center tabular-nums">{fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}</span>
-              )}
-              <div className="flex gap-1">
-                {([0.5, 1, 2] as const).map(m => (
-                  <button key={m} onClick={() => setScrollMult(m)} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}>{m}×</button>
-                ))}
-              </div>
-            </div>
-
-            {/* Loop A→B */}
-            <div className="flex flex-col gap-0.5">
-              <div className="flex items-center justify-between">
-                <label className="font-bold text-[10px] uppercase text-gray-500">{t('cifra.rotuloLoop')}</label>
-                {(loopA !== null || loopB !== null) && (
-                  <button onClick={clearLoop} className="text-[9px] font-bold border border-gray-400 px-1 bg-[#ece9d8] hover:bg-white text-[#cc3300]">✕</button>
-                )}
-              </div>
-              <div className="flex gap-1">
-                <button onClick={() => markLoop('a')} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarA')}>{loopA !== null ? 'A ✓' : '[A]'}</button>
-                <button onClick={() => markLoop('b')} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarB')}>{loopB !== null ? 'B ✓' : '[B]'}</button>
-              </div>
-            </div>
-
-            <hr className="border-gray-300" />
-
-            <button onClick={toggleTabs} disabled={tabsForcedHidden} className={`bevel-out px-2 py-1 text-xs font-bold w-full text-left border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white disabled:opacity-50 ${!showTabs ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-black hover:bg-white'}`}>
-              {showTabs ? t('cifra.ocultarTabs') : `▶ ${t('cifra.mostrarTabs')}`}
-            </button>
-
-            <button onClick={handleFavorite} disabled={isFavoriting} title={isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar')} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 text-xs font-bold flex items-center gap-1 w-full border border-gray-400 hover:bg-white disabled:opacity-50 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black">
-              <Heart size={12} className={`${isFavoriting ? 'opacity-50' : ''} ${isFavorited ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
-              <span className={isFavoriting ? 'opacity-50' : ''}>{isFavorited ? t('cifra.favoritado') : t('cifra.favoritar')}</span>
-            </button>
-
-            <button onClick={() => setSeqModalOpen('save')} className={`bevel-out px-2 py-1 text-xs font-bold flex items-center gap-1 w-full border border-gray-400 hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black ${savedHash ? 'bg-[#d4edda] border-green-500' : 'bg-[var(--color-winxp-panel)]'}`}>
-              <Save size={11} className={savedHash ? 'text-green-700' : 'text-gray-600'} />
-              <span>{savedHash ? t('cifra.seqSalvo') : t('cifra.seq')}</span>
-            </button>
-          </aside>
-        ) : (
-          <div className={`bevel-out bg-[var(--color-winxp-panel)] p-1.5 sm:p-2 flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-2 sm:gap-3 text-xs sm:text-sm shrink-0 ${panelPosition === 'bottom' ? 'order-last' : ''}`}>
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-3 shrink-0">
-              <button onClick={cyclePosition} className="bevel-out bg-[var(--color-winxp-panel)] px-1.5 py-0 text-sm font-bold border border-gray-400" title={t('cifra.moverPainel')}>{PANEL_ICONS[panelPosition]}</button>
-              <span className="text-gray-600 flex items-center gap-1 font-bold" title={t('cifra.visualizacoes')}><Eye size={16} className="text-blue-600" /> {cifra.views || 1}</span>
-              <span className="text-gray-600 flex items-center gap-1 font-bold" title={t('cifra.favoritos')}><Heart size={16} className="text-red-500" /> {cifra.favorited || 0}</span>
-            </div>
-
-            <div className="hidden sm:block w-px self-stretch bg-gray-400/60" />
-
-            {/* Grupo: Música (tom + versão) */}
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 leading-none">{t('cifra.grupoMusica')}</span>
-              <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap [&>*]:shrink-0">
-                <div className="flex items-center gap-1">
-                  <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloTom')}</label>
+            <PainelTarefa titulo={t('cifra.grupoMusica')} chave="musica">
+              {complexidade && <SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} bloco />}
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-1.5">
+                  <RotuloPainel>{semDoisPontos(t('cifra.rotuloTom'))}</RotuloPainel>
                   <SeletorDeTom
                     songKey={songKey}
                     descricao={descricaoDoTom(deteccao, t)}
@@ -2964,138 +3010,298 @@ export const CifraViewer: React.FC = () => {
                     onAbrir={setTomPickerOpen}
                     gatilho={tomAtual}
                   />
-                  <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} />
                 </div>
-                {complexidade && <SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} compacto />}
-                <div className="flex items-center gap-1">
-                  <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloVariacoes')}</label>
-                  <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className="bevel-in bg-white px-1 py-0 text-xs outline-none cursor-pointer max-w-[100px] sm:max-w-[120px] disabled:opacity-60 disabled:cursor-default">
+                {/* Linha própria: o painel lateral é estreito e o botão não caberia ao lado do mostrador. */}
+                <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} className="self-start max-w-full" />
+              </div>
+              <CampoPainel rotulo={t('cifra.rotuloTranspor')}>
+                <PassoPainel
+                  menos="-½" mais="+½"
+                  rotuloMenos={t('cifra.transporMenos')} rotuloMais={t('cifra.transporMais')}
+                  onMenos={() => setTransposeOffset(p => p - 1)} onMais={() => setTransposeOffset(p => p + 1)}
+                  valor={transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}
+                  corValor={transposeOffset !== 0 ? '#cc3300' : '#002fa7'}
+                />
+              </CampoPainel>
+              <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloVariacoes'))}>
+                <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className={SELECT_PAINEL}>
+                  {versionOptions.map(v => (<option key={v.id} value={v.slug}>{v.version_name || t('cifra.versaoPrincipal')}</option>))}
+                </select>
+              </CampoPainel>
+            </PainelTarefa>
+
+            <PainelTarefa titulo={t('cifra.grupoInstrumento')} chave="instrumento">
+              <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloInstrumento'))}>
+                <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className={SELECT_PAINEL}>
+                  {PRESET_INSTRUMENTS.map(inst => (<option key={inst.id} value={inst.id}>{inst.name}</option>))}
+                </select>
+              </CampoPainel>
+              <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloAfinacao'))}>
+                <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className={SELECT_PAINEL}>
+                  {currentInst.tunings.map(tuning => (<option key={tuning.id} value={tuning.id}>{tuning.name.split(' (')[0]}</option>))}
+                </select>
+              </CampoPainel>
+              <CampoPainel rotulo={t('cifra.rotuloPosicaoTab')}>
+                <PassoPainel
+                  menos={<ChevronLeft size={12} strokeWidth={3} aria-hidden />} mais={<ChevronRight size={12} strokeWidth={3} aria-hidden />}
+                  rotuloMenos={t('cifra.posicaoAnterior')} rotuloMais={t('cifra.posicaoSeguinte')}
+                  onMenos={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)}
+                  onMais={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)}
+                  valor={TAB_POSITIONS[tabPosIdx].label}
+                  corValor="#005500"
+                />
+              </CampoPainel>
+            </PainelTarefa>
+
+            <PainelTarefa titulo={t('cifra.rotuloFerramentas')} chave="ferramentas">
+              <BotaoTreinar
+                gerada={cifraGerada}
+                onClick={() => void handleTraining()}
+                estado={treinoEstado}
+                subtitulo={treinoEstado === 'sincronizado' ? t('cifra.treinarSincronizado')
+                  : treinoEstado === 'carregando' ? t('cifra.treinarCarregando')
+                  : sourceVideoUrl ? t('cifra.treinarSoVideo') : t('cifra.treinarSemSync')}
+              />
+              <ListaTarefas grupos={ferramentasGrupos} />
+            </PainelTarefa>
+
+            {/* Com o reprodutor fixado na direita, transporte, velocidade e BPM seriam o mesmo
+                controle duas vezes. O loop A/B fica: o reprodutor fixado não tem. */}
+            <PainelTarefa titulo={playerEncaixado ? t('cifra.rotuloLoopSecao') : t('cifra.grupoReproducao')} chave="reproducao">
+                {!playerEncaixado && (<>
+                <div className="flex flex-col gap-1">
+                  <button onClick={handleToggleAutoScroll} aria-pressed={autoScroll} className={`bevel-out px-2 py-1 text-xs font-bold w-full border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white'}`} title={t('cifra.rolarDica')}>
+                    <span className="inline-flex items-center justify-center gap-1.5">
+                      {autoScroll
+                        ? (userSeeking ? <Hand size={13} strokeWidth={2.5} aria-hidden /> : <Pause size={13} strokeWidth={2.5} fill="currentColor" aria-hidden />)
+                        : <Play size={13} strokeWidth={2.5} fill="currentColor" aria-hidden />}
+                      {autoScroll ? (userSeeking ? t('cifra.ajustando') : t('cifra.parar')) : t('cifra.rolar')}
+                    </span>
+                  </button>
+                  <div className="flex gap-0.5">
+                    <button onClick={handleRestart} className={PAINEL_SALTO} title={t('cifra.inicioDica')} aria-label={t('cifra.inicioDica')}><SkipBack size={12} strokeWidth={2.5} aria-hidden /></button>
+                    <button onClick={() => seekBySeconds(-NUDGE_SEC)} className={PAINEL_SALTO} title={t('cifra.voltarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.voltarSegundos', { s: NUDGE_SEC })}><Rewind size={12} strokeWidth={2.5} aria-hidden /></button>
+                    <button onClick={() => seekBySeconds(NUDGE_SEC)} className={PAINEL_SALTO} title={t('cifra.avancarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.avancarSegundos', { s: NUDGE_SEC })}><FastForward size={12} strokeWidth={2.5} aria-hidden /></button>
+                  </div>
+                  {totalTime > 0 && (
+                    <span className="bevel-in border border-[#7f9db9] bg-white py-0.5 font-mono text-[10px] font-bold text-[#002fa7] text-center tabular-nums">{fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}</span>
+                  )}
+                </div>
+                <CampoPainel rotulo={t('cifra.rotuloVelocidade')}>
+                  <div className="flex gap-0.5" role="group" aria-label={t('cifra.velocidadeRolagem')}>
+                    {([0.5, 1, 2] as const).map(m => (
+                      <button key={m} onClick={() => setScrollMult(m)} aria-pressed={scrollMult === m} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}>{m}×</button>
+                    ))}
+                  </div>
+                </CampoPainel>
+                </>)}
+                <CampoPainel
+                  rotulo={semDoisPontos(t('cifra.rotuloLoop'))}
+                  direita={(loopA !== null || loopB !== null) && (
+                    <button onClick={clearLoop} className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#cc3300] hover:underline" title={t('cifra.limparLoop')}>
+                      <X size={10} strokeWidth={3} aria-hidden /> {t('cifra.limparLoopCurto')}
+                    </button>
+                  )}
+                >
+                  <div className="flex gap-0.5">
+                    <button onClick={() => markLoop('a')} aria-pressed={loopA !== null} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarA')}><span className="inline-flex items-center justify-center gap-0.5">A{loopA !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
+                    <button onClick={() => markLoop('b')} aria-pressed={loopB !== null} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarB')}><span className="inline-flex items-center justify-center gap-0.5">B{loopB !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
+                  </div>
+                </CampoPainel>
+                {!playerEncaixado && (<>
+                <CampoPainel
+                  rotulo={<>BPM {bpmModified && <span className="text-[#cc3300]">*</span>}</>}
+                  direita={cifra.bpm != null && <span className="text-[9px] text-gray-600">API: {cifra.bpm}</span>}
+                >
+                  <PassoPainel
+                    menos="−" mais="+"
+                    rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
+                    onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
+                    onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
+                    valor={effectiveBpm ?? '—'}
+                    corValor={bpmModified ? '#cc3300' : '#005500'}
+                  />
+                  {(bpmModified || durationStr) && (
+                    <div className="flex items-center justify-between gap-1 pt-0.5">
+                      {durationStr ? (
+                        <span className="inline-flex items-center gap-1 text-[9px] text-gray-600" title={durationFromVideo ? t('cifra.duracaoDoVideo') : t('cifra.duracaoDaApi')}>
+                          <Clock size={10} aria-hidden /> {durationStr}
+                          {durationFromVideo && <Video size={10} aria-hidden />}
+                        </span>
+                      ) : <span />}
+                      {bpmModified && (
+                        <button onClick={() => setLocalBpm(null)} className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#215dc6] hover:underline" title={t('cifra.restaurarBpmDica')}>
+                          <RotateCcw size={10} aria-hidden /> {t('cifra.restaurar')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  <button disabled className="inline-flex items-center gap-1 self-start pt-0.5 text-[9px] text-gray-500 cursor-not-allowed" title={t('cifra.enviarBpmDica')}>
+                    <Upload size={10} aria-hidden /> {t('cifra.enviarBpm')}
+                  </button>
+                </CampoPainel>
+                </>)}
+            </PainelTarefa>
+
+            <PainelTarefa titulo={t('cifra.grupoAcoes')} chave="acoes">
+              <ListaTarefas
+                grupos={[[
+                  { id: 'tabs', icone: showTabs ? <ChevronDown size={12} strokeWidth={3} aria-hidden /> : <ChevronRight size={12} strokeWidth={3} aria-hidden />,
+                    rotulo: showTabs ? t('cifra.ocultarTabs') : t('cifra.mostrarTabs'), onClick: toggleTabs, desativada: tabsForcedHidden },
+                  { id: 'favoritar', icone: <Heart size={12} className={isFavorited ? 'fill-red-500 text-red-500' : 'text-red-500'} aria-hidden />,
+                    rotulo: isFavorited ? t('cifra.favoritado') : t('cifra.favoritar'), onClick: handleFavorite, desativada: isFavoriting,
+                    dica: isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar'), ativa: isFavorited },
+                ]]}
+              />
+            </PainelTarefa>
+          </aside>
+        ) : (
+          <div className="bevel-out bg-[var(--color-winxp-panel)] p-1.5 flex flex-col gap-1.5 text-xs shrink-0">
+            <div className="grid grid-cols-1 gap-1.5 md:grid-cols-3">
+              <CartaoTarefa titulo={t('cifra.grupoMusica')}>
+                <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloTom'))}>
+                  <div className="flex h-[22px] flex-wrap items-center gap-1">
+                    <SeletorDeTom
+                      songKey={songKey}
+                      descricao={descricaoDoTom(deteccao, t)}
+                      deteccao={deteccao}
+                      offset={transposeOffset}
+                      onSelect={setTransposeOffset}
+                      aberto={tomPickerOpen}
+                      onAbrir={setTomPickerOpen}
+                      gatilho={tomAtual}
+                    />
+                    <SalvarTom estado={estadoTom} songKey={songKey} offsetAtual={transposeOffset} onSalvar={salvarTomAtual} />
+                  </div>
+                </CampoPainel>
+                <CampoPainel rotulo={t('cifra.rotuloTranspor')}>
+                  <PassoPainel
+                    menos="-½" mais="+½"
+                    rotuloMenos={t('cifra.transporMenos')} rotuloMais={t('cifra.transporMais')}
+                    onMenos={() => setTransposeOffset(p => p - 1)} onMais={() => setTransposeOffset(p => p + 1)}
+                    valor={transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}
+                    corValor={transposeOffset !== 0 ? '#cc3300' : '#002fa7'}
+                  />
+                </CampoPainel>
+                <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloVariacoes'))}>
+                  <select value={currentVersionSlug} onChange={(e) => handleVersionChange(e.target.value)} disabled={versionOptions.length <= 1} className={SELECT_PAINEL}>
                     {versionOptions.map(v => (<option key={v.id} value={v.slug}>{v.version_name || t('cifra.versaoPrincipal')}</option>))}
                   </select>
-                </div>
-              </div>
-            </div>
+                </CampoPainel>
+                {complexidade ? <SeloHarmonia complexidade={complexidade} onClick={() => navigate(grafoPath)} bloco /> : <span />}
+              </CartaoTarefa>
 
-            <div className="hidden sm:block w-px self-stretch bg-gray-400/60" />
-
-            {/* Grupo: Instrumento (instrumento + afinação) */}
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 leading-none">{t('cifra.grupoInstrumento')}</span>
-              <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap [&>*]:shrink-0">
-                <div className="flex items-center gap-1">
-                  <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloInstrumento')}</label>
-                  <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className="bevel-in bg-white px-1 py-0 text-xs outline-none cursor-pointer max-w-[90px] sm:max-w-[100px]">
+              <CartaoTarefa titulo={t('cifra.grupoInstrumento')}>
+                <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloInstrumento'))}>
+                  <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className={SELECT_PAINEL}>
                     {PRESET_INSTRUMENTS.map(inst => (<option key={inst.id} value={inst.id}>{inst.name}</option>))}
                   </select>
-                </div>
-                <div className="flex items-center gap-1">
-                  <label className="hidden sm:inline font-bold text-[11px] uppercase tracking-wider text-gray-700">{t('cifra.rotuloAfinacao')}</label>
-                  <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className="bevel-in bg-white px-1 py-0 text-xs outline-none cursor-pointer max-w-[90px] sm:max-w-[100px]">
+                </CampoPainel>
+                <CampoPainel rotulo={semDoisPontos(t('cifra.rotuloAfinacao'))}>
+                  <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className={SELECT_PAINEL}>
                     {currentInst.tunings.map(tuning => (<option key={tuning.id} value={tuning.id}>{tuning.name.split(' (')[0]}</option>))}
                   </select>
-                </div>
-              </div>
-            </div>
+                </CampoPainel>
+                <CampoPainel rotulo={t('cifra.rotuloPosicaoTab')}>
+                  <PassoPainel
+                    menos={<ChevronLeft size={12} strokeWidth={3} aria-hidden />} mais={<ChevronRight size={12} strokeWidth={3} aria-hidden />}
+                    rotuloMenos={t('cifra.posicaoAnterior')} rotuloMais={t('cifra.posicaoSeguinte')}
+                    onMenos={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)}
+                    onMais={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)}
+                    valor={TAB_POSITIONS[tabPosIdx].label}
+                    corValor="#005500"
+                  />
+                </CampoPainel>
+              </CartaoTarefa>
 
-            <div className="hidden sm:block w-px self-stretch bg-gray-400/60" />
-
-            {/* Grupo: Transposição (tom da execução + posição da tab) */}
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 leading-none">{t('cifra.grupoTransposicao')}</span>
-              <div className="flex items-center gap-1.5 sm:gap-3 flex-wrap [&>*]:shrink-0">
-                <div className="flex items-center bg-[#d4d0c8] bevel-in px-1 py-1 gap-1">
-                  <span className="hidden sm:inline text-[11px] font-bold px-1 text-gray-700">{t('cifra.rotuloTomCurto')}</span>
-                  <button onClick={() => setTransposeOffset(p => p - 1)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white" title={t('cifra.abaixarMeioTom')}>-½</button>
-                  <span className="font-mono text-xs font-bold w-6 text-center text-[#cc3300]">{transposeOffset > 0 ? `+${transposeOffset}` : transposeOffset}</span>
-                  <button onClick={() => setTransposeOffset(p => p + 1)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white" title={t('cifra.aumentarMeioTom')}>+½</button>
-                </div>
-                <div className="flex items-center bg-[#d4d0c8] bevel-in px-1 py-1 gap-1">
-                  <span className="hidden sm:inline text-[11px] font-bold px-1 text-gray-700">{t('cifra.rotuloPosTab')}</span>
-                  <button onClick={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">◀</button>
-                  <span className="font-mono text-xs font-bold min-w-[44px] text-center text-[#005500]">{TAB_POSITIONS[tabPosIdx].label}</span>
-                  <button onClick={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">▶</button>
-                </div>
-                <button onClick={toggleTabs} disabled={tabsForcedHidden} className={`bevel-out px-3 py-1 text-xs font-bold border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white disabled:opacity-50 ${!showTabs ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7]'}`}>{showTabs ? `${t('cifra.folhaTabs')} ▼` : `${t('cifra.folhaTabs')} ▶`}</button>
-              </div>
-            </div>
-
-            <div className="hidden sm:block w-px self-stretch bg-gray-400/60" />
-
-            {/* Grupo: Reprodução (BPM, auto-rolar, velocidade, loop) */}
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 leading-none">{t('cifra.grupoReproducao')}</span>
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap [&>*]:shrink-0">
-                <div className="flex items-center bg-[#d4d0c8] bevel-in px-1 py-1 gap-1">
-                  <span className="hidden sm:inline text-[11px] font-bold px-1 text-gray-700">{t('cifra.rotuloBpm')}</span>
-                  <button onClick={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))} className="bevel-out bg-[var(--color-winxp-panel)] px-1.5 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">−</button>
-                  <span className={`font-mono text-xs font-bold w-9 text-center ${bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}`}>{effectiveBpm != null ? `${effectiveBpm}${bpmModified ? '*' : ''}` : '—'}</span>
-                  <button onClick={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))} className="bevel-out bg-[var(--color-winxp-panel)] px-1.5 py-0.5 text-xs font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">+</button>
-                  {bpmModified && <button onClick={() => setLocalBpm(null)} className="bevel-out bg-[var(--color-winxp-panel)] px-1 py-0.5 text-xs border border-gray-400 hover:bg-white" title={t('cifra.restaurarBpmDica')}>↺</button>}
-                </div>
-                <button onClick={handleRestart} className="bevel-out px-2 py-1 text-xs font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white" title={t('cifra.inicioDica')}>⏮</button>
-                <button onClick={() => seekBySeconds(-NUDGE_SEC)} className="bevel-out px-1.5 py-1 text-xs font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white" title={t('cifra.voltarSegundos', { s: NUDGE_SEC })}>◀◀</button>
-                <button onClick={handleToggleAutoScroll} className={`bevel-out px-3 py-1 text-xs font-bold border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7]'}`} title={t('cifra.rolarDica')}>
-                  {autoScroll ? (userSeeking ? '✋' : '⏸') : '▶'} {t('cifra.rolar')}
-                </button>
-                <button onClick={() => seekBySeconds(NUDGE_SEC)} className="bevel-out px-1.5 py-1 text-xs font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white" title={t('cifra.avancarSegundos', { s: NUDGE_SEC })}>▶▶</button>
-                {totalTime > 0 && (
-                  <span className="font-mono text-[10px] font-bold text-[#002fa7] tabular-nums px-1">{fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}</span>
-                )}
-                {([0.5, 1, 2] as const).map(m => (
-                  <button key={m} onClick={() => setScrollMult(m)} className={`text-[10px] font-bold px-1.5 py-1 border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}>{m}×</button>
-                ))}
-                <button onClick={() => markLoop('a')} className={`px-2 py-1 text-xs font-bold border leading-tight active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[var(--color-winxp-panel)] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarALoop')}>A</button>
-                <button onClick={() => markLoop('b')} className={`px-2 py-1 text-xs font-bold border leading-tight active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[var(--color-winxp-panel)] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarBLoop')}>B</button>
-                {(loopA !== null || loopB !== null) && (
-                  <button onClick={clearLoop} className="px-2 py-1 text-xs font-bold border border-gray-400 bg-[#ece9d8] text-[#cc3300] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white">✕ {t('cifra.loop')}</button>
-                )}
-              </div>
-            </div>
-
-            <div className="hidden sm:block w-px self-stretch bg-gray-400/60" />
-
-            {/* Grupo: Ações (favoritar, sequência, contribuir timing) */}
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-[8px] font-bold uppercase tracking-wider text-gray-500 leading-none">{t('cifra.grupoAcoes')}</span>
-              <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap [&>*]:shrink-0">
-                <button onClick={handleFavorite} disabled={isFavoriting} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black" title={isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar')}>
-                  <Heart size={14} className={`${isFavoriting ? 'opacity-50' : ''} ${isFavorited ? 'fill-red-500 text-red-500' : 'text-gray-600'}`} />
-                  <span className={`hidden sm:inline ${isFavoriting ? 'opacity-50' : ''}`}>{isFavorited ? t('cifra.favoritado') : t('cifra.favoritar')}</span>
-                </button>
-                <button onClick={() => setSeqModalOpen('save')} className={`bevel-out px-2 py-1 sm:px-3 text-xs font-bold flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black ${savedHash ? 'bg-[#d4edda] border border-green-500' : 'bg-[var(--color-winxp-panel)]'}`} title={t('cifra.seqDica')}>
-                  <Save size={13} className={savedHash ? 'text-green-700' : 'text-gray-600'} />
-                  <span className="hidden sm:inline">{savedHash ? t('cifra.seqSalvo') : t('cifra.seq')}</span>
-                </button>
-                <button onClick={() => navigate(`/cifras/${artistSlug}/${songSlug}/timing`)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.contribuirTiming')}>
-                  ✏️ <span className="hidden sm:inline">{t('cifra.contribuirTiming')}</span>
-                </button>
-                <button onClick={() => navigate(grafoPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.grafoDica')}>
-                  <Share2 size={14} /> <span className="hidden sm:inline">{t('cifra.grafo')}</span>
-                </button>
-                <button onClick={() => navigate(printPath)} className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white" title={t('cifra.imprimirDica')}>
-                  <Printer size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('cifra.imprimir')}</span>
-                </button>
-                <button type="button" disabled={!deteccao} onClick={openScalePractice}
-                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white disabled:opacity-60"
-                  title={deteccao ? t('treinoEscala.titulo') : t('treinoEscala.semTom')}>
-                  <Guitar size={13} className="text-gray-600" /> <span className="hidden sm:inline">{t('treinoEscala.titulo')}</span>
-                </button>
-                <button type="button" onClick={abrirRelatoCifra} title={t('cifra.relatoDica')} aria-label={t('cifra.relatoBotao')}
-                  className="bevel-out bg-[var(--color-winxp-panel)] px-2 py-1 text-xs font-bold border border-gray-400 flex items-center gap-1 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black hover:bg-white">
-                  <Bug size={13} className="text-[#b3261e]" />
-                </button>
-                <button onClick={() => void handleTraining()} className="bevel-out px-2 py-1 text-xs font-bold text-[#002fa7] border border-gray-400 hover:bg-white">{t('cifra.treinar')}</button>
-                {sourceVideoUrl && (
-                  <button
-                    onClick={() => setShowVideo(v => !v)}
-                    className={`bevel-out px-2 py-1 sm:px-3 text-xs font-bold border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${showVideo ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-black hover:bg-white'}`}
-                    title={t('cifra.verVideoDica')}
+              <CartaoTarefa titulo={t('cifra.grupoReproducao')}>
+                <div className="col-span-2">
+                  {/* O rótulo é o tempo: "Rolar" repetiria o próprio botão. */}
+                  <CampoPainel
+                    rotulo={totalTime > 0
+                      ? <span className="font-mono tabular-nums text-[#002fa7]">{fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}</span>
+                      : t('cifra.grupoReproducao')}
                   >
-                    📺 <span className="hidden sm:inline">{showVideo ? t('cifra.fecharVideo') : t('cifra.verVideo')}</span>
-                  </button>
-                )}
-              </div>
+                    <div className="flex h-[22px] items-stretch gap-0.5">
+                      <button onClick={handleRestart} className={`${PAINEL_SALTO} w-8 flex-none`} title={t('cifra.inicioDica')} aria-label={t('cifra.inicioDica')}><SkipBack size={12} strokeWidth={2.5} aria-hidden /></button>
+                      <button onClick={() => seekBySeconds(-NUDGE_SEC)} className={`${PAINEL_SALTO} w-8 flex-none`} title={t('cifra.voltarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.voltarSegundos', { s: NUDGE_SEC })}><Rewind size={12} strokeWidth={2.5} aria-hidden /></button>
+                      <button onClick={handleToggleAutoScroll} aria-pressed={autoScroll} className={`bevel-out inline-flex flex-1 items-center justify-center gap-1.5 px-2 text-xs font-bold border border-gray-400 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white'}`} title={t('cifra.rolarDica')}>
+                        {autoScroll
+                          ? (userSeeking ? <Hand size={12} strokeWidth={2.5} aria-hidden /> : <Pause size={12} strokeWidth={2.5} fill="currentColor" aria-hidden />)
+                          : <Play size={12} strokeWidth={2.5} fill="currentColor" aria-hidden />}
+                        {autoScroll ? (userSeeking ? t('cifra.ajustando') : t('cifra.parar')) : t('cifra.rolar')}
+                      </button>
+                      <button onClick={() => seekBySeconds(NUDGE_SEC)} className={`${PAINEL_SALTO} w-8 flex-none`} title={t('cifra.avancarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.avancarSegundos', { s: NUDGE_SEC })}><FastForward size={12} strokeWidth={2.5} aria-hidden /></button>
+                    </div>
+                  </CampoPainel>
+                </div>
+                <CampoPainel rotulo={t('cifra.rotuloVelocidade')}>
+                  <div className="flex h-[22px] gap-0.5" role="group" aria-label={t('cifra.velocidadeRolagem')}>
+                    {([0.5, 1, 2] as const).map(m => (
+                      <button key={m} onClick={() => setScrollMult(m)} aria-pressed={scrollMult === m} className={`flex-1 text-[10px] font-bold border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}>{m}×</button>
+                    ))}
+                  </div>
+                </CampoPainel>
+                <CampoPainel
+                  rotulo={semDoisPontos(t('cifra.rotuloLoop'))}
+                  direita={(loopA !== null || loopB !== null) && (
+                    <button onClick={clearLoop} className="inline-flex items-center gap-0.5 text-[9px] font-bold text-[#cc3300] hover:underline" title={t('cifra.limparLoop')}>
+                      <X size={10} strokeWidth={3} aria-hidden /> {t('cifra.limparLoopCurto')}
+                    </button>
+                  )}
+                >
+                  <div className="flex h-[22px] gap-0.5">
+                    <button onClick={() => markLoop('a')} aria-pressed={loopA !== null} className={`flex-1 text-[10px] font-bold border leading-tight ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarA')}><span className="inline-flex items-center justify-center gap-0.5">A{loopA !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
+                    <button onClick={() => markLoop('b')} aria-pressed={loopB !== null} className={`flex-1 text-[10px] font-bold border leading-tight ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarB')}><span className="inline-flex items-center justify-center gap-0.5">B{loopB !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
+                  </div>
+                </CampoPainel>
+                <CampoPainel
+                  rotulo={<>BPM {bpmModified && <span className="text-[#cc3300]">*</span>}</>}
+                  direita={bpmModified && (
+                    <button onClick={() => setLocalBpm(null)} className="inline-flex items-center text-[#215dc6] hover:text-[#428eff]" title={t('cifra.restaurarBpmDica')} aria-label={t('cifra.restaurarBpmDica')}>
+                      <RotateCcw size={10} aria-hidden />
+                    </button>
+                  )}
+                >
+                  <PassoPainel
+                    menos="−" mais="+"
+                    rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
+                    onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
+                    onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
+                    valor={effectiveBpm ?? '—'}
+                    corValor={bpmModified ? '#cc3300' : '#005500'}
+                  />
+                </CampoPainel>
+              </CartaoTarefa>
             </div>
+
+            <CartaoTarefa titulo={t('cifra.rotuloFerramentas')} linha>
+              <div className="w-[160px] shrink-0">
+                <BotaoTreinar
+                gerada={cifraGerada}
+                  onClick={() => void handleTraining()}
+                  estado={treinoEstado}
+                  subtitulo={treinoEstado === 'sincronizado' ? t('cifra.treinarSincronizado')
+                    : treinoEstado === 'carregando' ? t('cifra.treinarCarregando')
+                    : sourceVideoUrl ? t('cifra.treinarSoVideo') : t('cifra.treinarSemSync')}
+                />
+              </div>
+              <ListaTarefas horizontal grupos={[
+                ...ferramentasGrupos,
+                [
+                  { id: 'tabs', icone: showTabs ? <ChevronDown size={12} strokeWidth={3} aria-hidden /> : <ChevronRight size={12} strokeWidth={3} aria-hidden />,
+                    rotulo: showTabs ? t('cifra.ocultarTabs') : t('cifra.mostrarTabs'), onClick: toggleTabs, desativada: tabsForcedHidden },
+                  { id: 'favoritar', icone: <Heart size={12} className={isFavorited ? 'fill-red-500 text-red-500' : 'text-red-500'} aria-hidden />,
+                    rotulo: isFavorited ? t('cifra.favoritado') : t('cifra.favoritar'), onClick: handleFavorite, desativada: isFavoriting,
+                    dica: isFavorited ? t('cifra.removerFavorito') : t('cifra.favoritar'), ativa: isFavorited },
+                ],
+              ]} />
+              <div className="ml-auto flex items-center gap-2.5 self-start text-[10px] font-bold text-gray-600">
+                <span className="flex items-center gap-1" title={t('cifra.visualizacoes')}><Eye size={11} className="text-[#215dc6]" aria-hidden /> {cifra.views || 1}</span>
+                <span className="flex items-center gap-1" title={t('cifra.favoritos')}><Heart size={11} className="text-red-500" aria-hidden /> {cifra.favorited || 0}</span>
+                <button onClick={cyclePosition} className="bevel-out inline-flex items-center bg-[var(--color-winxp-panel)] p-0.5 text-[#002fa7] border border-gray-400 hover:bg-white" title={t('cifra.moverPainel')} aria-label={t('cifra.moverPainel')}>{PANEL_ICONS[panelPosition]}</button>
+              </div>
+            </CartaoTarefa>
           </div>
         )}
 
@@ -3109,12 +3315,20 @@ export const CifraViewer: React.FC = () => {
               {/* A afinação some no telefone: "Cebolão em Ré (A D F# A D)" quebrava o título
                   em duas linhas e espremia os controles, e a barra de baixo já mostra o
                   instrumento — a afinação inteira está a um toque, na folha. */}
-              <span className="text-xs font-bold text-[#002fa7] flex items-center gap-1 min-w-0">
-                <span className="shrink-0">{t('cifra.acordesContagem', { n: currentChords.length })}</span>
-                <span className="hidden sm:inline truncate">- {currentTuning.name}</span>
+              <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#002fa7]">
+                <Guitar size={13} strokeWidth={2.5} className="shrink-0 text-[#215dc6]" aria-hidden />
+                <span className="shrink-0">{t('cifra.acordesTitulo')}</span>
+                <span className="shrink-0 rounded-full bg-[#215dc6] px-1.5 text-[10px] leading-[16px] text-white tabular-nums" title={t('cifra.acordesContagem', { n: currentChords.length })}>{currentChords.length}</span>
+                <span className="hidden sm:inline truncate text-[10px] font-normal text-gray-600">{currentTuning.name}</span>
               </span>
               <div className="flex gap-1 items-center relative shrink-0">
+                {/* Diz o que o seletor decide sem precisar abrir: qual forma de cada acorde aparece primeiro. */}
+                <label htmlFor="ordem-formas" className="inline-flex items-center gap-1 text-[10px] font-bold text-[#33415c]">
+                  <ArrowDownUp size={12} strokeWidth={2.5} className="text-[#215dc6]" aria-hidden />
+                  <span className="hidden sm:inline">{t('cifra.ordemRotulo')}</span>
+                </label>
                 <select
+                  id="ordem-formas"
                   value={voicingOrderMode}
                   onChange={e => {
                     const mode = e.target.value as VoicingOrderMode;
@@ -3125,8 +3339,9 @@ export const CifraViewer: React.FC = () => {
                     // novo modo, que é justamente o que o músico pediu ao trocar.
                     setVariationIndices({});
                   }}
-                  className="text-[10px] font-bold border border-gray-400 bg-[#ece9d8] text-black px-1 py-1.5 sm:py-0.5 hover:bg-white cursor-pointer max-w-[104px]"
+                  className="h-[22px] max-w-[110px] cursor-pointer border border-[#7f9db9] bg-white px-1 text-[10px] font-bold text-[#002fa7] hover:border-[#215dc6]"
                   title={t('cifra.ordemFonteDica')}
+                  aria-label={t('cifra.ordemFonteDica')}
                 >
                   {VOICING_ORDER_MODES.map(m => (
                     <option key={m.value} value={m.value} title={t(m.dica)}>{t(m.rotulo)}</option>
@@ -3135,18 +3350,22 @@ export const CifraViewer: React.FC = () => {
                 {isFilterActive && (
                   <button
                     onClick={() => { setVoicingFilter(DEFAULT_FILTER); setVariationIndices({}); setLockedVariations({}); setExcludedFromFilter({}); }}
-                    className="text-[10px] font-bold border border-gray-400 px-2 py-1.5 sm:py-0.5 bg-[#ece9d8] hover:bg-white text-[#cc3300]"
+                    className="inline-flex h-[22px] items-center gap-1 border border-gray-400 bg-[#ece9d8] px-2 text-[10px] font-bold text-[#cc3300] hover:bg-white"
                     title={t('cifra.restaurarFiltrosDica')}
                   >
+                    <RotateCcw size={11} strokeWidth={2.5} aria-hidden />
                     {t('cifra.restaurar')}
                   </button>
                 )}
                 <button
                   onClick={() => setFilterPopupOpen(p => !p)}
-                  className={`text-[10px] font-bold border px-2 py-1.5 sm:py-0.5 ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white'}`}
+                  aria-expanded={filterPopupOpen}
+                  className={`relative inline-flex h-[22px] items-center gap-1 border px-2 text-[10px] font-bold ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white'}`}
                   title={t('cifra.filtrarDica')}
                 >
-                  {t('cifra.filtros')} {isFilterActive ? '▼' : '▽'}
+                  <SlidersHorizontal size={11} strokeWidth={2.5} aria-hidden />
+                  {t('cifra.filtros')}
+                  {isFilterActive && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full border border-white bg-[#ffb000]" aria-hidden />}
                 </button>
                 {filterPopupOpen && (
                   <div className="fixed inset-0 z-30" onClick={() => setFilterPopupOpen(false)} />
@@ -3157,9 +3376,10 @@ export const CifraViewer: React.FC = () => {
                       <span>{t('cifra.filtrarVariacoes')}</span>
                       <button
                         onClick={() => setFilterPopupOpen(false)}
-                        className="bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-2 py-0.5 sm:px-1.5 sm:py-0 text-white font-bold leading-tight"
+                        className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 sm:px-1 sm:py-0 text-white"
+                        aria-label={t('comum.fechar')}
                       >
-                        ×
+                        <X size={11} strokeWidth={3} aria-hidden />
                       </button>
                     </div>
                     <div className="p-2">
@@ -3167,12 +3387,12 @@ export const CifraViewer: React.FC = () => {
                       <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
                         <input type="checkbox" checked={voicingFilter.proximity} className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                           onChange={e => { setVoicingFilter(f => ({ ...f, proximity: e.target.checked })); setVariationIndices({}); }} />
-                        ★ {t('cifra.acordesProximos')}
+                        {t('cifra.acordesProximos')}
                       </label>
                       <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
                         <input type="checkbox" checked={voicingFilter.maxNotes} className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                           onChange={e => { setVoicingFilter(f => ({ ...f, maxNotes: e.target.checked })); setVariationIndices({}); }} />
-                        ♪ {t('cifra.maisNotas')}
+                        {t('cifra.maisNotas')}
                       </label>
                       <p className="font-bold text-gray-600 uppercase tracking-wider text-[9px] mt-2 mb-1">{t('cifra.abafamentoInterno')}</p>
                       {([
@@ -3390,15 +3610,19 @@ export const CifraViewer: React.FC = () => {
           </div>
         )}
 
+        {/* Flutua no topo da tela em vez de entrar no fluxo: aparecer no play e sumir depois
+            de 10 s empurrava a cifra, a coluna e o reprodutor fixo de uma vez. */}
         {autoScroll && lineMode && timingMedia?.recordingTranspose && (
-          <RecordingTransposeNotice key={`${artistSlug}/${songSlug}`}
-            songKey={`${artistSlug}/${songSlug}`} recordingTranspose={timingMedia.recordingTranspose}
-            currentTom={transposeOffset} onSelect={setTransposeOffset} />
+          <div className="fixed left-1/2 top-3 z-50 w-[min(560px,calc(100vw-2rem))] -translate-x-1/2 shadow-[0_4px_12px_rgba(0,0,0,0.25)] empty:hidden">
+            <RecordingTransposeNotice key={`${artistSlug}/${songSlug}`}
+              songKey={`${artistSlug}/${songSlug}`} recordingTranspose={timingMedia.recordingTranspose}
+              currentTom={transposeOffset} onSelect={setTransposeOffset} />
+          </div>
         )}
 
         {/* Cifra Content - Notepad Style */}
-        <div className="cifra-synced-layout flex-1 min-h-0 flex gap-2">
-          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className="relative flex-1 min-w-0 min-h-0 bevel-in bg-white p-2 sm:p-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto" style={{ paddingLeft: bracketPadding }}>
+        <div ref={layoutCifraRef} className="cifra-synced-layout flex-1 min-h-0 flex gap-2">
+          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className={`relative flex-1 min-w-0 min-h-0 bevel-in ${cifraGerada ? 'cifra-gerada' : 'bg-white'} p-2 sm:p-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto`} style={{ paddingLeft: bracketPadding }}>
             {/* No telefone o aviso vai para a barra: aqui ele cobria os acordes da primeira linha. */}
             {!isMobile && activeInstrumental && sectionMarker?.line === activeInstrumental.lineIndex && (
               <div className="absolute right-2 z-10 pointer-events-none" style={{ top: sectionMarker.top }}>
@@ -3418,6 +3642,8 @@ export const CifraViewer: React.FC = () => {
                 </span>
               </div>
             ))}
+            {/* A chave nova a cada treino fecha os créditos abertos: o foco passa a ser tocar. */}
+            {cifraGerada && <SeloGerado key={trainingSession} />}
             {cifraSegments.map((seg, i) =>
               seg.type === 'tab' ? (
                 showTabs ? (
@@ -3447,8 +3673,22 @@ export const CifraViewer: React.FC = () => {
             {/* A última linha também precisa chegar à guia de leitura. */}
             {autoScroll && lineMode && <div aria-hidden style={{ height: `${(1 - READING_LINE) * 100}vh` }} />}
           </div>
-          {autoScroll && lineMode && (
-            <SyncedChordsPanel visible={showSyncedChords} onToggle={toggleSyncedChords}
+          {((autoScroll && lineMode) || playerEncaixado || videoEncaixado) && (
+            <SyncedChordsPanel visible={showSyncedChords} onToggle={toggleSyncedChords} mostrarAcordes={autoScroll && lineMode}
+              rodape={(playerEncaixado || videoEncaixado) && (<>
+                {/* Só reserva o lugar: a janela do vídeo segue este espaço sem sair de onde está no DOM. */}
+                {videoEncaixado && <div ref={setEncaixeVideo} className="shrink-0" />}
+                {playerEncaixado && <section className="overflow-hidden rounded-t-[4px] bevel-out bg-[var(--color-winxp-panel)] text-xs select-none shadow-[0_1px_0_#fff]">
+                  <div className="flex items-center gap-1 bg-[linear-gradient(to_right,#ffffff_0%,#c6d3f7_100%)] py-1 pl-2 pr-1">
+                    <span className="min-w-0 flex-1 truncate text-[10px] font-bold text-[#215dc6]">{t('cifra.playerTitulo')}</span>
+                    <button type="button" onClick={alternarPlayerFixo} title={t('cifra.playerSoltar')} aria-label={t('cifra.playerSoltar')}
+                      className="flex h-[17px] w-[17px] items-center justify-center rounded-full border border-[#8daae8] bg-white text-[#215dc6] shadow-[inset_0_-2px_2px_rgba(141,170,232,0.45)] hover:text-[#428eff]">
+                      <PinOff size={10} strokeWidth={2.5} aria-hidden />
+                    </button>
+                  </div>
+                  {conteudoPlayer}
+                </section>}
+              </>)}
               beats={beats} strip={chordStrip} tuning={currentTuning} voicings={syncedVoicings} bpm={timingMedia?.bpm || localBpm || cifra?.bpm || null} degreeOf={syncedDegreeOf} frameRef={syncedPanelFrameRef} />
           )}
         </div>
@@ -3460,6 +3700,9 @@ export const CifraViewer: React.FC = () => {
       {/* Mini-card de acorde — segue o acorde apontado/clicado na letra */}
       {lyricsPopup && (
         <ChordHoverCard
+          // Um card por acorde apontado: clicar em outro acorde com a engrenagem aberta
+          // fecha e reabre no mesmo evento, e sem a chave o card novo herdaria o "preso".
+          key={`${lyricsPopup.chord}@${Math.round(lyricsPopup.x)},${Math.round(lyricsPopup.top)}`}
           anchor={lyricsPopup}
           voicings={lyricsVoicings}
           index={lyricsVidx}
@@ -3467,6 +3710,7 @@ export const CifraViewer: React.FC = () => {
           containerRef={lyricsPopupRef}
           onMouseEnter={cancelPopupClose}
           onMouseLeave={schedulePopupClose}
+          onPresoChange={marcarPopupPreso}
           onSelectIndex={(newIdx) => {
             setVariationIndices(prev => ({ ...prev, [lyricsPopup.chord]: newIdx }));
             const next = lyricsVoicings[newIdx];
@@ -3493,6 +3737,8 @@ export const CifraViewer: React.FC = () => {
           onDurationDetected={handleVideoDuration}
           onPlayingClockChange={handleVideoClock}
           onSeekReady={handleVideoSeekReady}
+          encaixe={videoEncaixado ? encaixeVideo : null}
+          onAlternarFixo={!isMobile && colunaDireitaCabe ? alternarVideoFixo : undefined}
         />
       )}
 
@@ -3558,98 +3804,20 @@ export const CifraViewer: React.FC = () => {
       )}
 
       {/* Transporte flutuante do desktop. No telefone quem manda é a MobileCifraBar. */}
-      {!isMobile && (
+      {!isMobile && !playerEncaixado && (
         <div data-barra-fixa className="fixed right-4 bottom-12 z-50 max-w-[calc(100vw-2rem)] bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl text-xs select-none">
-          {melodyDock}
-          {autoScroll && lineMode && totalTime > 0 && (
-            <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
-              label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
+          {/* O pin fica no topo, como uma aba presa à barra. Só aparece onde a coluna de acordes cabe. */}
+          {colunaDireitaCabe && (
+            <button
+              type="button"
+              onClick={alternarPlayerFixo}
+              className="absolute -top-[21px] right-2 inline-flex h-[21px] items-center gap-1 rounded-t-[4px] border border-b-0 border-gray-500 bg-[linear-gradient(to_bottom,#ffffff,#dfe6f7)] px-2 text-[10px] font-bold text-[#215dc6] hover:text-[#428eff]"
+              title={t('cifra.playerFixar')}
+            >
+              <Pin size={11} strokeWidth={2.5} aria-hidden /> {t('cifra.playerFixarCurto')}
+            </button>
           )}
-          <div className="px-2 py-1.5 flex flex-wrap items-center gap-2">
-            {pulseControls}
-            <button
-              onClick={handleRestart}
-              className="bevel-out px-2 py-1 font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
-              title={t('cifra.inicioDica')}
-            >
-              ⏮
-            </button>
-            <button
-              onClick={() => seekBySeconds(-NUDGE_SEC)}
-              className="bevel-out px-1.5 py-1 font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
-              title={t('cifra.voltarSegundos', { s: NUDGE_SEC })}
-            >
-              ◀◀
-            </button>
-            <button
-              onClick={handleToggleAutoScroll}
-              className={`bevel-out px-3 py-1 font-bold border border-gray-400 min-w-[90px] text-center active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${autoScroll ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white'}`}
-              title={t('cifra.tocarPausarDica')}
-            >
-              {autoScroll ? (userSeeking ? `✋ ${t('cifra.ajustando')}` : `⏸ ${t('cifra.pausar')}`) : `▶ ${t('cifra.autoRolar')}`}
-            </button>
-            {syncLabel && (
-              <span className="flex min-w-0 flex-wrap items-baseline gap-1.5 border-l border-gray-400 pl-1.5 text-[10px] font-bold text-[#005500]">
-                {syncLabel}
-                <button type="button" onClick={() => void openScrollChooser(true)} className="text-[#002fa7] underline">
-                  {t('cifra.rolagemTrocarTiming')}
-                </button>
-                {abrirRelatoTiming && (
-                  <button type="button" onClick={abrirRelatoTiming} className="text-[#002fa7] underline">
-                    {t('cifra.reportarTiming')}
-                  </button>
-                )}
-                <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
-                  {repeatLabel}
-                </span>
-              </span>
-            )}
-            <button
-              onClick={() => seekBySeconds(NUDGE_SEC)}
-              className="bevel-out px-1.5 py-1 font-bold border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
-              title={t('cifra.avancarSegundos', { s: NUDGE_SEC })}
-            >
-              ▶▶
-            </button>
-            {totalTime > 0 && (
-              <span className="font-mono text-[10px] font-bold text-[#002fa7] border-l border-gray-400 pl-1.5 tabular-nums">
-                {fmtTime(elapsedDisplay)} / {fmtTime(totalTime)} {measuredBpm}
-              </span>
-            )}
-            <div className="flex gap-0.5">
-              {([0.5, 1, 2] as const).map(m => (
-                <button
-                  key={m}
-                  onClick={() => setScrollMult(m)}
-                  className={`text-[10px] font-bold px-1.5 py-0.5 border leading-tight ${scrollMult === m ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}
-                >
-                  {m}×
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={toggleTabs}
-              disabled={tabsForcedHidden}
-              className={`text-[10px] font-bold px-1.5 py-0.5 border leading-tight disabled:opacity-50 ${!showTabs ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`}
-              title={showTabs ? t('cifra.tabsOcultarDica') : t('cifra.tabsMostrarDica')}
-            >
-              {t('cifra.folhaTabs')} {showTabs ? '▼' : '▶'}
-            </button>
-            {effectiveBpm != null && (
-              <span className="font-mono text-[10px] font-bold text-[#005500] border-l border-gray-400 pl-1.5">♩ {effectiveBpm}</span>
-            )}
-            {(loopA !== null && loopB !== null) && (
-              <span className="text-[10px] font-bold text-[#316ac5] border-l border-gray-400 pl-1.5">⟳ {t('cifra.loop')}</span>
-            )}
-            {currentSection && autoScroll && (
-              <span
-                className="text-[10px] font-bold text-[#660033] border-l border-gray-400 pl-1.5 max-w-[110px] truncate"
-                title={currentSection}
-              >
-                {currentSection}
-              </span>
-            )}
-          </div>
+          {conteudoPlayer}
         </div>
       )}
 

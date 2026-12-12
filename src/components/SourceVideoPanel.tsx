@@ -1,7 +1,7 @@
 import { createCutClock, derivedToMedia, type MediaCut } from '../engine/mediaCuts';
 import { playbackStartTime } from '../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, FastForward, MoveDiagonal2, Pause, Play, Rewind, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, FastForward, MoveDiagonal2, Pause, Pin, PinOff, Play, Rewind, Video, X } from 'lucide-react';
 import { useT } from '../i18n';
 import { extractYouTubeId } from '../services/timingApi';
 import { loadYouTubeApi, type YTPlayer } from '../services/youtubeApi';
@@ -22,6 +22,13 @@ export interface SourceVideoClock {
 }
 
 interface SourceVideoPanelProps {
+  /**
+   * Espaço reservado onde a janela se encaixa (coluna da direita). A janela continua
+   * no mesmo lugar do DOM e só segue o espaço: mover o <iframe> recarregaria o vídeo.
+   */
+  encaixe?: HTMLElement | null;
+  /** Mostra o pin na barra de título; recebe o pedido de fixar ou soltar. */
+  onAlternarFixo?(): void;
   /** URL da source (link do YouTube semeado pela API ou vindo de um timing da comunidade). */
   videoUrl: string;
   audioStart?: number | null;
@@ -60,8 +67,11 @@ interface SourceVideoPanelProps {
  * a zero), então o áudio continua tocando: quem só quer ouvir a referência não perde a
  * reprodução ao encolher.
  */
+/** Nome da âncora CSS do espaço reservado ao vídeo na coluna da direita. */
+const ANCORA_VIDEO = '--video-encaixe';
+
 export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
-  videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
+  encaixe = null, onAlternarFixo, videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
 }) => {
   const t = useT();
   const [mobile] = useState(getIsMobile);
@@ -71,6 +81,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   const { janelaRef, barra, canto, reassentar } = useFloatingWindow({
     chave: `viola_video_janela_${compact ? 'treino' : mobile ? 'mobile' : 'desktop'}`,
     baseOcupada,
+    desligado: !!encaixe,
     inicial: (alturaDe) => {
       const vw = window.innerWidth;
       if (mobile) return { x: 8, y: 8, w: vw - 16 };
@@ -252,12 +263,59 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   }, [startCollapsed, recolherPara]);
   const saltar = (segundos: number) => seekCutTime(Math.max(0, sampleTime() + segundos));
 
-  const btn = 'bevel-out bg-[var(--color-winxp-panel)] text-black px-1.5 py-0 text-[11px] leading-tight font-bold border border-gray-400 hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
+  // Encaixada, a janela fica presa ao espaço reservado na coluna da direita. Com anchor
+  // positioning o navegador faz isso no mesmo quadro da rolagem; copiar a posição num
+  // requestAnimationFrame deixava o vídeo um quadro atrás da página, tremendo. Sem
+  // suporte (navegadores mais antigos), fica a cópia por quadro. Nos dois casos o
+  // espaço reservado copia a altura da janela.
+  const encaixeRef = useLatest(encaixe);
+  useLayoutEffect(() => {
+    const el = janelaRef.current;
+    // Pelo ref: o espaço é do pai, e este efeito só escreve estilo nele.
+    const alvo = encaixeRef.current;
+    if (!alvo || !el) return;
+    const copiarAltura = (alvo: HTMLElement) => {
+      const h = `${el.offsetHeight}px`;
+      if (alvo.style.height !== h) alvo.style.height = h;
+    };
+    if (typeof CSS !== 'undefined' && CSS.supports('anchor-name: --a')) {
+      alvo.style.setProperty('anchor-name', ANCORA_VIDEO);
+      el.style.setProperty('position-anchor', ANCORA_VIDEO);
+      el.style.transform = 'none';
+      el.style.left = 'anchor(left)';
+      el.style.top = 'anchor(top)';
+      el.style.width = 'anchor-size(width)';
+      copiarAltura(alvo);
+      const observador = new ResizeObserver(() => copiarAltura(alvo));
+      observador.observe(el);
+      return () => {
+        observador.disconnect();
+        alvo.style.removeProperty('anchor-name');
+        alvo.style.height = '';
+        el.style.removeProperty('position-anchor');
+        el.style.left = '';
+        el.style.top = '';
+      };
+    }
+    let quadro = 0;
+    const seguir = () => {
+      const r = alvo.getBoundingClientRect();
+      el.style.transform = `translate(${r.left}px, ${r.top}px)`;
+      el.style.width = `${r.width}px`;
+      copiarAltura(alvo);
+      quadro = requestAnimationFrame(seguir);
+    };
+    seguir();
+    return () => { cancelAnimationFrame(quadro); alvo.style.height = ''; };
+  }, [encaixe, encaixeRef, janelaRef]);
+  const encaixada = !!encaixe;
+
+  const btn = 'bevel-out inline-flex h-[18px] w-[22px] shrink-0 items-center justify-center bg-[var(--color-winxp-panel)] text-black border border-gray-400 hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
 
   return (
     <div
       ref={janelaRef}
-      className={`fixed left-0 top-0 z-50 select-none will-change-transform
+      className={`fixed left-0 top-0 ${encaixe ? 'z-30' : 'z-50'} select-none will-change-transform
                   [&[data-arrastando]_iframe]:pointer-events-none ${fechando ? 'pointer-events-none' : ''}`}
     >
       <div
@@ -267,21 +325,29 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
         {/* Barra de título */}
         <div
           {...barra}
-          className="winxp-gradient-blue text-white px-2 py-1 flex items-center gap-1.5 text-[11px] font-bold cursor-move touch-none"
-          title={t('cifra.videoArrastar')}
+          className={`winxp-gradient-blue text-white px-2 py-1 flex items-center gap-1.5 text-[11px] font-bold touch-none ${encaixada ? '' : 'cursor-move'}`}
+          title={encaixada ? undefined : t('cifra.videoArrastar')}
         >
-          <span className="truncate flex-1" title={title}>▶ {title}</span>
-          {!compact && <><button onClick={togglePlay} className={btn} title={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')}>
-            {playing ? '⏸' : '▶'}
+          <Video size={13} strokeWidth={2.5} className="shrink-0" aria-hidden />
+          <span className="truncate flex-1" title={title}>{title}</span>
+          {!compact && onAlternarFixo && (
+            <button onClick={onAlternarFixo} className={btn}
+              title={encaixada ? t('cifra.videoSoltar') : t('cifra.videoFixar')} aria-label={encaixada ? t('cifra.videoSoltar') : t('cifra.videoFixar')}>
+              {encaixada ? <PinOff size={11} strokeWidth={2.5} aria-hidden /> : <Pin size={11} strokeWidth={2.5} aria-hidden />}
+            </button>
+          )}
+          {!compact && <><button onClick={togglePlay} className={btn} title={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')} aria-label={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')}>
+            {playing ? <Pause size={11} strokeWidth={2.5} fill="currentColor" aria-hidden /> : <Play size={11} strokeWidth={2.5} fill="currentColor" aria-hidden />}
           </button>
           <button
             onClick={alternarRecolhido}
             className={btn}
             title={collapsed ? t('cifra.videoMostrar') : t('cifra.videoRecolher')}
+            aria-label={collapsed ? t('cifra.videoMostrar') : t('cifra.videoRecolher')}
           >
-            {collapsed ? '▲' : '▼'}
+            {collapsed ? <ChevronUp size={12} strokeWidth={3} aria-hidden /> : <ChevronDown size={12} strokeWidth={3} aria-hidden />}
           </button>
-          <button onClick={fechar} className={`${btn} text-[#cc3300]`} title={t('cifra.videoFechar')}>✕</button></>}
+          <button onClick={fechar} className={`${btn} text-[#cc3300]`} title={t('cifra.videoFechar')} aria-label={t('cifra.videoFechar')}><X size={12} strokeWidth={3} aria-hidden /></button></>}
         </div>
         {compact && (
           <div className="flex items-stretch gap-1 p-1 touch-manipulation">
@@ -352,9 +418,9 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
           </div>
           <div
             {...canto}
-            className="shrink-0 touch-none cursor-nwse-resize flex items-end justify-end w-4 p-0.5
+            className={`shrink-0 touch-none cursor-nwse-resize ${encaixada ? 'hidden' : 'flex'} items-end justify-end w-4 p-0.5
                        pointer-coarse:w-11 pointer-coarse:h-11 pointer-coarse:p-1 pointer-coarse:items-center pointer-coarse:justify-center
-                       pointer-coarse:border-l pointer-coarse:border-gray-400"
+                       pointer-coarse:border-l pointer-coarse:border-gray-400`}
             role="separator"
             aria-label={t('cifra.videoRedimensionar')}
             title={t('cifra.videoRedimensionar')}
