@@ -43,6 +43,15 @@
   flex-direction: column;
   gap: 6mm;
   min-width: 0;
+  /* Largura do papel, não do pai: o encaixe do celular mede e reduz a partir daqui. */
+  width: max-content;
+  transform-origin: top left;
+}
+
+/* Embrulho que ocupa na tela o tamanho da pilha já reduzida (ver o encaixe no celular). */
+.folha-encaixe {
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ── Formas dos acordes ────────────────────────────────────────────────────────
@@ -120,7 +129,7 @@
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-  gap: 8mm;
+  gap: var(--cifra-print-gap, 8mm);
   align-items: stretch;
 }
 
@@ -237,6 +246,15 @@
     min-height: 0 !important;
     background: #ffffff !important;
     padding: 0 !important;
+  }
+
+  /* O encaixe do celular é só da tela: no papel a folha volta ao tamanho real. */
+  .folha-encaixe {
+    width: auto !important;
+    height: auto !important;
+  }
+  .folha-pilha {
+    transform: none !important;
   }
 
   .folha-conteudo,

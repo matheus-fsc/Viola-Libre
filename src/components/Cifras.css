@@ -173,3 +173,26 @@
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue-pop, .scroll-cue-down, .scroll-cue-up { animation: none; }
 }
+
+/* Cifra gerada pelo pipeline: papel claro com brilhos da marca (verde mata e turquesa)
+   e uma grade de pontos discreta. O fundo fica parado atrás do texto; o contraste dos
+   acordes azuis e da letra preta continua o mesmo do bloco branco. */
+.cifra-gerada {
+  background-color: #fbfdfb;
+  background-image:
+    radial-gradient(60% 45% at 100% 0%, rgba(63, 191, 138, 0.14), transparent 70%),
+    radial-gradient(50% 40% at 0% 100%, rgba(31, 92, 58, 0.10), transparent 70%),
+    radial-gradient(circle at 1px 1px, rgba(31, 92, 58, 0.09) 1px, transparent 1.4px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
+}
+
+/* Card de acorde ao passar o mouse: entra rápido, só opacidade e escala (sem mexer no layout).
+   Sem backdrop-filter, o fundo fica mais opaco para a letra atrás não atrapalhar. */
+.chord-hover-card-entra { animation: chord-hover-card-entra 120ms ease-out; transform-origin: 50% 100%; }
+@keyframes chord-hover-card-entra { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .chord-hover-card { background-color: rgba(246, 249, 255, 0.97); }
+}
+@media (prefers-reduced-motion: reduce) { .chord-hover-card-entra { animation: none; } }
+:root[data-desempenho] .chord-hover-card-entra,
+:root[data-menos-movimento] .chord-hover-card-entra { animation: none; }

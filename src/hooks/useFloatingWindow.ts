@@ -66,6 +66,11 @@ interface Opcoes {
    * de destinos do celular. Sem ela a alça do canto ia parar embaixo de outra barra.
    */
   baseOcupada?: number;
+  /**
+   * Janela encaixada em outro lugar (quem a posiciona é o dono): arrastar, assentar e
+   * empurrar ficam desligados. Ao soltar, ela volta para a geometria flutuante lembrada.
+   */
+  desligado?: boolean;
 }
 
 /**
@@ -82,7 +87,8 @@ interface Opcoes {
  * desligar os eventos do <iframe> (`arrastando`): sem isso o ponteiro que passa por cima
  * do player some dentro dele e o arraste trava.
  */
-export function useFloatingWindow({ chave, inicial, baseOcupada = 0 }: Opcoes) {
+export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado = false }: Opcoes) {
+  const desligadoRef = useRef(desligado);
   const janelaRef = useRef<HTMLDivElement>(null);
   const geo = useRef<Geometria>({ x: MARGEM, y: MARGEM, w: 320 });
   const vel = useRef({ x: 0, y: 0, w: 0 });
@@ -187,7 +193,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0 }: Opcoes) {
 
   // Girar o aparelho ou estreitar a janela não pode deixar o vídeo fora da tela.
   useEffect(() => {
-    const onResize = () => { if (!gesto.current) assentar(dentro(geo.current)); };
+    const onResize = () => { if (!gesto.current && !desligadoRef.current) assentar(dentro(geo.current)); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [assentar, dentro]);
@@ -195,7 +201,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0 }: Opcoes) {
   // A barra cresce ao ligar a melodia e some ao parar: se ela alcançar a janela, empurra.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (gesto.current || quadro.current !== null) return;
+      if (gesto.current || quadro.current !== null || desligadoRef.current) return;
       const alvo = dentro(geo.current);
       if (Math.abs(alvo.y - geo.current.y) > 1) assentar(alvo, MOLA_ELASTICA);
     }, 300);
@@ -204,8 +210,16 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0 }: Opcoes) {
 
   useEffect(() => parar, [parar]);
 
+  // Voltar a flutuar: repinta a geometria lembrada, já presa à tela atual.
+  useLayoutEffect(() => {
+    desligadoRef.current = desligado;
+    if (desligado) { parar(); return; }
+    geo.current = dentro(geo.current);
+    pintar();
+  }, [desligado, dentro, parar, pintar]);
+
   const comecar = (tipo: 'mover' | 'redimensionar', e: React.PointerEvent<HTMLElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (desligadoRef.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     // Botões da barra de título continuam sendo botões.
     if (tipo === 'mover' && (e.target as HTMLElement).closest('button, a')) return;
     e.preventDefault();
@@ -288,7 +302,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0 }: Opcoes) {
 
   /** Leva a janela de volta para dentro da tela, depois de ela mudar de altura sozinha. */
   const reassentar = useCallback(() => {
-    if (!gesto.current) assentar(dentro(geo.current));
+    if (!gesto.current && !desligadoRef.current) assentar(dentro(geo.current));
   }, [assentar, dentro]);
 
   return {

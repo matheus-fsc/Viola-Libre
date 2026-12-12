@@ -9,8 +9,9 @@
  * são Em, Fm, F#m…, não E, F, F#. Tom maior e tom menor não são a mesma lista.
  */
 import { useEffect, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
-import { Heart } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Heart, X } from 'lucide-react';
 import { transposeChordString } from '../../engine/chordCalculator';
 import { shortestTranspose } from '../../engine/transposeKey';
 import type { DeteccaoTom } from '../../engine/detectKey';
@@ -110,20 +111,23 @@ export function GradeDeTons({ songKey, offset, onSelect, descricao, deteccao }: 
                     ? 'bg-white border-[#002fa7] text-black hover:bg-[#c2d7f2]'
                     : 'bg-[#ece9d8] border-gray-400 text-black hover:bg-white'
               }`}
-              title={original ? `Tom original da música (${rotulo})` : `${rotulo} — ${o > 0 ? '+' : ''}${o} semitom${Math.abs(o) > 1 ? 's' : ''}`}
+              title={original
+                ? t('cifra.tomOpcaoOriginal', { tom: rotulo })
+                : t(Math.abs(o) > 1 ? 'cifra.tomOpcaoSemitons' : 'cifra.tomOpcaoSemitom', { tom: rotulo, n: `${o > 0 ? '+' : ''}${o}` })}
             >
               <span className="text-[11px] font-bold truncate max-w-full">{rotulo || '?'}</span>
-              <span className={`text-[8px] font-normal ${selecionado ? 'text-white/75' : 'text-gray-500'}`}>
-                {original ? '●' : `${o > 0 ? '+' : ''}${o}`}
-              </span>
+              {/* O original leva um marcador desenhado, não um caractere: alinha igual em qualquer fonte. */}
+              {original
+                ? <span aria-hidden className={`my-[2px] h-1.5 w-1.5 rounded-full ${selecionado ? 'bg-white' : 'bg-[#002fa7]'}`} />
+                : <span className={`text-[8px] font-normal ${selecionado ? 'text-white/75' : 'text-gray-500'}`}>{`${o > 0 ? '+' : ''}${o}`}</span>}
             </button>
           );
         })}
       </div>
-      <div className="flex justify-between px-0.5 pt-1 text-[9px] text-gray-500 select-none">
-        <span>{t('cifra.tomAbaixar')}</span>
-        <span className="text-[#002fa7]">{t('cifra.tomOriginal')}</span>
-        <span>{t('cifra.tomSubir')}</span>
+      <div className="flex items-center justify-between px-0.5 pt-1 text-[9px] text-gray-500 select-none">
+        <span className="inline-flex items-center gap-0.5"><ChevronLeft size={10} strokeWidth={2.5} aria-hidden />{t('cifra.tomAbaixar')}</span>
+        <span className="inline-flex items-center gap-1 text-[#002fa7]"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-[#002fa7]" />{t('cifra.tomOriginal')}</span>
+        <span className="inline-flex items-center gap-0.5">{t('cifra.tomSubir')}<ChevronRight size={10} strokeWidth={2.5} aria-hidden /></span>
       </div>
       {/* A ressalva vem DEPOIS da fita, não antes: quem abriu isto quer trocar o tom, e
           esse é o controle. O aviso informa quem for ler, sem atrasar quem só quer clicar. */}
@@ -150,9 +154,9 @@ interface SeletorProps extends GradeProps {
  * Mostrador clicável + diálogo. Usado nos painéis do desktop; no telefone a folha do Tom
  * já é o container, então lá se usa a `GradeDeTons` direto.
  *
- * O diálogo é centralizado na viewport em vez de ancorado no botão porque o painel lateral
- * tem `overflow-y-auto` — e no CSS isso faz o eixo horizontal deixar de ser `visible`, o
- * que recortaria uma fita de 420px pendurada num painel de 176px.
+ * O diálogo é centralizado na viewport e montado no body (portal): o painel lateral é
+ * estreito e colante, e pendurado nele uma fita de 420px seria recortada ou ficaria
+ * numa camada abaixo do player flutuante.
  */
 export function SeletorDeTom({ songKey, offset, onSelect, aberto, onAbrir, gatilho, descricao, deteccao }: SeletorProps) {
   const t = useT();
@@ -172,15 +176,18 @@ export function SeletorDeTom({ songKey, offset, onSelect, aberto, onAbrir, gatil
         disabled={desabilitado}
         aria-expanded={aberto}
         aria-haspopup="dialog"
-        className="font-bold text-xs bg-white border border-gray-400 px-1 text-[#002fa7] min-w-[20px] text-center cursor-pointer hover:bg-[#c2d7f2] disabled:cursor-default disabled:hover:bg-white"
+        className="inline-flex h-[22px] min-w-[20px] items-center gap-0.5 border border-[#7f9db9] bg-white pl-1.5 pr-1 text-xs font-bold text-[#002fa7] cursor-pointer hover:border-[#215dc6] hover:bg-[#eef3fd] disabled:cursor-default disabled:pr-1.5 disabled:hover:bg-white"
         title={desabilitado ? t('cifra.tomDesconhecido') : descricao ?? t('cifra.tomEscolher')}
       >
         {gatilho}
+        {!desabilitado && <ChevronDown size={11} strokeWidth={2.5} className={`text-[#215dc6] transition-transform duration-150 motion-reduce:transition-none ${aberto ? 'rotate-180' : ''}`} aria-hidden />}
       </button>
 
-      {aberto && (
+      {/* No body, fora do painel: o painel lateral é colante e forma a própria camada, e dali
+          o diálogo e o fundo escuro ficavam por baixo do player flutuante e da barra de tarefas. */}
+      {aberto && createPortal(
         <>
-          <div className="fixed inset-0 z-30 bg-black/30" onClick={() => onAbrir(false)} aria-hidden />
+          <div className="fixed inset-0 z-[60] bg-black/30" onClick={() => onAbrir(false)} aria-hidden />
           <div
             role="dialog"
             aria-modal="true"
@@ -190,23 +197,27 @@ export function SeletorDeTom({ songKey, offset, onSelect, aberto, onAbrir, gatil
                alcance, já que ele é posicionado pelo CENTRO. A folha do telefone sempre teve
                isso (`max-h-[75vh]` + `overflow-y-auto`); aqui faltava. A barra de título fica
                `shrink-0` para o × continuar sempre visível enquanto se rola o conteúdo. */
-            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-40 w-[420px] max-w-[94vw] max-h-[85vh] flex flex-col bg-[#ece9d8] bevel-out shadow-xl select-none"
+            className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-[61] w-[420px] max-w-[94vw] max-h-[85vh] flex flex-col bg-[#ece9d8] bevel-out shadow-xl select-none"
           >
             <div className="shrink-0 winxp-gradient-blue text-white px-2 py-0.5 flex items-center justify-between font-bold text-xs">
-              <span>{t('cifra.tomDialogo')}</span>
+              <span className="flex items-baseline gap-1.5">
+                {t('cifra.tomDialogo')}
+                <span className="font-mono text-[11px] font-normal text-white/85">{gatilho}</span>
+              </span>
               <button
                 onClick={() => onAbrir(false)}
-                className="bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 text-white font-bold leading-tight"
+                className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1 py-px text-white"
                 aria-label={t('comum.fechar')}
               >
-                ×
+                <X size={11} strokeWidth={3} aria-hidden />
               </button>
             </div>
             <div className="overflow-y-auto retro-scrollbar">
               <GradeDeTons songKey={songKey} offset={offset} descricao={descricao} deteccao={deteccao} onSelect={o => { onSelect(o); onAbrir(false); }} />
             </div>
           </div>
-        </>
+        </>,
+        document.body,
       )}
     </div>
   );
