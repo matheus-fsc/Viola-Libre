@@ -41,6 +41,7 @@ import { ChordEditorModal } from '../../components/ChordEditorModal';
 import { TabTransposerBlock } from '../../components/TabTransposerBlock';
 import { SourceVideoPanel, type SourceVideoClock } from '../../components/SourceVideoPanel';
 import { splitHtmlByTabs, TAB_POSITIONS, type ContentSegment } from '../../engine/tabTransposer';
+import { instrumentoDaCifra } from '../../engine/instrumentoDaCifra';
 import '../../components/Cifras.css';
 import { extractYouTubeId, fetchBestTiming, fetchTimings, type TimingContribution } from '../../services/timingApi';
 import { fetchYouTubeDuration } from '../../services/youtubeApi';
@@ -676,6 +677,38 @@ export const CifraViewer: React.FC = () => {
     // por cima do que o músico acabou de escolher. O ref já garante a única passagem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cifra, artistSlug, songSlug]);
+
+  /**
+   * Cifra escrita para viola (versão "Viola", do Cifras de Viola) abre em viola, na afinação
+   * da tablatura, sem mexer na preferência salva: a próxima cifra comum volta ao instrumento
+   * de sempre. Uma vez por cifra aberta, para a troca feita à mão valer em seguida.
+   */
+  const instrumentoAplicadoRef = useRef<number | null>(null);
+  const instrumentoForcadoRef = useRef(false);
+  useEffect(() => {
+    if (!cifra) return;
+    // Pelo id da cifra carregada, não pela rota: ao trocar de música a rota muda antes da
+    // cifra nova chegar, e decidir com a anterior ainda na tela aplicaria o instrumento dela.
+    if (instrumentoAplicadoRef.current === cifra.id) return;
+    instrumentoAplicadoRef.current = cifra.id;
+    const daCifra = instrumentoDaCifra(cifra, songSlug);
+    if (daCifra) {
+      instrumentoForcadoRef.current = true;
+      // Mesma exceção do tom salvo: depende da cifra carregada e roda uma vez por música.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedInstId(daCifra.instId);
+      setSelectedTuningId(daCifra.tuningId);
+      setTabPosIdx(0);
+    } else if (instrumentoForcadoRef.current) {
+      instrumentoForcadoRef.current = false;
+      const preferido = PRESET_INSTRUMENTS.find(i => i.id === getPreferredInstrumentId()) || PRESET_INSTRUMENTS[0];
+      setSelectedInstId(preferido.id);
+      setSelectedTuningId(preferido.defaultTuningId || preferido.tunings[0].id);
+      setTabPosIdx(0);
+    }
+    // songSlug fica fora: só conta junto com a cifra que acabou de chegar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cifra]);
 
   /**
    * Busca de antemão a cifra seguinte (e a anterior) da lista.
