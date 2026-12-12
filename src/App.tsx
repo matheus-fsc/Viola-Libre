@@ -742,7 +742,7 @@ function App() {
 
   return (
     <div
-      className="min-h-screen flex flex-col justify-between overflow-x-hidden font-sans select-none relative"
+      className="min-h-screen flex flex-col justify-between overflow-x-clip font-sans select-none relative"
       style={{ paddingBottom: sequencerPad }}
     >
       {/* Título da página para leitor de tela e para o buscador: visualmente oculto,
@@ -1629,11 +1629,12 @@ function App() {
           }}
         >
           {/* Start Button & Tabs */}
-          <div className="flex gap-1.5 items-center h-full">
+          {/* Como no XP: com pouca largura os botões encolhem e cortam o rótulo, nunca quebram a linha. */}
+          <div className="flex min-w-0 flex-1 gap-1 lg:gap-1.5 items-center h-full overflow-hidden pr-1">
             {/* Collapse button */}
             <button
               onClick={() => setIsTaskbarCollapsed(true)}
-              className="h-[28px] w-[24px] flex items-center justify-center bg-[#ece9d8] text-black border border-white border-r-[#808080] border-b-[#808080] hover:bg-white active:border-t-[#808080] active:border-l-[#808080] rounded cursor-pointer select-none text-[10px] font-bold"
+              className="h-[28px] w-[24px] shrink-0 flex items-center justify-center bg-[#ece9d8] text-black border border-white border-r-[#808080] border-b-[#808080] hover:bg-white active:border-t-[#808080] active:border-l-[#808080] rounded cursor-pointer select-none text-[10px] font-bold"
               title={t('barraTarefas.recolher')}
             >
               ◀
@@ -1648,64 +1649,64 @@ function App() {
             <button
               ref={botaoBarraRef}
               onClick={() => (rotaMinimizada ? restaurarJanela(rotaMinimizada) : goToTab('desktop'))}
-              className={`h-[28px] px-3 border text-xs font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
+              className={`h-[28px] min-w-0 max-w-[170px] shrink px-2 lg:px-3 border text-xs whitespace-nowrap font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
                 activeTab === 'desktop' && !rotaMinimizada
                   ? 'bg-[#3a8bfb] text-white border-[#002fa7] border-t-white border-l-white shadow-[inset_1px_1px_0_#ffffff50]'
                   : 'bg-[#ece9d8] text-black border-white border-r-[#808080] border-bottom-[#808080] hover:bg-white'
               }`}
               title={secaoMinimizada ? t('barraTarefas.restaurarSecao', { secao: secaoMinimizada }) : t('barraTarefas.mostrarAreaDeTrabalho')}
             >
-              <span>{rotaMinimizada ? t('barraTarefas.restaurarJanela') : t('barraTarefas.areaDeTrabalho')}</span>
+              <span className="truncate">{rotaMinimizada ? t('barraTarefas.restaurarJanela') : t('barraTarefas.areaDeTrabalho')}</span>
             </button>
 
             <button
               onClick={() => goToTab('cifras')}
-              className={`h-[28px] px-3 border text-xs font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
+              className={`h-[28px] min-w-0 max-w-[170px] shrink px-2 lg:px-3 border text-xs whitespace-nowrap font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
                 activeTab === 'cifras'
                   ? 'bg-[#3a8bfb] text-white border-[#002fa7] border-t-white border-l-white shadow-[inset_1px_1px_0_#ffffff50]'
                   : 'bg-[#ece9d8] text-black border-white border-r-[#808080] border-bottom-[#808080] hover:bg-white'
               }`}
             >
-              <span>{t('abas.cifras')}</span>
+              <span className="truncate">{t('abas.cifras')}</span>
             </button>
 
             <button 
               onClick={() => goToTab('favorites')}
-              className={`h-[28px] px-3 border text-xs font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
+              className={`h-[28px] min-w-0 max-w-[170px] shrink px-2 lg:px-3 border text-xs whitespace-nowrap font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
                 activeTab === 'favorites'
                   ? 'bg-[#3a8bfb] text-white border-[#002fa7] border-t-white border-l-white shadow-[inset_1px_1px_0_#ffffff50]'
                   : 'bg-[#ece9d8] text-black border-white border-r-[#808080] border-bottom-[#808080] hover:bg-white'
               }`}
             >
-              <span>{t('barraTarefas.favoritosContador', { quantidade: cifraFavorites.entries.length })}</span>
+              <span className="truncate">{t('barraTarefas.favoritosContador', { quantidade: cifraFavorites.entries.length })}</span>
             </button>
 
             <button 
               onClick={() => goToTab('chords')}
-              className={`h-[28px] px-3 border text-xs font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
+              className={`h-[28px] min-w-0 max-w-[170px] shrink px-2 lg:px-3 border text-xs whitespace-nowrap font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
                 activeTab === 'chords'
                   ? 'bg-[#3a8bfb] text-white border-[#002fa7] border-t-white border-l-white shadow-[inset_1px_1px_0_#ffffff50]'
                   : 'bg-[#ece9d8] text-black border-white border-r-[#808080] border-bottom-[#808080] hover:bg-white'
               }`}
             >
-              <span>{t('abasCurtas.chords')}</span>
+              <span className="truncate">{t('abasCurtas.chords')}</span>
             </button>
             
             <button 
               onClick={() => setShowCifraWindow(true)}
-              className={`h-[28px] px-3 border text-xs font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
+              className={`h-[28px] min-w-0 max-w-[170px] shrink px-2 lg:px-3 border text-xs whitespace-nowrap font-mono font-bold rounded flex items-center gap-1.5 select-none cursor-pointer ${
                 showCifraWindow
                   ? 'bg-[#3a8bfb] text-white border-[#002fa7] border-t-white border-l-white shadow-[inset_1px_1px_0_#ffffff50]'
                   : 'bg-[#ece9d8] text-black border-white border-r-[#808080] border-bottom-[#808080] hover:bg-white'
               }`}
             >
-              <IconNotepad className="w-3.5 h-3.5" />
-              <span>{t('barraTarefas.minhaCifraContador', { quantidade: cifraVoicings.length })}</span>
+              <IconNotepad className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t('barraTarefas.minhaCifraContador', { quantidade: cifraVoicings.length })}</span>
             </button>
           </div>
 
           {/* System Tray (Clock and icons) */}
-          <div className="h-[30px] bg-[#0997f7] border-l-2 border-[#1a6b1a] flex items-center px-3 gap-2 text-white font-mono text-xs shadow-[inset_1px_1px_1px_#ffffff30] rounded-l-sm">
+          <div className="h-[30px] shrink-0 whitespace-nowrap bg-[#0997f7] border-l-2 border-[#1a6b1a] flex items-center px-2 lg:px-3 gap-1 lg:gap-2 text-white font-mono text-xs shadow-[inset_1px_1px_1px_#ffffff30] rounded-l-sm">
             {/* As Preferências não estão na faixa de abas de propósito: são painel de
                 configuração, não uma seção de conteúdo, e um sétimo botão lá espremeria a
                 faixa justamente na largura onde ela já rola na horizontal. O caminho é o
@@ -1727,10 +1728,11 @@ function App() {
             >
               <span className={editorSession ? "text-[#ddffdd]" : "opacity-70"}>{t('barraTarefas.editor')}</span>
             </button>
-            <div className="w-[1.5px] h-4 bg-white/30 mx-1"></div>
+            {/* Termos também tem atalho na área de trabalho: em tela estreita sai da bandeja. */}
+            <div className="hidden lg:block w-[1.5px] h-4 bg-white/30 mx-1"></div>
             <button
               onClick={() => goToTab('termos')}
-              className={`cursor-pointer hover:bg-white/20 px-1 rounded transition-colors ${activeTab === 'termos' ? 'text-[#ddffdd] font-bold' : ''}`}
+              className={`hidden lg:inline cursor-pointer hover:bg-white/20 px-1 rounded transition-colors ${activeTab === 'termos' ? 'text-[#ddffdd] font-bold' : ''}`}
               title={t('abas.termos')}
             >
               {t('abas.termos')}
