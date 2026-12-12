@@ -5,15 +5,18 @@ import { scrubTime, type ScrubBase } from '../../engine/melodyScrub';
 import type { Tuning } from '../../engine/types';
 import type { TimingContribution } from '../../services/timingApi';
 import { useT } from '../../i18n';
+import { TriangleAlert, X } from 'lucide-react';
 
 /** Faixa fixa na barra da rolagem. Dentro da letra ela abria um vão em cada frase. */
-export function SyncedMelody({ timing, tuning, view, frameRef, time, onSeek }: {
+export function SyncedMelody({ timing, tuning, view, frameRef, time, onSeek, onHide }: {
   timing: TimingContribution;
   tuning: Tuning;
   view: MelodyView;
   frameRef: MutableRefObject<((time: number) => void) | null>;
   time: number;
   onSeek(time: number): void;
+  /** Desliga partes da melodia direto pelo player. */
+  onHide(parts: readonly (keyof MelodyView)[]): void;
 }) {
   const t = useT();
   const [frameTime, setFrameTime] = useState({ source: time, now: time });
@@ -57,7 +60,23 @@ export function SyncedMelody({ timing, tuning, view, frameRef, time, onSeek }: {
   // Altura fixa: a barra não pode pular a cada troca entre canto e pausa.
   return <div className="bevel-in bg-[#f5f8ff] border border-[#98acd0] px-1 py-0.5 text-[10px] text-[#002fa7] font-mono leading-tight w-full min-w-0 md:w-0 md:min-w-full h-[132px] overflow-hidden touch-pan-y select-none cursor-ew-resize"
     title={t('melody.drag')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
-    <div className="text-[#8a4b00] font-bold">⚠ {t('melody.automatic')}</div>
+    <div className="flex items-center gap-1 text-[#8a4b00] font-bold">
+      <TriangleAlert size={11} strokeWidth={2.5} className="shrink-0" aria-hidden />
+      <span className="min-w-0 flex-1 truncate">{t('melody.automatic')}</span>
+      {/* O X desliga a parte que está na tela; sem trecho na tela, desliga as que estiverem ligadas. */}
+      {(() => {
+        const parts: (keyof MelodyView)[] = range ? [range.instrumental ? 'guitar' : 'vocal']
+          : (['vocal', 'guitar'] as const).filter(part => view[part]);
+        const label = parts.length === 1 ? t(parts[0] === 'vocal' ? 'melody.ocultarVoz' : 'melody.ocultarViolao') : t('melody.ocultarTudo');
+        return (
+          <button type="button" title={label} aria-label={label}
+            onPointerDown={e => e.stopPropagation()} onClick={() => onHide(parts)}
+            className="shrink-0 -my-0.5 inline-flex items-center justify-center border border-transparent p-0.5 text-[#002fa7] hover:border-gray-400 hover:bg-white cursor-pointer">
+            <X size={12} strokeWidth={3} aria-hidden />
+          </button>
+        );
+      })()}
+    </div>
     {range ? <MelodyStrip key={`${range.start}-${range.instrumental}`} range={range} tuning={tuning} time={clock} />
       : <div className="h-[110px] flex items-center justify-center text-gray-600">{t('melody.empty')}</div>}
   </div>;
