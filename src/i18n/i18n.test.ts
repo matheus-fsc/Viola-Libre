@@ -88,6 +88,8 @@ describe('dicionários', () => {
       'cifra.folhaTabs',
       'cifra.folhaInstrumentoCurto',
       'cifra.folhaApiBpm',
+      // Estágio de software: "alpha" é o mesmo termo em português e em inglês.
+      'cifra.rolagemTimingAlpha',
       'tom.pontos',
       // Exemplo de cifra: é uma letra brasileira, e traduzir a letra de exemplo
       // ensinaria a sintaxe com um dado que o acervo não tem.
