@@ -58,7 +58,12 @@ describe('buildScrollTimingChoices', () => {
   it('omite a variante quando não há tempo de tablatura para cortar', () => {
     const { choices, selected } = buildScrollTimingChoices([auto], ['lyric', 'chord', 'lyric', 'tab'], auto, 'auto-sem-dedilhado');
     expect(choices.map(choice => choice.id)).toEqual(['default', 'auto-original']);
-    expect(selected.id).toBe('auto-original');
+    expect(selected.id).toBe('default');
+  });
+
+  it('não pré-seleciona o automático (alpha) mesmo quando ele é o melhor timing', () => {
+    expect(buildScrollTimingChoices([auto], ['lyric', 'tab', 'lyric'], auto, null).selected.id).toBe('default');
+    expect(buildScrollTimingChoices([auto, legacy], ['lyric', 'tab', 'lyric'], auto, null).selected.id).toBe('legacy');
   });
 
   it('mantém as passagens repetidas nas duas opções automáticas', () => {
