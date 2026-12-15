@@ -43,7 +43,7 @@ import { SourceVideoPanel, type SourceVideoClock } from '../../components/Source
 import { splitHtmlByTabs, TAB_POSITIONS, type ContentSegment } from '../../engine/tabTransposer';
 import { instrumentoDaCifra } from '../../engine/instrumentoDaCifra';
 import '../../components/Cifras.css';
-import { extractYouTubeId, fetchBestTiming, fetchTimings, type TimingContribution } from '../../services/timingApi';
+import { extractYouTubeId, fetchBestTiming, fetchTimings, timingsDaCifra, type TimingContribution } from '../../services/timingApi';
 import { fetchYouTubeDuration } from '../../services/youtubeApi';
 import { useYouTubeJsConsent } from '../../hooks/useYouTubeJsAllowed';
 import { useSeo } from '../../hooks/useSeo';
@@ -216,10 +216,9 @@ function fmtTime(sec: number): string {
 
 /** A prévia que o editor de timing deixou para esta música. Storage bloqueado ou JSON
  *  corrompido valem como "sem prévia": é um atalho de revisão, não dado de que se dependa. */
-function lerPreviaTiming(songSlug: string | undefined): TimingContribution | null {
-  if (!songSlug) return null;
+function lerPreviaTiming(cifraSlug: string): TimingContribution | null {
   try {
-    const guardado = localStorage.getItem(`viola_preview_timing_${songSlug}`);
+    const guardado = localStorage.getItem(`viola_preview_timing_${cifraSlug}`);
     return guardado ? JSON.parse(guardado) : null;
   } catch {
     return null;
@@ -407,19 +406,21 @@ export const CifraViewer: React.FC = () => {
   const [maxScroll, setMaxScroll] = useState(0);
   // A prévia vem do editor de timing pelo localStorage, e é de UMA música: o estado guarda
   // de qual, e trocar de rota relê no próprio render, sem o render extra de um efeito.
-  const [previa, setPrevia] = useState(() => ({ slug: songSlug, timing: lerPreviaTiming(songSlug) }));
-  if (songSlug && previa.slug !== songSlug) setPrevia({ slug: songSlug, timing: lerPreviaTiming(songSlug) });
+  // Com o artista: há centenas de músicas diferentes com o mesmo nome.
+  const timingSlug = `${artistSlug}/${songSlug}`;
+  const [previa, setPrevia] = useState(() => ({ slug: timingSlug, timing: lerPreviaTiming(timingSlug) }));
+  if (songSlug && previa.slug !== timingSlug) setPrevia({ slug: timingSlug, timing: lerPreviaTiming(timingSlug) });
   const previewTiming = previa.timing;
-  const setPreviewTiming = (timing: TimingContribution | null) => setPrevia({ slug: songSlug, timing });
+  const setPreviewTiming = (timing: TimingContribution | null) => setPrevia({ slug: timingSlug, timing });
   const [bestTimingResult, setBestTimingResult] = useState<{ slug: string; timing: TimingContribution | null } | null>(null);
-  const bestTiming = bestTimingResult?.slug === songSlug ? bestTimingResult?.timing : null;
+  const bestTiming = bestTimingResult?.slug === timingSlug ? bestTimingResult?.timing : null;
   const [scrollChoice, setScrollChoice] = useState<ScrollTimingChoice | null>(null);
   const [scrollChooser, setScrollChooser] = useState<(ReturnType<typeof buildScrollTimingChoices> & { switching: boolean }) | null>(null);
   const timingMedia = previewTiming ?? (scrollChoice ? scrollChoice.timing : bestTiming) ?? null;
   // O Treinar segue a gravação quando há timing; sem ele, só abre o vídeo (handleTraining).
   // Saída do pipeline de geração (api/gerar.py grava video_source = 'gerado').
   const cifraGerada = cifra?.video_source === 'gerado';
-  const treinoEstado: EstadoTreino = bestTimingResult?.slug !== songSlug ? 'carregando' : bestTiming ? 'sincronizado' : 'semTiming';
+  const treinoEstado: EstadoTreino = bestTimingResult?.slug !== timingSlug ? 'carregando' : bestTiming ? 'sincronizado' : 'semTiming';
   const beats = useMemo(() => trustedBeats(timingMedia), [timingMedia]);
   const [showPulse, setShowPulse] = useState(() => {
     try { return localStorage.getItem('viola_show_pulse') === '1'; } catch { return false; }
@@ -837,14 +838,14 @@ export const CifraViewer: React.FC = () => {
     if (choice) {
       setScrollChoice(choice);
       if (previewTiming) {
-        setPrevia({ slug: songSlug, timing: null });
-        try { localStorage.removeItem(`viola_preview_timing_${songSlug}`); } catch { /* A seleção vale mesmo com o armazenamento bloqueado. */ }
+        setPrevia({ slug: timingSlug, timing: null });
+        try { localStorage.removeItem(`viola_preview_timing_${timingSlug}`); } catch { /* A seleção vale mesmo com o armazenamento bloqueado. */ }
       }
     }
     setScrollChooser(null);
     if (choice?.timing ?? previewTiming) pageRef.current?.focus({ preventScroll: true });
     setAutoScroll(true);
-  }, [prefersTabs, previewTiming, rememberTabPosition, scrollChoice?.id, songSlug, timingMedia?.updatedAt]);
+  }, [prefersTabs, previewTiming, rememberTabPosition, scrollChoice?.id, timingSlug, timingMedia?.updatedAt]);
 
   const openScrollChooser = useCallback(async (switching: boolean) => {
     if (!songSlug || !cifra || scrollRequestRef.current) return;
@@ -859,7 +860,7 @@ export const CifraViewer: React.FC = () => {
     if (request.signal.aborted) return;
     scrollRequestRef.current = null;
     // Se a lista estiver indisponível, o melhor timing ainda pode ser usado.
-    const available = timings ?? (best ? [best] : []);
+    const available = timings ? timingsDaCifra(timings, cifra.video_url, best) : best ? [best] : [];
     if (!available.length) {
       startScroll(DEFAULT_SCROLL_TIMING, switching);
       return;
@@ -883,7 +884,7 @@ export const CifraViewer: React.FC = () => {
     ]);
     if (request.signal.aborted) return;
     scrollRequestRef.current = null;
-    const available = timings ?? (best ? [best] : []);
+    const available = timings ? timingsDaCifra(timings, cifra.video_url, best) : best ? [best] : [];
     const { choices } = buildScrollTimingChoices(available, cifraTimingLines(cifra.content_html).map(classifyLine), best ?? null, null);
     const choice = chooseTrainingTiming(choices, best ?? null);
     // Sem timing sincronizado, mas com vídeo: a rolagem estimada pela duração acompanha bem
@@ -1705,12 +1706,12 @@ export const CifraViewer: React.FC = () => {
   }, [lyricsPopup]);
 
   useEffect(() => {
-    if (!songSlug) return;
+    if (!artistSlug || !songSlug) return;
     let cancelled = false;
-    const request = fetchBestTiming(songSlug).catch(() => null);
+    const request = fetchBestTiming(artistSlug, songSlug).catch(() => null);
     bestTimingRequestRef.current = request;
     void request.then(timing => {
-      if (!cancelled) setBestTimingResult({ slug: songSlug, timing });
+      if (!cancelled) setBestTimingResult({ slug: `${artistSlug}/${songSlug}`, timing });
     });
     return () => {
       cancelled = true;
@@ -3003,7 +3004,7 @@ export const CifraViewer: React.FC = () => {
               {t('cifra.editar')}
             </button>
             <button
-              onClick={() => { setPreviewTiming(null); if (songSlug) localStorage.removeItem(`viola_preview_timing_${songSlug}`); }}
+              onClick={() => { setPreviewTiming(null); if (songSlug) localStorage.removeItem(`viola_preview_timing_${timingSlug}`); }}
               className="bevel-out bg-[var(--color-winxp-panel)] border border-gray-400 px-1.5 py-0 text-[10px] font-bold hover:bg-white text-[#cc3300]"
             >
               ✕
