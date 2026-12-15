@@ -5,143 +5,10 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Flame, Heart, FileText, Music, Guitar, TrendingUp, Sparkles } from 'lucide-react';
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
 import { useSeo } from '../../hooks/useSeo';
+import { AbaGeneros } from './AbaGeneros';
 import { CartaoArtista } from './CartaoArtista';
 import { useMaisBuscadas } from '../../hooks/useMaisBuscadas';
 
-// ─── Genre flag SVGs ──────────────────────────────────────────────────────────
-// Simplified cute flags used as button backgrounds in the genre grid.
-
-const FlagBR: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="120" height="84" fill="#009B3A"/>
-    <polygon points="60,6 114,42 60,78 6,42" fill="#FEDF00"/>
-    <circle cx="60" cy="42" r="20" fill="#002776"/>
-    <rect x="40" y="39.5" width="40" height="5" fill="white" rx="2.5"/>
-    {([[52,36],[60,31],[68,36],[56,47],[64,47]] as [number,number][]).map(([cx,cy],i) => (
-      <circle key={i} cx={cx} cy={cy} r="2.5" fill="white"/>
-    ))}
-  </svg>
-);
-
-const FlagUS: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    {[0,1,2,3,4,5,6].map(i => (
-      <rect key={i} x="0" y={i*12} width="120" height="12" fill={i%2===0 ? "#B22234" : "#F5F5F5"}/>
-    ))}
-    <rect x="0" y="0" width="50" height="45" fill="#3C3B6E"/>
-    {([7,16,25,34] as number[]).flatMap(y => ([8,17,26,35,44] as number[]).map(x => (
-      <circle key={`${x}-${y}`} cx={x} cy={y} r="2.2" fill="white"/>
-    )))}
-  </svg>
-);
-
-const FlagUK: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="120" height="84" fill="#012169"/>
-    <line x1="0" y1="0" x2="120" y2="84" stroke="white" strokeWidth="16"/>
-    <line x1="120" y1="0" x2="0" y2="84" stroke="white" strokeWidth="16"/>
-    <line x1="0" y1="0" x2="120" y2="84" stroke="#C8102E" strokeWidth="10"/>
-    <line x1="120" y1="0" x2="0" y2="84" stroke="#C8102E" strokeWidth="10"/>
-    <rect x="50" y="0" width="20" height="84" fill="white"/>
-    <rect x="0" y="32" width="120" height="20" fill="white"/>
-    <rect x="54" y="0" width="12" height="84" fill="#C8102E"/>
-    <rect x="0" y="36" width="120" height="12" fill="#C8102E"/>
-  </svg>
-);
-
-const FlagJM: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <polygon points="0,0 120,0 60,42" fill="#FED100"/>
-    <polygon points="0,84 120,84 60,42" fill="#FED100"/>
-    <polygon points="0,0 0,84 60,42" fill="#009B3A"/>
-    <polygon points="120,0 120,84 60,42" fill="#009B3A"/>
-    <line x1="0" y1="0" x2="120" y2="84" stroke="black" strokeWidth="14"/>
-    <line x1="120" y1="0" x2="0" y2="84" stroke="black" strokeWidth="14"/>
-  </svg>
-);
-
-const FlagAR: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="120" height="84" fill="#74ACDF"/>
-    <rect y="28" width="120" height="28" fill="white"/>
-    <circle cx="60" cy="42" r="10" fill="#F6B40E"/>
-    {Array.from({length:16},(_,i)=>{const a=i*(Math.PI*2/16); return(
-      <line key={i} x1="60" y1="42" x2={60+Math.cos(a)*16} y2={42+Math.sin(a)*16} stroke="#F6B40E" strokeWidth="2.5"/>
-    )})}<circle cx="60" cy="42" r="6" fill="#843511"/>
-  </svg>
-);
-
-const FlagFR: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0"  width="40" height="84" fill="#002395"/>
-    <rect x="40" width="40" height="84" fill="#EDEDED"/>
-    <rect x="80" width="40" height="84" fill="#ED2939"/>
-  </svg>
-);
-
-const FlagMX: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0"  width="40" height="84" fill="#006847"/>
-    <rect x="40" width="40" height="84" fill="#FFFFFF"/>
-    <rect x="80" width="40" height="84" fill="#CE1126"/>
-    <circle cx="60" cy="42" r="9" fill="#8B6914" opacity="0.8"/>
-    <circle cx="60" cy="42" r="5" fill="#A0522D" opacity="0.9"/>
-  </svg>
-);
-
-const SymbolGospel: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="120" height="84" fill="#F5F0E0"/>
-    <rect x="54" y="10" width="12" height="64" fill="#D4AF37" rx="4"/>
-    <rect x="28" y="26" width="64" height="12" fill="#D4AF37" rx="4"/>
-    <circle cx="84" cy="18" r="9" fill="#FFE87A" opacity="0.65"/>
-    <circle cx="94" cy="28" r="5" fill="#FFE87A" opacity="0.45"/>
-  </svg>
-);
-
-const FlagGeneric: React.FC = () => (
-  <svg viewBox="0 0 120 84" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="120" height="84" fill="#dde4f0"/>
-    <text x="60" y="52" textAnchor="middle" fontSize="42" fill="#a0b0cc" fontFamily="serif">♪</text>
-  </svg>
-);
-
-function norm(s: string) {
-  return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-}
-
-function getGenreFlag(genre: string): React.ReactNode {
-  const g = norm(genre);
-
-  if (/mpb|sertanejo|forro|axe|pagode|samba|bossa|caipira|baiao|arrocha|xote|piseiro|pisadinha|tecnobrega|modao|regional|tropica|rock.?nac|pop.?nac|hip.?hop.*(br|nac)|funk.*(br|carioca|nac)|pagod/.test(g))
-    return <FlagBR />;
-
-  if (/reggae/.test(g))
-    return <FlagJM />;
-
-  if (/tango/.test(g))
-    return <FlagAR />;
-
-  if (/rock|metal|punk|grunge|indie|alternativ|hard.?rock|heavy/.test(g))
-    return <FlagUK />;
-
-  if (/country|blues|jazz|americana|soul|r.?b|hip.?hop|rap/.test(g))
-    return <FlagUS />;
-
-  if (/latino|bolero|flamenco|latin/.test(g))
-    return <FlagMX />;
-
-  if (/romani/.test(g))
-    return <FlagFR />;
-
-  if (/gospel|religios|espiritua|crist|evan|louvor/.test(g))
-    return <SymbolGospel />;
-
-  if (/pop/.test(g))
-    return <FlagUS />;
-
-  return <FlagGeneric />;
-}
 import {
   isAbortError,
   ARTISTAS_POR_PEDIDO,
@@ -150,8 +17,6 @@ import {
   registrarEscolhaNaBusca,
   getTopSongs,
   getTopLikes,
-  getGeneros,
-  getArtistsByGenre,
   type Artist,
   type GlobalSearchResult
 } from '../../services/api';
@@ -211,6 +76,7 @@ export const ArtistList: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSearch = searchParams.get('busca') ?? '';
   const initialMode = parseSearchMode(searchParams.get('modo'));
+  const [modoDeChegada] = useState(initialMode);
 
   const [search, setSearch] = useState(initialSearch);
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
@@ -230,14 +96,11 @@ export const ArtistList: React.FC = () => {
   const [loadingSongs, setLoadingSongs] = useState(false);
   const [hasSearchedSongs, setHasSearchedSongs] = useState(false);
 
-  // Estados para Gêneros
-  const [generos, setGeneros] = useState<string[]>([]);
-  const [loadingGeneros, setLoadingGeneros] = useState(false);
-  const [selectedGenero, setSelectedGenero] = useState<string | null>(null);
-  const [generoArtists, setGeneroArtists] = useState<Artist[]>([]);
-  const [loadingGeneroArtists, setLoadingGeneroArtists] = useState(false);
+  // O gênero aberto vem da URL, e não de um estado: é o que dá link próprio a cada gênero e
+  // faz o voltar sair do artista para o gênero, e do gênero para a grade.
+  const generoAberto = searchMode === 'generos' ? searchParams.get('genero') : null;
 
-  // visibleCount só usado pelos modos musicas/top/generos (client-side slice)
+  // visibleCount só usado pelos modos musicas/top (client-side slice)
   // Os dois rankings são um modo só na interface ("Populares"), dois no estado.
   const isPopulares = searchMode === 'top_views' || searchMode === 'top_likes';
 
@@ -252,7 +115,9 @@ export const ArtistList: React.FC = () => {
   // O que está de fato à mostra depende do modo: em 'artistas' quem pagina é o servidor,
   // nos outros é o slice local.
   const itensAMostra = searchMode === 'artistas' ? pagedArtists.length : visibleCount;
-  useListScrollRestoration(itensAMostra, itensAMostra > 0);
+  // A aba Gêneros cuida da própria rolagem. Quem chegou por ela não restaura nada aqui: a
+  // posição guardada é a dela, e não a da lista que a pessoa abrir em seguida.
+  useListScrollRestoration(itensAMostra, itensAMostra > 0 && modoDeChegada !== 'generos');
 
 
   // A busca vira URL (`?busca=`), e cada termo digitado seria uma página nova aos olhos
@@ -277,11 +142,15 @@ export const ArtistList: React.FC = () => {
   // Estado -> URL. `replace` porque cada tecla não merece uma entrada no histórico: o botão
   // voltar do navegador deve sair da busca, não desfazê-la letra por letra.
   useEffect(() => {
-    const next = new URLSearchParams();
-    if (debouncedSearch) next.set('busca', debouncedSearch);
-    if (searchMode !== 'artistas') next.set('modo', searchMode);
-    if (selectedLetter) next.set('letra', selectedLetter);
-    setSearchParams(next, { replace: true });
+    setSearchParams(atual => {
+      const next = new URLSearchParams();
+      if (debouncedSearch) next.set('busca', debouncedSearch);
+      if (searchMode !== 'artistas') next.set('modo', searchMode);
+      const genero = searchMode === 'generos' ? atual.get('genero') : null;
+      if (genero) next.set('genero', genero);
+      else if (selectedLetter && searchMode !== 'generos') next.set('letra', selectedLetter);
+      return next;
+    }, { replace: true });
   }, [debouncedSearch, searchMode, selectedLetter, setSearchParams]);
 
   // Carrega primeira página quando filtros mudam.
@@ -384,33 +253,9 @@ export const ArtistList: React.FC = () => {
         setSongResults([]);
         setLoadingSongs(false);
       });
-    } else if (searchMode === 'generos') {
-      setLoadingGeneros(true);
-      getGeneros().then(data => {
-        setGeneros(Array.isArray(data) ? data : []);
-        setLoadingGeneros(false);
-      }).catch(() => {
-        setGeneros([]);
-        setLoadingGeneros(false);
-      });
       /* eslint-enable react-hooks/set-state-in-effect */
     }
   }, [searchMode]);
-
-  // Load Artists for a specific Genre
-  useEffect(() => {
-    if (searchMode === 'generos' && selectedGenero) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setLoadingGeneroArtists(true);
-      getArtistsByGenre(selectedGenero).then(data => {
-        setGeneroArtists(Array.isArray(data) ? data : []);
-        setLoadingGeneroArtists(false);
-      }).catch(() => {
-        setGeneroArtists([]);
-        setLoadingGeneroArtists(false);
-      });
-    }
-  }, [searchMode, selectedGenero]);
 
   // Debounced song search
   useEffect(() => {
@@ -454,7 +299,7 @@ export const ArtistList: React.FC = () => {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setVisibleCount(32);
-  }, [searchMode, selectedGenero]);
+  }, [searchMode]);
 
 
   return (
@@ -491,13 +336,13 @@ export const ArtistList: React.FC = () => {
             que lá sobra largura e ver tudo de uma vez é melhor. */}
         <div className="flex flex-nowrap md:flex-wrap gap-2 mb-4 p-2 bg-[var(--color-winxp-panel)] bevel-out overflow-x-auto md:overflow-x-visible touch-pan-x overscroll-x-contain no-scrollbar [&>button]:shrink-0">
           <button
-            onClick={() => { setSearchMode('musicas'); setSelectedGenero(null); }}
+            onClick={() => setSearchMode('musicas')}
             className={`px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'musicas' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
           >
             {t('explorador.modoMusicas')}
           </button>
           <button
-            onClick={() => { setSearchMode('artistas'); setSelectedGenero(null); }}
+            onClick={() => setSearchMode('artistas')}
             className={`px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'artistas' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
           >
             {t('explorador.modoArtistas')}
@@ -508,14 +353,14 @@ export const ArtistList: React.FC = () => {
               relevante. O estado continua sendo top_views/top_likes — nada muda na URL nem
               nos deep links. */}
           <button
-            onClick={() => { setSearchMode('top_views'); setSelectedGenero(null); }}
+            onClick={() => setSearchMode('top_views')}
             aria-expanded={isPopulares}
             className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${isPopulares ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
           >
             <TrendingUp size={16} className={isPopulares ? 'text-orange-300' : 'text-orange-500'} /> {t('explorador.modoPopulares')}
           </button>
           <button
-            onClick={() => { setSearchMode('generos'); setSelectedGenero(null); }}
+            onClick={() => { setSearchMode('generos'); if (generoAberto) setSearchParams({ modo: 'generos' }); }}
             className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'generos' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
           >
             <Guitar size={16} /> {t('explorador.modoGeneros')}
@@ -764,79 +609,7 @@ export const ArtistList: React.FC = () => {
             </div>
           )}
 
-          {searchMode === 'generos' && (
-            <div className="flex flex-col h-full">
-              {!selectedGenero ? (
-                loadingGeneros ? (
-                  <div className="flex items-center justify-center h-full text-sm text-gray-600">
-                    {t('explorador.carregandoGeneros')}
-                  </div>
-                ) : (
-                  /* Grade de colunas iguais, não flex-wrap. Com largura de conteúdo os 88
-                     botões variavam de 130 a 205px, então cada linha fechava com um ou dois
-                     itens e um buraco à direita — lia como layout quebrado, não como grade.
-                     Colunas fixas alinham tudo e enchem a linha. */
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 mt-2">
-                    {generos.map(g => (
-                      <button
-                        key={g}
-                        onClick={() => setSelectedGenero(g)}
-                        className="group relative overflow-hidden bevel-out bg-[var(--color-winxp-panel)] w-full h-full px-2 py-3 font-bold text-xs sm:text-sm hover:bg-[#e8e6dc] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white shadow-sm cursor-pointer"
-                      >
-                        {/* Flag background */}
-                        <span className="absolute inset-0 opacity-[0.22] group-hover:opacity-[0.35] transition-opacity duration-150 pointer-events-none select-none">
-                          {getGenreFlag(g)}
-                        </span>
-                        {/* Content — min-h de duas linhas pra que nomes curtos e nomes que
-                            quebram ("Alternativo / Indie") tenham a mesma altura. */}
-                        <span className="relative z-10 flex items-center justify-center gap-1.5 min-h-[2.4em]">
-                          <Guitar size={14} className="text-gray-700 shrink-0" />
-                          <span className="text-center leading-tight">{g}</span>
-                        </span>
-                      </button>
-                    ))}
-                    {generos.length === 0 && (
-                      <div className="w-full text-center text-sm text-gray-500 py-8">
-                        {t('explorador.nenhumGenero')}
-                      </div>
-                    )}
-                  </div>
-                )
-              ) : (
-                <div className="flex flex-col gap-4">
-                  <div className="flex items-center gap-3 border-b border-gray-300 pb-2 mb-2">
-                    <button
-                      onClick={() => setSelectedGenero(null)}
-                      className="text-sm font-bold bg-[#316ac5] text-white px-2 py-1 bevel-out active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
-                    >
-                      &lt; {t('comum.voltar')}
-                    </button>
-                    <h3 className="font-bold text-[#316ac5] text-lg">{t('explorador.topArtistas', { genero: selectedGenero })}</h3>
-                  </div>
-
-                  {loadingGeneroArtists ? (
-                    <div className="flex items-center justify-center h-full text-sm text-gray-600 py-8">
-                      {t('explorador.carregandoArtistasDe', { genero: selectedGenero })}
-                    </div>
-                  ) : (
-                    <>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                        {generoArtists.slice(0, visibleCount).map((artist, i) => (
-                          <CartaoArtista key={artist.id} artista={artist} indice={i} />
-                        ))}
-                      </div>
-
-                      <InfiniteLoader
-                        hasMore={visibleCount < generoArtists.length}
-                        onLoadMore={() => setVisibleCount(v => v + 32)}
-                        label={t('explorador.carregandoMaisArtistas')}
-                      />
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+          {searchMode === 'generos' && <AbaGeneros genero={generoAberto} />}
         </div>
       </div>
     </div>

@@ -309,7 +309,22 @@ export const ptBR = {
     maisBuscadas: 'Mais buscadas',
     top50Views: 'Top 50 Mais Visualizadas',
     top50Likes: 'Top 50 Mais Curtidas',
-    topArtistas: 'Top Artistas: {genero}',
+    todosGeneros: 'Todos os gêneros',
+    buscarGenero: 'Buscar gênero...',
+    nenhumGeneroCom: 'Nenhum gênero encontrado com "{termo}"',
+    generoVazio: 'Nenhum artista deste gênero no acervo ainda.',
+    umArtista: '{n} artista',
+    nArtistas: '{n} artistas',
+    generosParecidos: 'Gêneros parecidos',
+    familias: {
+      brasil: 'Brasil',
+      rock: 'Rock e alternativo',
+      metal: 'Metal e punk',
+      pop: 'Pop, rap e pista',
+      latina: 'América Latina e Espanha',
+      raizes: 'Raízes e mundo',
+      outros: 'Outros',
+    },
   },
 
   /* A tela da cifra: painel, carrossel de acordes, transporte e a folha do telefone. */
