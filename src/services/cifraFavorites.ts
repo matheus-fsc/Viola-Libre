@@ -17,6 +17,7 @@
 // músicas favoritadas, e organizar é um gesto pessoal que não precisa de round-trip.
 
 import { z } from 'zod';
+import { prettifySlug } from '../utils/siteMeta';
 import type { Chave, Variaveis } from '../i18n';
 import {
   favoriteCifra,
@@ -522,8 +523,7 @@ export const uncategorizedCount = (store: FavoritesStore): number =>
  * grava um nome aproximado. `mergeServerList` corrige depois com o nome real, que a rota
  * de favoritos do servidor devolve.
  */
-export const prettifySlug = (slug: string): string =>
-  slug.split('-').filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+export { prettifySlug };
 
 /**
  * Traz para a estante local o que o servidor conhece.

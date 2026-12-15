@@ -37,6 +37,9 @@
  * novo na raiz de `public/` deve entrar lá também.
  */
 
+import { seoDoCaminho } from '../src/utils/seoServidor';
+import { absoluteUrl, fullTitle } from '../src/utils/siteMeta';
+
 /**
  * Só o que a middleware usa do contexto do Pages Functions.
  *
@@ -56,6 +59,49 @@ const HOSPEDEIROS_NAO_INDEXAVEIS = /(^|\.)pages\.dev$/i;
 const HOSPEDEIRO_DE_PRODUCAO_DO_PAGES = 'viola-libre.pages.dev';
 const DOMINIO = 'https://violalibre.com.br';
 
+/** O pedaço do HTMLRewriter do runtime da Cloudflare que se usa aqui. */
+interface Elemento {
+  setAttribute(nome: string, valor: string): void;
+  setInnerContent(texto: string): void;
+  append(html: string, opcoes: { html: boolean }): void;
+}
+declare const HTMLRewriter: new () => {
+  on(seletor: string, tratador: { element(el: Elemento): void }): InstanceType<typeof HTMLRewriter>;
+  transform(resposta: Response): Response;
+};
+
+/**
+ * Escreve título, descrição, canônica e Open Graph da rota no HTML que sai daqui.
+ *
+ * As tags já existem no `index.html`; só o conteúdo muda, então continua havendo uma de
+ * cada e o `useSeo` segue atualizando as mesmas. O HTMLRewriter escapa texto e atributo.
+ */
+function comMetadados(resposta: Response, pathname: string): Response {
+  if (resposta.status !== 200 || !resposta.headers.get('content-type')?.includes('text/html')) return resposta;
+  const seo = seoDoCaminho(pathname);
+  if (!seo) return resposta;
+
+  const titulo = fullTitle(seo.title);
+  const url = absoluteUrl(seo.path);
+  const conteudo = (valor: string) => ({ element: (el: Elemento) => el.setAttribute('content', valor) });
+
+  const reescrita = new HTMLRewriter()
+    .on('title', { element: el => el.setInnerContent(titulo) })
+    .on('link[rel="canonical"]', { element: el => el.setAttribute('href', url) })
+    .on('meta[name="description"]', conteudo(seo.description))
+    .on('meta[property="og:title"]', conteudo(titulo))
+    .on('meta[property="og:description"]', conteudo(seo.description))
+    .on('meta[property="og:url"]', conteudo(url))
+    .on('meta[name="twitter:title"]', conteudo(titulo))
+    .on('meta[name="twitter:description"]', conteudo(seo.description));
+  if (seo.noindex) {
+    reescrita.on('head', {
+      element: el => el.append('<meta name="robots" content="noindex, follow">', { html: true }),
+    });
+  }
+  return reescrita.transform(resposta);
+}
+
 export const onRequest = async (context: ContextoPages): Promise<Response> => {
   let url: URL;
   try {
@@ -71,7 +117,7 @@ export const onRequest = async (context: ContextoPages): Promise<Response> => {
     return Response.redirect(DOMINIO + url.pathname + url.search, 301);
   }
 
-  const resposta = await context.next();
+  const resposta = comMetadados(await context.next(), url.pathname);
   if (!HOSPEDEIROS_NAO_INDEXAVEIS.test(url.hostname)) return resposta;
 
   // A resposta do `next()` vem com cabeçalhos imutáveis; recriar é o jeito
