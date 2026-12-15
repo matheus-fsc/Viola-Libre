@@ -8,6 +8,7 @@
 import { useState, type ReactNode } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useT } from '../../i18n';
+import { Cordas } from './Cordas';
 import type { CorDoGenero } from '../../utils/corDoGenero';
 import { ehDominioPublico, iniciaisDoArtista, type ArtistaWiki } from '../../services/artistaWiki';
 
@@ -55,12 +56,7 @@ export function PerfilArtista({ nome, genero, totalMusicas, totalVersoes, wiki, 
   return (
     <section aria-label={t('artista.perfilAria', { artista: nome })} className="relative overflow-hidden text-white"
       style={{ background: `linear-gradient(115deg, ${cor.escura} 0%, ${cor.base} 100%)` }}>
-      {/* Seis cordas atravessando o fundo: o único enfeite, e some onde há texto. */}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-2/5 opacity-20 [mask-image:linear-gradient(to_right,transparent,#000)]">
-        {[1, 1.5, 2, 2.5, 3, 4].map((h, i) => (
-          <span key={h} className="absolute inset-x-0 bg-white" style={{ height: h, top: `${14 + i * 14.5}%` }} />
-        ))}
-      </div>
+      <Cordas />
       <div className={`relative flex gap-4 p-4 sm:flex-row sm:gap-6 sm:p-6 ${foto ? 'flex-col' : 'items-center'}`}>
         <figure className={`m-0 flex shrink-0 items-end gap-3 sm:flex-col sm:items-stretch sm:gap-1 ${foto ? 'sm:w-[168px]' : ''}`}>
           {foto ? (

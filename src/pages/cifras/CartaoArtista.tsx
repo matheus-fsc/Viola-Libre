@@ -6,7 +6,12 @@ import { ehDominioPublico, iniciaisDoArtista } from '../../services/artistaWiki'
 import { corDoGenero } from '../../utils/corDoGenero';
 
 /** O artista numa lista: foto quando houver, iniciais na cor dele quando não. */
-export function CartaoArtista({ artista, indice }: { artista: Artist; indice: number }) {
+export function CartaoArtista({ artista, indice, semGenero }: {
+  artista: Artist;
+  indice: number;
+  /** Dentro da página do gênero, repeti-lo em cada cartão não diz nada. */
+  semGenero?: boolean;
+}) {
   const t = useT();
   const [falhou, setFalhou] = useState(false);
   // A mesma conta da página do artista, para a cor do cartão ser a que abre depois do clique.
@@ -49,7 +54,7 @@ export function CartaoArtista({ artista, indice }: { artista: Artist; indice: nu
       )}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="line-clamp-2 text-sm font-bold leading-snug break-words">{artista.name}</span>
-        {artista.genre && <span className="truncate text-xs">{artista.genre}</span>}
+        {artista.genre && !semGenero && <span className="truncate text-xs">{artista.genre}</span>}
       </span>
     </Link>
   );

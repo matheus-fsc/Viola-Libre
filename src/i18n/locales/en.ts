@@ -298,7 +298,22 @@ export const en: Dicionario = {
     maisBuscadas: 'Most searched',
     top50Views: 'Top 50 Most Viewed',
     top50Likes: 'Top 50 Most Liked',
-    topArtistas: 'Top Artists: {genero}',
+    todosGeneros: 'All genres',
+    buscarGenero: 'Search genres...',
+    nenhumGeneroCom: 'No genre found for "{termo}"',
+    generoVazio: 'No artists of this genre in the collection yet.',
+    umArtista: '{n} artist',
+    nArtistas: '{n} artists',
+    generosParecidos: 'Similar genres',
+    familias: {
+      brasil: 'Brazil',
+      rock: 'Rock and alternative',
+      metal: 'Metal and punk',
+      pop: 'Pop, rap and dance',
+      latina: 'Latin America and Spain',
+      raizes: 'Roots and world',
+      outros: 'Other',
+    },
   },
 
   cifra: {

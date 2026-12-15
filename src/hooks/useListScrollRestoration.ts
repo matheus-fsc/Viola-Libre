@@ -76,20 +76,24 @@ const VIGIA_FRAMES = 60;
  *
  * O pathname entra junto porque o índice sozinho se repete entre navegações diferentes: a
  * segunda entrada da aba pode ser o explorador hoje e a lista de um artista depois.
+ *
+ * O gênero aberto também entra: a grade e cada gênero são listas diferentes no mesmo caminho,
+ * e sem ele abrir Rock depois de voltar de Samba caía na rolagem de Samba.
  */
-function entryKey(pathname: string): string {
+function entryKey(pathname: string, search: string): string {
   const idx = (window.history.state?.idx ?? 0) as number;
-  return `${idx}:${pathname}`;
+  const genero = new URLSearchParams(search).get('genero');
+  return `${idx}:${pathname}${genero ? `?${genero}` : ''}`;
 }
 
 /** A entrada corrente, seja qual for a página — usada para detectar que já se navegou. */
 function chaveCorrente(): string {
-  return entryKey(window.location.pathname);
+  return entryKey(window.location.pathname, window.location.search);
 }
 
 function useEntryKey(): string {
-  const { pathname } = useLocation();
-  return entryKey(pathname);
+  const { pathname, search } = useLocation();
+  return entryKey(pathname, search);
 }
 
 function read(key: string): Snapshot | null {
