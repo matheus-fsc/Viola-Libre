@@ -14,7 +14,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
 import { useDragSheet } from '../../hooks/useDragSheet';
-import { ChevronDown, ChevronRight, FastForward, Gauge, Hand, Pause, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
+import { Activity, ArrowLeftRight, Check, ChevronDown, ChevronRight, CircleCheck, FastForward, Flag, Gauge, Hand, Pause, Repeat, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
 
 /** Abre uma folha com o conteúdo dado. */
 export interface DestinoFolha {
@@ -98,11 +98,11 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
                     }`}
                   >
                     <span className="text-base leading-none">{d.icone}</span>
-                    <span className="text-[10px] font-bold leading-none truncate max-w-full">
+                    <span className="text-[11px] font-bold leading-none truncate max-w-full">
                       {(d.tipo === 'folha' && d.rotuloCurto) || d.rotulo}
                     </span>
                     {d.tipo === 'folha' && d.valor && (
-                      <span className="text-[9px] leading-none text-[#002fa7] truncate max-w-full">{d.valor}</span>
+                      <span className="text-[10px] font-bold leading-none text-[#002fa7] truncate max-w-full">{d.valor}</span>
                     )}
                   </button>
                 );
@@ -162,9 +162,10 @@ function Folha({ folha, aberta, onFechar, onSaiu }: {
           <span className="font-bold text-xs">{folha.rotulo}</span>
           <button
             onClick={onFechar}
-            className="bevel-out bg-[var(--color-winxp-panel)] text-black px-2 py-0.5 text-[10px] font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
+            className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 text-white"
+            aria-label={t('comum.fechar')}
           >
-            ✕
+            <X size={12} strokeWidth={3} aria-hidden />
           </button>
         </div>
 
@@ -243,7 +244,12 @@ export function Stepper({ onMenos, onMais, children, rotuloMenos = '−', rotulo
 // ---------------------------------------------------------------------------
 
 interface TransporteProps {
-  pulseControls?: ReactNode;
+  /** Menu da melodia (já no modo `cheio`), quando a música tem melodia. */
+  melodia?: ReactNode;
+  /** Botão de pulsos, quando há batidas usáveis. */
+  pulsos?: { ativo: boolean; onToggle(): void };
+  /** Mostrador de pulso e contagem de entrada, que não são botões. */
+  extrasPulso?: ReactNode;
   measuredBpm?: string | null;
   userSeeking: boolean;
   onToggle(): void;
@@ -283,44 +289,69 @@ export function TransporteMobile(p: TransporteProps) {
   const [expandido, setExpandido] = useState(false);
   /** Float: 1.0000000001 nunca acontece com step 0.1, mas comparar por tolerância é barato. */
   const alterado = Math.abs(p.mult - 1) > 0.001;
-  const btn = 'bevel-out bg-[var(--color-winxp-panel)] px-2 py-2 text-xs font-bold border border-gray-400 text-[#002fa7] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
+  // Mesmas peças da barra do desktop: botões de transporte em bisel, chip verde do sync,
+  // botões pequenos azuis quando ligados. Só os alvos de toque são maiores (36px+).
+  const btn = 'bevel-out inline-flex min-h-[36px] min-w-[36px] items-center justify-center px-2 border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
+  // Célula da linha de botões: ocupa a fração inteira e tem 44px de altura para o polegar.
+  const cel = 'bevel-out inline-flex w-full min-h-[44px] min-w-0 items-center justify-center border border-gray-400 bg-[var(--color-winxp-panel)] text-[#002fa7] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
+  const chave = (ligado: boolean) => `inline-flex min-h-[36px] items-center justify-center gap-1 px-2.5 text-xs font-bold border leading-tight ${ligado ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 text-black'}`;
 
   return (
     <div className="flex flex-col">
-      <div className="flex flex-wrap items-center gap-1 px-1.5">{p.pulseControls}</div>
-      {/* Uma linha só, e apertada: numa viewport de 296px o slider é o primeiro a ser
-          espremido, então tudo em volta anda com gap-1.5 e o mostrador numérico só
-          aparece quando há largura para ele. */}
-      <div className="flex items-center gap-1.5 px-1.5 py-1.5">
+      {/* Os botões numa linha só, em células de largura igual: nenhum fica sobrando numa
+          linha própria, e a divisão acompanha a largura de qualquer telefone. */}
+      <div className="grid grid-flow-col auto-cols-fr gap-1 px-1.5 pt-1.5">
         <button
           onClick={p.onToggle}
-          className="bevel-out bg-[#316ac5] text-white px-2.5 py-2 text-xs font-bold border border-gray-400 shrink-0 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
+          className={`${cel} !bg-[#316ac5] !text-white`}
           title={p.userSeeking ? t('cifra.barraAjustando') : t('cifra.barraPausar')}
           aria-label={p.userSeeking ? t('cifra.barraAjustando') : t('cifra.barraPausarAria')}
         >
-          {p.userSeeking ? <Hand size={14} /> : <Pause size={14} />}
+          {p.userSeeking
+            ? <Hand size={17} strokeWidth={2.5} aria-hidden />
+            : <Pause size={17} strokeWidth={2.5} fill="currentColor" aria-hidden />}
         </button>
+        {p.melodia && <div className="flex min-w-0">{p.melodia}</div>}
+        {p.pulsos && (
+          <button
+            type="button"
+            onClick={p.pulsos.onToggle}
+            aria-pressed={p.pulsos.ativo}
+            className={`${cel} ${p.pulsos.ativo ? '!bg-[#316ac5] !text-white' : ''}`}
+            title={t('cifra.pulsos')}
+            aria-label={t('cifra.pulsos')}
+          >
+            <Activity size={17} strokeWidth={2.5} aria-hidden />
+          </button>
+        )}
+        <button
+          onClick={() => setExpandido(v => !v)}
+          aria-expanded={expandido}
+          className={`${cel} ${expandido ? '!bg-[#316ac5] !text-white' : ''}`}
+          title={expandido ? t('cifra.barraFecharAjustes') : t('cifra.barraAjustes')}
+          aria-label={expandido ? t('cifra.barraFecharAjustes') : t('cifra.barraAjustes')}
+        >
+          <Settings size={17} strokeWidth={2.25} aria-hidden />
+        </button>
+        <button onClick={p.onToggle} className={cel} title={t('cifra.barraParar')} aria-label={t('cifra.barraParar')}>
+          <X size={18} strokeWidth={2.75} aria-hidden />
+        </button>
+      </div>
 
-        {/* Velocidade contínua: três botões discretos gastavam a mesma largura e não
-            alcançavam o meio-termo, que é justamente onde o músico costuma parar.
-            Um velocímetro só, em vez de ícones nas duas pontas: o número à direita já
-            diz onde a alavanca está, e sobra largura para o slider na tela estreita.
-
-            Fora do 1×, o velocímetro vira o botão de voltar — ocupa o mesmo slot, então
-            o slider não encolhe, e aparece exatamente quando serve para algo. Slider é
-            fácil de esbarrar com o polegar, e sem isto não há caminho de volta ao normal
-            a não ser mirar o meio do curso. */}
+      {/* Velocidade contínua, na linha de baixo com a largura toda para o slider. Fora do
+          1×, o velocímetro vira o botão de voltar ao normal. */}
+      <div className="flex items-center gap-2 px-1.5 py-1.5">
         {alterado ? (
           <button
             onClick={() => p.onMult(1)}
-            className="bevel-out bg-[var(--color-winxp-panel)] px-1.5 py-1.5 border border-gray-400 shrink-0 text-[#cc3300] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
+            className={`${btn} shrink-0 !text-[#cc3300]`}
             title={t('cifra.barraVelocidadeNormal')}
             aria-label={t('cifra.barraVelocidadeNormalAria')}
           >
-            <RotateCcw size={13} />
+            <RotateCcw size={15} strokeWidth={2.5} aria-hidden />
           </button>
         ) : (
-          <Gauge size={15} className="shrink-0 text-[#002fa7]" aria-hidden />
+          <Gauge size={18} strokeWidth={2.25} className="shrink-0 text-[#002fa7]" aria-hidden />
         )}
         <input
           type="range"
@@ -329,84 +360,97 @@ export function TransporteMobile(p: TransporteProps) {
           step={0.1}
           value={p.mult}
           onChange={e => p.onMult(Number(e.target.value))}
-          className="flex-1 min-w-[60px] accent-[#316ac5] cursor-pointer"
+          className="h-6 flex-1 min-w-[60px] accent-[#316ac5] cursor-pointer"
           aria-label={`Velocidade da rolagem: ${p.mult.toFixed(1)}×`}
         />
-        {/* Vermelho fora do padrão, como o BPM editado à mão faz no painel. */}
-        <span className={`font-mono text-[10px] font-bold tabular-nums shrink-0 ${alterado ? 'text-[#cc3300]' : 'text-[#002fa7]'}`}>
+        <span className={`font-mono text-xs font-bold tabular-nums shrink-0 ${alterado ? 'text-[#cc3300]' : 'text-[#002fa7]'}`}>
           {p.mult.toFixed(1)}×
         </span>
-
-        <button
-          onClick={() => setExpandido(v => !v)}
-          aria-expanded={expandido}
-          className={`bevel-out px-2 py-2 text-xs font-bold border border-gray-400 shrink-0 active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white ${
-            expandido ? 'bg-[#316ac5] text-white' : 'bg-[var(--color-winxp-panel)] text-[#002fa7]'
-          }`}
-          title={expandido ? t('cifra.barraFecharAjustes') : t('cifra.barraAjustes')}
-        >
-          <Settings size={14} />
-        </button>
-        <button onClick={p.onToggle} className={`${btn} shrink-0`} title={t('cifra.barraParar')} aria-label={t('cifra.barraParar')}>
-          <X size={14} />
-        </button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-1.5 px-1.5 empty:hidden">{p.extrasPulso}</div>
+
+      {/* O mesmo chip verde da barra do desktop: estado do sync, trocar e reportar juntos. */}
       {p.syncLabel && (
-        <span className="flex flex-wrap items-baseline gap-x-1.5 px-2 pb-1 text-[10px] font-bold text-[#005500]">
-          {p.syncLabel}
-          <button type="button" onClick={p.onSwitchTiming} className="text-[#002fa7] underline">
-            {t('cifra.rolagemTrocarTiming')}
-          </button>
-          {p.onReportTiming && (
-            <button type="button" onClick={p.onReportTiming} className="text-[#002fa7] underline">
-              {t('cifra.reportarTiming')}
+        <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1.5">
+          <span className="inline-flex max-w-full items-stretch border border-[#3c8a3c] bg-[#e7f5e4] text-[11px] font-bold leading-none">
+            <span className="inline-flex min-w-0 items-center gap-1 px-1.5 py-1.5 text-[#1e5c1e]">
+              <CircleCheck size={13} strokeWidth={2.75} className="shrink-0" aria-hidden />
+              <span className="truncate">{p.syncLabel}</span>
+            </span>
+            <button
+              type="button"
+              onClick={p.onSwitchTiming}
+              className="inline-flex shrink-0 items-center gap-1 border-l border-[#3c8a3c]/50 px-2 text-[#002fa7] active:bg-white"
+            >
+              <ArrowLeftRight size={12} strokeWidth={2.75} aria-hidden />
+              {t('cifra.rolagemTrocarTiming')}
             </button>
-          )}
-          <span role="status" className="empty:sr-only whitespace-nowrap text-[#002fa7]">
+            {p.onReportTiming && (
+              <button
+                type="button"
+                onClick={p.onReportTiming}
+                className="inline-flex shrink-0 items-center border-l border-[#3c8a3c]/50 px-2 text-[#8a2a00] active:bg-white"
+                title={t('cifra.reportarTiming')}
+                aria-label={t('cifra.reportarTiming')}
+              >
+                <Flag size={12} strokeWidth={2.75} aria-hidden />
+              </button>
+            )}
+          </span>
+          <span role="status" className="empty:sr-only whitespace-nowrap text-[11px] font-bold text-[#002fa7]">
             {p.repeatLabel}
           </span>
-        </span>
+        </div>
       )}
       {expandido && (
-        <div className="flex flex-wrap items-center gap-1.5 px-2 pb-2 pt-1 border-t border-gray-400">
-          <button onClick={p.onRestart} className={btn} title={t('cifra.inicioDica')} aria-label={t('cifra.barraInicioAria')}><SkipBack size={14} /></button>
-          <button onClick={() => p.onSeek(-NUDGE_SEC)} className={btn} title={t('cifra.barraVoltarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.barraVoltarSegundosAria', { s: NUDGE_SEC })}><Rewind size={14} /></button>
-          <button onClick={() => p.onSeek(NUDGE_SEC)} className={btn} title={t('cifra.barraAvancarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.barraAvancarSegundosAria', { s: NUDGE_SEC })}><FastForward size={14} /></button>
-          {p.total > 0 && (
-            <span className="font-mono text-[10px] font-bold text-[#002fa7] tabular-nums px-1">
-              {p.fmtTime(p.elapsed)} / {p.fmtTime(p.total)} {p.measuredBpm}
+        <div className="mx-1.5 mb-1.5 flex flex-col gap-1.5 bevel-in bg-white/70 px-2 pb-2 pt-1">
+          <span className="flex items-center gap-1 text-[11px] font-bold text-[#215dc6]">
+            <Settings size={12} strokeWidth={2.5} aria-hidden /> {t('cifra.barraAjustes')}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div role="group" aria-label={t('cifra.transporteGrupo')} className="flex items-stretch gap-0.5">
+              <button onClick={p.onRestart} className={btn} title={t('cifra.inicioDica')} aria-label={t('cifra.barraInicioAria')}><SkipBack size={15} strokeWidth={2.5} aria-hidden /></button>
+              <button onClick={() => p.onSeek(-NUDGE_SEC)} className={btn} title={t('cifra.barraVoltarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.barraVoltarSegundosAria', { s: NUDGE_SEC })}><Rewind size={15} strokeWidth={2.5} aria-hidden /></button>
+              <button onClick={() => p.onSeek(NUDGE_SEC)} className={btn} title={t('cifra.barraAvancarSegundos', { s: NUDGE_SEC })} aria-label={t('cifra.barraAvancarSegundosAria', { s: NUDGE_SEC })}><FastForward size={15} strokeWidth={2.5} aria-hidden /></button>
+            </div>
+            {p.total > 0 && (
+              <span className="font-mono text-[11px] font-bold text-[#002fa7] tabular-nums">
+                {p.fmtTime(p.elapsed)} / {p.fmtTime(p.total)} {p.measuredBpm}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#33415c]">
+              <Repeat size={13} strokeWidth={2.5} className="text-[#316ac5]" aria-hidden />
+              {t('cifra.loop')}
             </span>
-          )}
-          <button
-            onClick={p.onLoopA}
-            className={`px-2.5 py-2 text-xs font-bold border leading-tight ${p.loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400'}`}
-            title={t('cifra.barraLoopInicio')}
-          >
-            A
-          </button>
-          <button
-            onClick={p.onLoopB}
-            className={`px-2.5 py-2 text-xs font-bold border leading-tight ${p.loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400'}`}
-            title={t('cifra.barraLoopFim')}
-          >
-            B
-          </button>
-          {(p.loopA !== null || p.loopB !== null) && (
-            <button onClick={p.onLoopLimpar} className="px-2 py-2 text-xs font-bold border border-gray-400 bg-[#ece9d8] text-[#cc3300] flex items-center gap-1" title={t('cifra.barraLoopLimpar')}>
-              <X size={12} /> {t('cifra.loop')}
+            <div className="flex gap-0.5">
+              <button onClick={p.onLoopA} aria-pressed={p.loopA !== null} className={chave(p.loopA !== null)} title={t('cifra.barraLoopInicio')}>
+                A{p.loopA !== null && <Check size={12} strokeWidth={3} aria-hidden />}
+              </button>
+              <button onClick={p.onLoopB} aria-pressed={p.loopB !== null} className={chave(p.loopB !== null)} title={t('cifra.barraLoopFim')}>
+                B{p.loopB !== null && <Check size={12} strokeWidth={3} aria-hidden />}
+              </button>
+            </div>
+            {(p.loopA !== null || p.loopB !== null) && (
+              <button onClick={p.onLoopLimpar} className="inline-flex min-h-[36px] items-center gap-1 px-2 text-xs font-bold text-[#cc3300]" title={t('cifra.barraLoopLimpar')}>
+                <X size={13} strokeWidth={3} aria-hidden /> {t('cifra.limparLoopCurto')}
+              </button>
+            )}
+            <button
+              onClick={p.onToggleTabs}
+              disabled={p.tabsForcedHidden}
+              aria-expanded={p.showTabs}
+              className={`${chave(!p.showTabs)} ml-auto disabled:opacity-50`}
+              title={p.showTabs ? t('cifra.tabsOcultarDica') : t('cifra.tabsMostrarDica')}
+            >
+              {t('cifra.folhaTabs')}
+              {p.showTabs ? <ChevronDown size={13} strokeWidth={3} aria-hidden /> : <ChevronRight size={13} strokeWidth={3} aria-hidden />}
             </button>
-          )}
-          <button
-            onClick={p.onToggleTabs}
-            disabled={p.tabsForcedHidden}
-            className={`px-2.5 py-2 text-[10px] font-bold border leading-tight flex items-center gap-1 disabled:opacity-50 ${!p.showTabs ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400'}`}
-            title={p.showTabs ? t('cifra.tabsOcultarDica') : t('cifra.tabsMostrarDica')}
-          >
-            {t('cifra.folhaTabs')} {p.showTabs ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-          </button>
+          </div>
           {p.secao && (
-            <span className="text-[10px] font-bold text-[#660033] max-w-[110px] truncate" title={p.secao}>{p.secao}</span>
+            <span className="text-[11px] font-bold text-[#660033] truncate" title={p.secao}>{p.secao}</span>
           )}
         </div>
       )}

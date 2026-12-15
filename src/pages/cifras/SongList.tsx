@@ -1,22 +1,31 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowLeft, FolderOpen, FileText, Layers, Flame, Heart } from 'lucide-react';
-import { getSongs, getCifra, type Song } from '../../services/api';
+import { ArrowLeft, FolderOpen, Layers, Search } from 'lucide-react';
+import { getArtistaWiki, getSongs, getCifra, type Song } from '../../services/api';
+import type { ArtistaWiki } from '../../services/artistaWiki';
 import { prettifySlug } from '../../services/cifraFavorites';
 import { useArtistSongFilter, type ArtistSongTab } from '../../hooks/useArtistSongFilter';
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
+import { useLatest } from '../../hooks/useLatest';
 import { useSeo } from '../../hooks/useSeo';
 import { useJsonLd, breadcrumbJsonLd } from '../../hooks/useJsonLd';
+import { PerfilArtista } from './PerfilArtista';
 import { TopSongsHighlight } from './TopSongsHighlight';
 import { useT, type Chave } from '../../i18n';
 import { PRESET_INSTRUMENTS } from '../../engine/tunings';
 import { getPreferredInstrumentId } from '../../utils/instrumentPreference';
+import { corDoGenero } from '../../utils/corDoGenero';
 import { sortVersionsForInstrument } from '../../utils/versionPreference';
 
 /** Os dois botões da barra de título, iguais por serem irmãos na mesma barra. */
 const botaoBarra =
   'bevel-out bg-[var(--color-winxp-panel)] text-black px-2 py-0 text-xs items-center gap-1 ' +
   'active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white';
+
+/** Com menos músicas que isto, um "mais populares" só repetiria a lista logo abaixo. */
+const MINIMO_PARA_DESTAQUE = 20;
+
+const COR_INICIAL = { base: '#2b62c4', escura: '#14326f', clara: '#e4ecfb' };
 
 /* O rótulo sai do dicionário na hora de desenhar, não daqui: uma lista montada no módulo
    congela o idioma que estava valendo quando o arquivo foi carregado. */
@@ -75,12 +84,38 @@ export const SongList: React.FC = () => {
     }
   }, [artistSlug]);
 
-  // Prefetch silencioso: só as primeiras 6 músicas, sem re-disparar ao paginar
+  // Nome com acento, gênero e wiki são enriquecimento: chegam depois, e se falharem a lista
+  // fica igual. O nome vem da primeira cifra, que o prefetch abaixo já ia buscar: a busca de
+  // artistas por nome varre o acervo inteiro e leva segundos. O slug vai junto para um artista
+  // nunca herdar os dados do anterior.
+  const primeiraCifra = songs[0]?.slug;
+  const [extra, setExtra] = useState<{ slug: string; nome: string | null; genero: string | null; wiki: ArtistaWiki | null } | null>(null);
+  useEffect(() => {
+    if (!artistSlug || !primeiraCifra) return;
+    const ctrl = new AbortController();
+    void Promise.allSettled([
+      getCifra(artistSlug, primeiraCifra),
+      getArtistaWiki(artistSlug, ctrl.signal),
+    ]).then(([cifra, wiki]) => {
+      if (ctrl.signal.aborted) return;
+      const detalhe = cifra.status === 'fulfilled' ? cifra.value : null;
+      setExtra({
+        slug: artistSlug,
+        nome: detalhe?.artist_name ?? null,
+        genero: detalhe?.artist_genre ?? null,
+        wiki: wiki.status === 'fulfilled' ? wiki.value : null,
+      });
+    });
+    return () => ctrl.abort();
+  }, [artistSlug, primeiraCifra]);
+  const doArtista = extra?.slug === artistSlug ? extra : null;
+
+  // Prefetch silencioso: só as primeiras 6 músicas (a primeira já foi acima), sem re-disparar ao paginar
   const prefetchedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (!artistSlug || songs.length === 0) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    songs.slice(0, 6).forEach((song, i) => {
+    songs.slice(1, 6).forEach((song, i) => {
       const key = `${artistSlug}/${song.slug}`;
       if (prefetchedRef.current.has(key)) return;
       prefetchedRef.current.add(key);
@@ -91,7 +126,27 @@ export const SongList: React.FC = () => {
     return () => timers.forEach(clearTimeout);
   }, [songs, artistSlug]); // visibleCount removido intencionalmente
 
-  const artistName = artistSlug ? prettifySlug(artistSlug) : 'Artista';
+  // A próxima leva entra sozinha quando o fim da lista se aproxima. O efeito se refaz a cada
+  // leva: se o fim continuar à vista (tela alta, lista curta), o observador avisa de novo.
+  const fimRef = useRef<HTMLDivElement>(null);
+  const carregarMais = useLatest(loadMore);
+  useEffect(() => {
+    const fim = fimRef.current;
+    if (!fim || !hasMore) return;
+    const obs = new IntersectionObserver(
+      entradas => { if (entradas.some(e => e.isIntersecting)) carregarMais.current(); },
+      { rootMargin: '0px 0px 800px 0px' },
+    );
+    obs.observe(fim);
+    return () => obs.disconnect();
+  }, [hasMore, visibleSongs.length, carregarMais]);
+
+  const generoPrincipal = doArtista?.wiki?.generos[0] ?? doArtista?.genero;
+  // Antes de o gênero chegar fica o azul do site: melhor que piscar uma cor e trocar por outra.
+  const cor = doArtista ? corDoGenero(generoPrincipal, artistSlug) : COR_INICIAL;
+  const buscando = query.trim() !== '' || activeTab !== 'alfabetica';
+
+  const artistName = doArtista?.nome ?? (artistSlug ? prettifySlug(artistSlug) : 'Artista');
 
   // Zero significa primeira entrada da aba — link direto, sem passo anterior para desfazer.
   const temHistorico = (window.history.state?.idx ?? 0) > 0;
@@ -124,12 +179,12 @@ export const SongList: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2">
       <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center font-bold text-sm mb-2 rounded-t select-none justify-between">
-        <div className="flex items-center gap-2">
-          <FolderOpen size={16} aria-hidden="true" />
+        <div className="flex min-w-0 items-center gap-2">
+          <FolderOpen size={16} className="shrink-0" aria-hidden="true" />
           {/* A barra de título É o cabeçalho da página — marcá-la como <h1> não muda
               nada visualmente e dá a quem navega por leitor de tela o mesmo ponto de
               referência que a barra dá a quem enxerga. */}
-          <h1 className="font-bold text-sm">{t('lista.musicasDe', { artista: artistName })}</h1>
+          <h1 className="min-w-0 truncate font-bold text-sm">{t('lista.musicasDe', { artista: artistName })}</h1>
         </div>
         {/* Mesma separação da página da cifra: um destino fixo e um passo atrás.
             O "Voltar" daqui fazia `navigate('/cifras')` na unha, e com os filtros do
@@ -154,84 +209,89 @@ export const SongList: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 bevel-in bg-white p-4 overflow-y-auto flex flex-col retro-scrollbar">
+      <div className="flex-1 bevel-in bg-white overflow-y-auto flex flex-col retro-scrollbar">
         {loading ? (
           <div className="flex items-center justify-center h-full text-sm text-gray-600">
             {t('lista.carregandoMusicas')}
           </div>
         ) : (
-          <div className="flex flex-col gap-2">
-            <TopSongsHighlight
-              songs={top20}
-              hrefFor={(song) => `/cifras/${artistSlug}/${song.slug}`}
-            />
+          <div
+            className="flex flex-col"
+            style={{ '--cor': cor.base, '--cor-clara': cor.clara } as React.CSSProperties}
+          >
+            {songs.length > 0 && (
+              <PerfilArtista
+                key={artistSlug}
+                nome={artistName}
+                genero={doArtista?.genero}
+                totalMusicas={dedupedSongs.length}
+                totalVersoes={songs.length}
+                wiki={doArtista?.wiki ?? null}
+                cor={cor}
+              />
+            )}
 
-            {dedupedSongs.length > 0 && (
-              <>
-                <div className="flex items-center w-full mb-2">
-                  <input
-                    type="text"
-                    aria-label={t('lista.buscarMusicaAria')}
-                    placeholder={t('lista.buscarMusicaPlaceholder')}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    className="bevel-in px-3 py-2 text-sm w-full outline-none"
-                  />
+            <div className="flex flex-col gap-6 px-3 py-5 sm:px-6">
+              {/* Quem está buscando ou já pediu outra ordem quer a lista, não o destaque. */}
+              {!buscando && dedupedSongs.length > MINIMO_PARA_DESTAQUE && (
+                <TopSongsHighlight
+                  songs={top20.slice(0, 10)}
+                  hrefFor={(song) => `/cifras/${artistSlug}/${song.slug}`}
+                />
+              )}
+
+              {dedupedSongs.length > 0 && (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <label className="flex min-h-[40px] items-center gap-2 rounded-[4px] border border-[#b8bfca] bg-white px-3 focus-within:border-[var(--cor)] focus-within:ring-1 focus-within:ring-[var(--cor)] sm:w-80">
+                    <Search size={16} className="shrink-0 text-gray-500" aria-hidden />
+                    <input
+                      type="text"
+                      aria-label={t('lista.buscarMusicaAria')}
+                      placeholder={t('lista.buscarMusicaPlaceholder')}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                      className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-500 sm:text-sm"
+                    />
+                  </label>
+                  <div className="flex gap-5">
+                    {TABS.map(tab => (
+                      <button
+                        key={tab.id}
+                        onClick={() => setActiveTab(tab.id)}
+                        aria-pressed={activeTab === tab.id}
+                        title={tab.id !== 'alfabetica' ? t('lista.estatisticasIlustrativas') : undefined}
+                        className={`min-h-[40px] cursor-pointer whitespace-nowrap border-b-2 text-[13px] ${activeTab === tab.id ? 'border-[var(--cor)] font-bold text-[var(--cor)]' : 'border-transparent text-gray-600 hover:text-black'}`}
+                      >
+                        {t(tab.chave)}
+                      </button>
+                    ))}
+                  </div>
                 </div>
+              )}
 
-                <div className="flex flex-wrap gap-2 mb-2 p-2 bg-[var(--color-winxp-panel)] bevel-out">
-                  {TABS.map(tab => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      title={tab.id !== 'alfabetica' ? t('lista.estatisticasIlustrativas') : undefined}
-                      className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${activeTab === tab.id ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
+              <div className="-mx-2 grid grid-cols-1 gap-x-8 md:grid-cols-2 xl:grid-cols-3">
+                {visibleSongs.map((song, i) => {
+                  const nVersions = versionsByTitle.get(song.title.trim().toLowerCase())?.length ?? 1;
+                  return (
+                    <Link
+                      key={song.id}
+                      // Âncora da restauração de leitura: é por este índice que a volta
+                      // reencontra a linha exata, e não pelo pixel (veja useListScrollRestoration).
+                      data-item-lista={i}
+                      to={`/cifras/${artistSlug}/${song.slug}`}
+                      className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-[4px] px-2 text-sm text-black no-underline select-none hover:bg-[var(--cor-clara)] hover:text-[var(--cor)]"
                     >
-                      {tab.id === 'mais-visualizadas' && <Flame size={16} className={activeTab === tab.id ? 'text-orange-300' : 'text-orange-500'} />}
-                      {tab.id === 'mais-curtidas' && <Heart size={16} className={activeTab === tab.id ? 'text-red-300' : 'text-red-500'} />}
-                      {t(tab.chave)}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {visibleSongs.map((song, i) => {
-              const nVersions = versionsByTitle.get(song.title.trim().toLowerCase())?.length ?? 1;
-              return (
-                <Link
-                  key={song.id}
-                  // Âncora da restauração de leitura: é por este índice que a volta
-                  // reencontra a linha exata, e não pelo pixel (veja useListScrollRestoration).
-                  data-item-lista={i}
-                  to={`/cifras/${artistSlug}/${song.slug}`}
-                  className="flex items-center p-2 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
-                >
-                  <div className="mr-3 text-gray-500 group-hover:text-white">
-                    <FileText size={18} />
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-bold">{song.title}</div>
-                  </div>
-                  {nVersions > 1 && (
-                    <span className="text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 border border-amber-400 rounded-sm flex items-center gap-1 font-bold group-hover:bg-[#1a3b6e] group-hover:text-white group-hover:border-transparent" title={`${nVersions} variações disponíveis`}>
-                      <Layers size={12} /> {nVersions} variações
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-
-            {hasMore && (
-              <div className="flex justify-center mt-4 mb-4">
-                <button
-                  onClick={loadMore}
-                  className="bevel-out bg-[var(--color-winxp-panel)] px-6 py-2 font-bold text-sm hover:bg-[#e0dfd6] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white text-black"
-                >
-                  {t('lista.exibirMais')}
-                </button>
+                      <span className="min-w-0 flex-1 truncate" title={song.title}>{song.title}</span>
+                      {nVersions > 1 && (
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-600">
+                          <Layers size={12} aria-hidden /> {t('artista.nVersoes', { n: nVersions })}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
               </div>
-            )}
+              {hasMore && <div ref={fimRef} aria-hidden className="h-px" />}
 
             {songs.length === 0 && (
               <div className="text-center text-sm text-gray-500 py-8">
@@ -241,9 +301,10 @@ export const SongList: React.FC = () => {
 
             {songs.length > 0 && dedupedSongs.length > 0 && visibleSongs.length === 0 && (
               <div className="text-center text-sm text-gray-500 py-8">
-                Nenhuma música encontrada com "{query}"
+                {t('artista.buscaVazia', { busca: query })}
               </div>
             )}
+            </div>
           </div>
         )}
       </div>

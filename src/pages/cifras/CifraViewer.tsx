@@ -1691,6 +1691,11 @@ export const CifraViewer: React.FC = () => {
     if (!lyricsPopup) return;
     const close = (e: MouseEvent | TouchEvent) => {
       if (lyricsPopupRef.current?.contains(e.target as Node)) return;
+      // Um acorde da própria letra não é "fora": o clique nele só reposiciona o card.
+      // Antes este listener (capture) fechava e o onClick reabria em seguida, e o card
+      // piscava com a animação de entrada a cada clique.
+      const alvo = e.target as HTMLElement;
+      if (alvo.tagName === 'B' && contentRef.current?.contains(alvo)) return;
       setLyricsPopup(null);
     };
     const closeScroll = () => setLyricsPopup(null);
@@ -2326,8 +2331,7 @@ export const CifraViewer: React.FC = () => {
     if (target.tagName !== 'B') return;
     const chordName = target.textContent?.trim() ?? '';
     if (!chordName) return;
-    cancelPopupClose();
-    setLyricsPopup(anchorAt(target, chordName));
+    showPopupForTarget(target);
   };
 
   const effectiveBpm = localBpm ?? (cifra?.bpm ?? null);
@@ -2524,7 +2528,7 @@ export const CifraViewer: React.FC = () => {
     ],
     [
       { id: 'relato', icone: <Bug size={12} className="text-[#b3261e]" aria-hidden />,
-        rotulo: t('cifra.relatoBotao'), onClick: abrirRelatoCifra, dica: t('cifra.relatoDica') },
+        rotulo: t('cifra.relatoBotao'), onClick: abrirRelatoCifra, dica: t('cifra.relatoDica'), link: true },
     ],
   ];
 
@@ -2926,7 +2930,7 @@ export const CifraViewer: React.FC = () => {
             <Link
               to={artistPath}
               title={t('cifra.verTodasDoArtista', { artista: artistName })}
-              className="inline-flex shrink-0 max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105"
+              className="inline-flex shrink-0 max-w-[55%] sm:max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105"
             >
               <UserRound size={12} strokeWidth={2.5} className="shrink-0" aria-hidden />
               <span className="truncate">{artistName}</span>
@@ -2940,10 +2944,13 @@ export const CifraViewer: React.FC = () => {
           <Link
             to={artistPath}
             title={t('cifra.todasAsMusicasDe', { artista: artistName })}
+            aria-label={t('cifra.verArtista')}
             className={`flex ${botaoBarra}`}
           >
             <UserRound size={12} aria-hidden="true" />
-            {t('cifra.verArtista')}
+            {/* No telefone o chip do artista já leva ao perfil; o botão vira só ícone para
+                o título da música não ser espremido até "Beri…". */}
+            <span className="hidden sm:inline">{t('cifra.verArtista')}</span>
           </Link>
           {/* Só existe quando existe passo anterior. Link direto, compartilhado ou aberto
               em aba nova não tem para onde voltar, e um botão que nesse caso pulasse para
@@ -3140,6 +3147,7 @@ export const CifraViewer: React.FC = () => {
                     <button onClick={() => markLoop('a')} aria-pressed={loopA !== null} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarA')}><span className="inline-flex items-center justify-center gap-0.5">A{loopA !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
                     <button onClick={() => markLoop('b')} aria-pressed={loopB !== null} className={`flex-1 text-[10px] font-bold py-0.5 border leading-tight ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarB')}><span className="inline-flex items-center justify-center gap-0.5">B{loopB !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
                   </div>
+                  <p className="text-[11px] leading-snug text-[#33415c]">{t('cifra.loopExplica')}</p>
                 </CampoPainel>
                 {!playerEncaixado && (<>
                 <CampoPainel
@@ -3287,6 +3295,7 @@ export const CifraViewer: React.FC = () => {
                     <button onClick={() => markLoop('a')} aria-pressed={loopA !== null} className={`flex-1 text-[10px] font-bold border leading-tight ${loopA !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarA')}><span className="inline-flex items-center justify-center gap-0.5">A{loopA !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
                     <button onClick={() => markLoop('b')} aria-pressed={loopB !== null} className={`flex-1 text-[10px] font-bold border leading-tight ${loopB !== null ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 hover:bg-white'}`} title={t('cifra.marcarB')}><span className="inline-flex items-center justify-center gap-0.5">B{loopB !== null && <Check size={10} strokeWidth={3} aria-hidden />}</span></button>
                   </div>
+                  <p className="text-[11px] leading-snug text-[#33415c]">{t('cifra.loopExplica')}</p>
                 </CampoPainel>
                 <CampoPainel
                   rotulo={<>BPM {bpmModified && <span className="text-[#cc3300]">*</span>}</>}
@@ -3869,7 +3878,14 @@ export const CifraViewer: React.FC = () => {
           </>
           ) : null}
           transporte={<TransporteMobile
-            pulseControls={pulseControls}
+            melodia={lineMode && (melodyParts.vocal || melodyParts.guitar)
+              ? <MelodiaMenu partes={melodyParts} visao={melodyView} onAlternar={toggleMelody} cheio />
+              : undefined}
+            pulsos={beats.length > 0 ? { ativo: showPulse, onToggle: togglePulse } : undefined}
+            extrasPulso={<>
+              {showPulse && beats.length > 0 && timingMedia && <PulseDisplay grid={timingMedia} timeRef={elapsedRef} playing={autoScroll && !userSeeking} />}
+              <CountInIndicator count={countIn} />
+            </>}
             measuredBpm={measuredBpm}
             userSeeking={userSeeking}
             onToggle={handleToggleAutoScroll}
