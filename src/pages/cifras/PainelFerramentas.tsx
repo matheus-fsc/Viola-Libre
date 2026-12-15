@@ -139,6 +139,8 @@ export interface Ferramenta {
   desativada?: boolean;
   /** Estado ligado (ex.: vídeo aberto): ganha um marcador ao lado do texto. */
   ativa?: boolean;
+  /** Sublinhado sempre, como link de verdade: para ações que tiram a pessoa do fluxo (ex.: reportar erro). */
+  link?: boolean;
 }
 
 /** Lista de tarefas: links com ícone, em blocos separados por um fio. */
@@ -147,8 +149,8 @@ export function ListaTarefas({ grupos, horizontal = false }: { grupos: Ferrament
   return (
     <div className={horizontal ? 'flex items-start' : undefined}>
       {visiveis.map((grupo, i) => (
-        <ul key={i} className={i === 0 ? (horizontal ? 'min-w-[96px]' : undefined)
-          : horizontal ? 'ml-2 min-w-[96px] border-l border-[#b4c3ec] pl-2' : 'mt-1.5 border-t border-[#b4c3ec] pt-1.5'}>
+        <ul key={i} className={i === 0 ? (horizontal ? 'min-w-[104px]' : undefined)
+          : horizontal ? 'ml-2 min-w-[104px] border-l border-[#b4c3ec] pl-2' : 'mt-1.5 border-t border-[#b4c3ec] pt-1.5'}>
           {grupo.map(item => (
             <li key={item.id}>
               <button
@@ -157,10 +159,12 @@ export function ListaTarefas({ grupos, horizontal = false }: { grupos: Ferrament
                 disabled={item.desativada}
                 title={item.dica}
                 aria-pressed={item.ativa}
-                className="group/item flex w-full items-center gap-1.5 py-[3px] text-left text-[10px] text-[#215dc6] disabled:cursor-not-allowed disabled:text-gray-500"
+                className="group/item flex w-full items-center gap-2 py-1 text-left text-[12px] leading-tight text-[#215dc6] disabled:cursor-not-allowed disabled:text-gray-500"
               >
-                <span className="flex w-3.5 shrink-0 justify-center group-disabled/item:opacity-50">{item.icone}</span>
-                <span className="min-w-0 flex-1 truncate group-enabled/item:group-hover/item:text-[#428eff] group-enabled/item:group-hover/item:underline">
+                <span className="flex w-4 shrink-0 justify-center group-disabled/item:opacity-50 [&>svg]:h-[15px] [&>svg]:w-[15px]">{item.icone}</span>
+                <span className={`min-w-0 flex-1 truncate ${item.link
+                  ? 'text-[#b3261e] underline decoration-[#b3261e]/60 underline-offset-2 group-enabled/item:group-hover/item:decoration-[#b3261e]'
+                  : 'group-enabled/item:group-hover/item:text-[#428eff] group-enabled/item:group-hover/item:underline'}`}>
                   {item.rotulo}
                 </span>
                 {item.ativa && <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#3c9a3c] shadow-[0_0_0_1px_#fff]" />}
