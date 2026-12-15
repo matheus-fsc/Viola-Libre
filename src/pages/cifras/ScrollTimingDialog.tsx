@@ -52,7 +52,15 @@ export function ScrollTimingDialog({ choices, initialChoice, onCancel, onStart }
                   {choice.kind === 'without-fingerpicking' && t('cifra.rolagemTimingSemDedilhado')}
                   {choice.kind === 'manual' && (choice.timing.editorAlias?.trim() || t('timing.apelidoPlaceholder'))}
                   {choice.kind === 'manual' && choice.timing.variant === 'sem_dedilhado' && ` (${t('timing.semDedilhado')})`}
+                  {(choice.kind === 'auto' || choice.kind === 'without-fingerpicking') && (
+                    <span className="ml-1.5 border border-[#cc6600] bg-[#fff1d6] px-1 align-middle text-[10px] uppercase text-[#cc3300]">
+                      {t('cifra.rolagemTimingAlpha')}
+                    </span>
+                  )}
                 </span>
+                {choice.kind === 'auto' && (
+                  <span className="block text-[#cc3300]">{t('cifra.rolagemTimingAlphaAviso')}</span>
+                )}
                 {choice.kind === 'without-fingerpicking' && (
                   <span className="block text-gray-700">{t('timing.revisaoSemDedilhado')}</span>
                 )}
