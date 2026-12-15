@@ -27,9 +27,12 @@ export function buildScrollTimingChoices(
     // Contribuições anteriores ao campo source também são contribuições da comunidade.
     if (timing.source !== 'auto') choices.push({ id: timing.id, kind: 'manual', timing });
   }
-  const availableBest = timings.find(timing => timing.id === bestTiming?.id) ?? timings[0];
+  // O automático ainda é alpha: só abre marcado se o músico já o escolheu nesta música.
+  // Sem escolha lembrada, vale uma contribuição da comunidade ou a rolagem contínua.
+  const community = timings.filter(timing => timing.source !== 'auto');
+  const availableBest = community.find(timing => timing.id === bestTiming?.id) ?? community[0];
   const selected = choices.find(choice => choice.id === remembered)
-    ?? (availableBest && choices.find(choice => choice.kind !== 'without-fingerpicking' && choice.timing?.id === availableBest.id))
+    ?? (availableBest && choices.find(choice => choice.kind === 'manual' && choice.timing.id === availableBest.id))
     ?? DEFAULT_SCROLL_TIMING;
   return { choices, selected };
 }

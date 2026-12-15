@@ -9,7 +9,7 @@
 //
 // Único ponto de entrada de rede que alimenta legacyToRegions():
 //   fetchTimings(slug)    → TimingContribution[]  (todas as contribuições)
-//   fetchBestTiming(slug) → TimingContribution | null (melhor contribuição)
+//   fetchBestTiming(artista, slug) → TimingContribution | null (melhor contribuição)
 // Ambas estão em services/timingApi.ts. Não duplique chamadas de rede aqui.
 // =============================================================================
 
