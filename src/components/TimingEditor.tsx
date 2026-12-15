@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useT } from '../i18n';
 import {
-  submitTiming, fetchTimings, voteTiming, getOrCreateEditorHash,
+  submitTiming, fetchTimings, fetchBestTiming, timingsDaCifra, voteTiming, getOrCreateEditorHash,
   extractYouTubeId, formatSeconds,
   type TimingContribution, type SectionType, type MarkerType, type MediaType,
 } from '../services/timingApi';
@@ -99,11 +99,13 @@ type EditorMode = 'editing' | 'testing' | 'submitting' | 'done';
 
 interface TimingEditorProps {
   slug: string;
+  artistSlug: string;
+  videoUrl: string | null | undefined;
   lines: string[];
   onPreviewTiming: (timing: TimingContribution | null) => void;
 }
 
-export const TimingEditor: React.FC<TimingEditorProps> = ({ slug, lines, onPreviewTiming }) => {
+export const TimingEditor: React.FC<TimingEditorProps> = ({ slug, artistSlug, videoUrl, lines, onPreviewTiming }) => {
   const t = useT();
   const [mode, setMode] = useState<EditorMode>('editing');
   const [activeTab, setActiveTab] = useState<'editor' | 'community'>('editor');
@@ -286,10 +288,10 @@ export const TimingEditor: React.FC<TimingEditorProps> = ({ slug, lines, onPrevi
   // ── Community ─────────────────────────────────────────────────────────────
   useEffect(() => {
     if (activeTab !== 'community' || communityLoaded) return;
-    fetchTimings(slug)
-      .then(data => { setContributions(data); setCommunityLoaded(true); })
+    Promise.all([fetchTimings(slug), fetchBestTiming(artistSlug, slug).catch(() => null)])
+      .then(([data, best]) => { setContributions(timingsDaCifra(data, videoUrl, best)); setCommunityLoaded(true); })
       .catch(() => setCommunityLoaded(true));
-  }, [activeTab, communityLoaded, slug]);
+  }, [activeTab, communityLoaded, slug, artistSlug, videoUrl]);
 
   // Keep the active lyric line visible while sequentially syncing (karaoke-style auto-advance)
   useEffect(() => {

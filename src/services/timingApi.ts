@@ -432,8 +432,27 @@ export async function reportTiming(
   });
 }
 
-export async function fetchBestTiming(slug: string): Promise<TimingContribution | null> {
-  const response = await api.get<RawTimingContribution>(`/api/timings/${slug}/best`, {
+/**
+ * Tira da lista os timings automáticos de outra música com o mesmo nome.
+ *
+ * O servidor guarda o timing só pelo slug da música, sem o artista: "i-love-you" de Lionel
+ * Richie recebia o de Marcos & Belutti, com o clipe deles. Vale o que foi gravado com o
+ * vídeo desta cifra, ou com o do melhor timing que o servidor já conferiu por artista.
+ * As contribuições de pessoas ficam: quem contribui pode ter escolhido outra gravação.
+ */
+export function timingsDaCifra(
+  timings: readonly TimingContribution[],
+  videoUrl: string | null | undefined,
+  best: TimingContribution | null = null,
+): TimingContribution[] {
+  const videos = new Set([videoUrl, best?.mediaUrl].flatMap(url => (url && extractYouTubeId(url)) || []));
+  return timings.filter(timing => timing.source !== 'auto' || timing.id === best?.id
+    || videos.has((timing.mediaUrl && extractYouTubeId(timing.mediaUrl)) || ''));
+}
+
+/** Melhor timing da cifra deste artista; null quando só existe o de um homônimo. */
+export async function fetchBestTiming(artistSlug: string, slug: string): Promise<TimingContribution | null> {
+  const response = await api.get<RawTimingContribution>(`/api/timings/cifra/${artistSlug}/${slug}/best`, {
     validateStatus: (s) => (s >= 200 && s < 300) || s === 404,
   });
   if (response.status === 204 || response.status === 404) return null;
