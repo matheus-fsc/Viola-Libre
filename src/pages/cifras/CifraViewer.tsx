@@ -15,7 +15,7 @@ import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeft, ArrowLeftRight, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Ellipsis, Eye, FastForward, FileText, Flag, Gauge, Guitar, Hand, Heart, Music2, PanelLeft, PanelRight, PanelTop, Pause, Pencil, Pin, PinOff, Play, Printer, Repeat, Rewind, RotateCcw, Save, Share2, SkipBack, SlidersHorizontal, Upload, UserRound, Video, X } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, ArrowLeftRight, Blend, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Ellipsis, Eye, FastForward, FileText, Flag, Gauge, Guitar, Hand, Heart, Music2, PanelLeft, PanelRight, PanelTop, Pause, Pencil, Pin, PinOff, Play, Printer, Repeat, Rewind, RotateCcw, Save, Share2, SkipBack, SlidersHorizontal, Upload, UserRound, Video, X } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -2470,6 +2470,8 @@ export const CifraViewer: React.FC = () => {
      transpor a música inteira não muda relação nenhuma — o desenho sairia idêntico com
      outros rótulos. Melhor não sugerir um parâmetro que não faz diferença. */
   const grafoPath = `${cifraPath}/grafo`;
+  // A cifra aberta entra como base do mashup; a convidada o músico escolhe lá.
+  const mashupPath = `/cifras/mashup?a=${encodeURIComponent(`${artistSlug}/${songSlug}`)}`;
   const complexidade = useMemo(
     () => (cifra && deteccao ? complexidadeHarmonica(acordesDaCifra(cifra.content_html), deteccao) : null),
     [cifra, deteccao],
@@ -2526,6 +2528,8 @@ export const CifraViewer: React.FC = () => {
         rotulo: t('cifra.imprimir'), onClick: () => navigate(printPath), dica: t('cifra.imprimirDica') },
       { id: 'grafo', icone: <Share2 size={12} className="text-[#6b4bb8]" aria-hidden />,
         rotulo: t('cifra.verGrafo'), onClick: () => navigate(grafoPath), dica: t('cifra.grafoDica') },
+      { id: 'mashup', icone: <Blend size={12} className="text-[#b8326f]" aria-hidden />,
+        rotulo: t('cifra.mashup'), onClick: () => navigate(mashupPath), dica: t('cifra.mashupDica') },
     ],
     [
       { id: 'relato', icone: <Bug size={12} className="text-[#b3261e]" aria-hidden />,
@@ -4059,6 +4063,9 @@ export const CifraViewer: React.FC = () => {
                       </BotaoFolha>
                       <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(grafoPath); }}>
                         <Share2 size={13} /> {t('cifra.grafo')}
+                      </BotaoFolha>
+                      <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(mashupPath); }}>
+                        <Blend size={13} /> {t('cifra.mashup')}
                       </BotaoFolha>
                       <BotaoFolha onClick={() => { setFolhaAberta(null); navigate(printPath); }}>
                         <Printer size={13} /> {t('cifra.imprimir')}
