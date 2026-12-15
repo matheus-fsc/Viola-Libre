@@ -10,6 +10,7 @@ import {
   mensagemDaApi,
   saiuDaManutencao,
 } from './manutencao';
+import { comRepeticao } from './falhaDeRede';
 
 /**
  * Um pedido abortado não é uma falha: é o resultado esperado de o usuário ter digitado mais
@@ -220,7 +221,7 @@ export const getArtists = async (): Promise<Artist[]> => {
 
 export const getSongs = async (artistSlug: string): Promise<Song[]> => {
   if (cache.songs[artistSlug]) return cache.songs[artistSlug];
-  const { data } = await api.get<Song[]>(`/api/artistas/${artistSlug}/musicas`);
+  const { data } = await comRepeticao(() => api.get<Song[]>(`/api/artistas/${artistSlug}/musicas`));
   cache.songs[artistSlug] = data;
   return data;
 };
@@ -346,7 +347,7 @@ export const getCifra = async (artistSlug: string, songSlug: string): Promise<Ci
   if (cache.cifras[cacheKey]) return cache.cifras[cacheKey];
 
   const daRede = async (): Promise<CifraDetail> => {
-    const { data } = await api.get<CifraDetail>(`/api/cifra/${artistSlug}/${safeSongSlug}`);
+    const { data } = await comRepeticao(() => api.get<CifraDetail>(`/api/cifra/${artistSlug}/${safeSongSlug}`));
     cache.cifras[cacheKey] = data;
     // Só REFRESCA o que já estava guardado. Visitar uma cifra não é pedir para guardá-la:
     // o disco enche com o que o usuário escolheu salvar, não com o que passou por ele.

@@ -397,6 +397,7 @@ export const en: Dicionario = {
     loop: 'Loop',
     carregando: 'Loading the chart...',
     naoEncontrada: 'Chart not found',
+    falhaAoCarregar: 'Could not load the chart right now. Try again in a moment.',
     verArtista: 'Artist profile',
     verTodasDoArtista: 'See every chart by {artista}',
     todasAsMusicasDe: 'All songs by {artista}',
