@@ -409,6 +409,7 @@ export const ptBR = {
     loop: 'Loop',
     carregando: 'Carregando cifra...',
     naoEncontrada: 'Cifra não encontrada',
+    falhaAoCarregar: 'Não deu para carregar a cifra agora. Tente de novo em instantes.',
     verArtista: 'Perfil do artista',
     verTodasDoArtista: 'Ver todas as cifras de {artista}',
     todasAsMusicasDe: 'Todas as músicas de {artista}',
