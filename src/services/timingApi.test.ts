@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanYouTubeUrl, detectMediaType, extractYouTubeId, normalizeContribution } from './timingApi';
+import { cleanYouTubeUrl, detectMediaType, extractYouTubeId, normalizeContribution, timingsDaCifra } from './timingApi';
 
 describe('normalizeContribution', () => {
   it('preserva e ordena os acordes alinhados sem alterar a entrada ou perder voltas', () => {
@@ -173,5 +173,24 @@ describe('normalização de instrumentais sem linhas no meio da música', () => 
       { lineIndex: 3, startTime: 25, endTime: 40 },
     ] });
     expect(timing.instrumentalSections).toEqual([section]);
+  });
+});
+
+describe('timingsDaCifra', () => {
+  const timing = (id: string, mediaUrl: string | null, source: 'auto' | 'manual' = 'auto') =>
+    normalizeContribution({ id, duration: 10, mediaUrl, source });
+  const deles = timing('marcos-belutti', 'https://www.youtube.com/watch?v=HZszdhOo9IY');
+
+  it('descarta o automático de outro artista com música de mesmo nome', () => {
+    expect(timingsDaCifra([deles], 'https://www.youtube.com/watch?v=PouzWAGiCp0')).toEqual([]);
+    expect(timingsDaCifra([deles], null)).toEqual([]);
+    expect(timingsDaCifra([timing('sem-video', null)], null)).toEqual([]);
+  });
+
+  it('mantém o do próprio vídeo em qualquer formato de link, o melhor e os de pessoas', () => {
+    expect(timingsDaCifra([deles], 'https://youtu.be/HZszdhOo9IY')).toEqual([deles]);
+    expect(timingsDaCifra([deles], null, deles)).toEqual([deles]);
+    const pessoa = timing('pessoa', 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'manual');
+    expect(timingsDaCifra([pessoa, deles], null)).toEqual([pessoa]);
   });
 });

@@ -37,10 +37,10 @@ export const TimingEditorPage: React.FC = () => {
   const handlePreviewTiming = (t: TimingContribution | null) => {
     if (!songSlug) return;
     if (t) {
-      localStorage.setItem(previewKey(songSlug), JSON.stringify(t));
+      localStorage.setItem(previewKey(chave), JSON.stringify(t));
       navigate(`/cifras/${artistSlug}/${songSlug}`);
     } else {
-      localStorage.removeItem(previewKey(songSlug));
+      localStorage.removeItem(previewKey(chave));
     }
   };
 
@@ -70,6 +70,8 @@ export const TimingEditorPage: React.FC = () => {
         <div className="flex-1 min-h-0">
           <TimingEditor
             slug={songSlug || ''}
+            artistSlug={artistSlug || ''}
+            videoUrl={cifra.video_url}
             lines={lines}
             onPreviewTiming={handlePreviewTiming}
           />
