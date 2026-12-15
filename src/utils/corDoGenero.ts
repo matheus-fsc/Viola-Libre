@@ -41,7 +41,7 @@ const FAMILIAS: [RegExp, CorDoGenero][] = [
   [/pop|romantic|brega|infantil/, ROSA],
 ];
 
-const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+export const semAcento = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 /** Sem gênero conhecido, a semente (o slug) escolhe uma cor fixa: a página não muda a cada visita. */
 export function corDoGenero(genero: string | null | undefined, semente = ''): CorDoGenero {
