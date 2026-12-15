@@ -20,6 +20,10 @@ function seededScore(seed: string, max: number): number {
 }
 
 export function attachMockStats(artistSlug: string, songs: Song[]): SongWithStats[] {
+  // Chegou contagem de verdade: ela vale para a lista inteira, sem misturar com a inventada.
+  if (songs.some(s => typeof s.views === 'number')) {
+    return songs.map(s => ({ ...s, views: s.views ?? 0, favorited: s.favorited ?? 0 }));
+  }
   return songs.map(s => ({
     ...s,
     views: seededScore(`${artistSlug}:${s.slug}:views`, 50_000),

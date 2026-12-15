@@ -13,13 +13,15 @@ interface MelodiaMenuProps {
   partes: MelodyView;
   visao: MelodyView;
   onAlternar: (parte: keyof MelodyView) => void;
+  /** Ocupa a célula inteira, com alvo de toque grande (barra do celular). */
+  cheio?: boolean;
 }
 
 /**
  * Botão só com o símbolo de melodia. Abre um menu para cima com uma chave
  * por parte (voz, violão): ocupa uma fração do espaço dos botões soltos.
  */
-export function MelodiaMenu({ partes, visao, onAlternar }: MelodiaMenuProps) {
+export function MelodiaMenu({ partes, visao, onAlternar, cheio = false }: MelodiaMenuProps) {
   const t = useT();
   const [aberto, setAberto] = useState(false);
   // Cada interação reinicia a contagem; com o mouse em cima ela fica parada.
@@ -74,7 +76,7 @@ export function MelodiaMenu({ partes, visao, onAlternar }: MelodiaMenuProps) {
   return (
     <span
       ref={raizRef}
-      className="relative inline-flex"
+      className={`relative ${cheio ? 'flex w-full' : 'inline-flex'}`}
       onPointerEnter={e => { if (e.pointerType === 'mouse') setSobre(true); }}
       onPointerLeave={e => { if (e.pointerType === 'mouse') setSobre(false); }}
       onPointerDown={() => setInteracao(n => n + 1)}
@@ -86,9 +88,9 @@ export function MelodiaMenu({ partes, visao, onAlternar }: MelodiaMenuProps) {
         aria-controls={menuId}
         aria-label={t('melody.group')}
         title={t('melody.group')}
-        className={`bevel-out inline-flex items-center justify-center px-2 py-1.5 md:py-1 border ${algumaAtiva ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-[#002fa7] border-gray-400 hover:bg-white'}`}
+        className={`bevel-out inline-flex items-center justify-center px-2 border ${cheio ? 'w-full min-h-[44px]' : 'py-1.5 md:py-1'} ${algumaAtiva ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-[#002fa7] border-gray-400 hover:bg-white'}`}
       >
-        <Music2 size={14} strokeWidth={2.5} aria-hidden />
+        <Music2 size={cheio ? 17 : 14} strokeWidth={2.5} aria-hidden />
       </button>
       <div
         id={menuId}

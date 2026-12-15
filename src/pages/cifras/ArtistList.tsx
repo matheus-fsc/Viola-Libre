@@ -2,9 +2,10 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tSeo, useT } from '../../i18n';
 import { InfiniteLoader } from '../../components/InfiniteLoader';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Flame, Heart, FileText, Mic2, Music, Guitar, TrendingUp, Sparkles } from 'lucide-react';
+import { Flame, Heart, FileText, Music, Guitar, TrendingUp, Sparkles } from 'lucide-react';
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
 import { useSeo } from '../../hooks/useSeo';
+import { CartaoArtista } from './CartaoArtista';
 import { useMaisBuscadas } from '../../hooks/useMaisBuscadas';
 
 // ─── Genre flag SVGs ──────────────────────────────────────────────────────────
@@ -143,6 +144,7 @@ function getGenreFlag(genre: string): React.ReactNode {
 }
 import {
   isAbortError,
+  ARTISTAS_POR_PEDIDO,
   getArtistsPaginated,
   searchSongsGlobal,
   registrarEscolhaNaBusca,
@@ -158,44 +160,18 @@ import {
 // a ser só economia de banda — dá pra ser mais curto e a busca responder mais rápido.
 const SEARCH_DEBOUNCE_MS = 300;
 
-const SMALL_PAGE = 200;   // tamanho normal (primeiros loads)
-const BULK_PAGE  = 2000;  // tamanho bulk (após BULK_AFTER loads)
-const BULK_AFTER = 5;     // a partir do N-ésimo load, usa bulk
-
 /**
  * Teto de itens que a volta reabre de uma vez.
  *
- * O artista é um registro magro (~65 bytes), então a restauração normal é barata: medido
- * contra a API, 200 itens dão 3 KB comprimidos e 800 dão 12 KB. O que envelhece mal é a
- * rolagem patológica — depois de `BULK_AFTER` cargas o acervo vem de 2000 em 2000, e quem
- * descer muito acumularia dezenas de milhares para reabrir num pedido só.
- *
- * 2000 é onde a conta ainda fecha (30 KB comprimidos). Passando disso a volta cai sozinha
- * na reserva por pixel do `useListScrollRestoration`, que é o mesmo caminho já usado quando
- * a âncora não aparece: aproxima em vez de acertar, em troca de não baixar meio mega.
+ * A API entrega até 200 por pedido, então reabrir 2000 são dez pedidos pequenos
+ * (3 KB comprimidos cada) e em cache por cinco minutos. Acima disso a conta deixa de fechar:
+ * a volta cai na reserva por pixel do `useListScrollRestoration`, que aproxima em vez de
+ * acertar, em troca de não disparar dezenas de pedidos de uma vez.
  */
 const MAX_RESTAURACAO = 2000;
-const BUFFER_TTL = 60 * 60 * 1000; // 1h — validade do cache no localStorage
-
-const bufferKey = (letra: string, q: string, fromOffset: number) =>
-  `viola_buf_v1_${letra}_${q}_${fromOffset}`;
-
-const saveBuffer = (letra: string, q: string, fromOffset: number, artists: Artist[], total: number) => {
-  try {
-    localStorage.setItem(bufferKey(letra, q, fromOffset), JSON.stringify({ artists, total, savedAt: Date.now() }));
-  } catch { /* localStorage cheio — ignora */ }
-};
-
-const loadBuffer = (letra: string, q: string, fromOffset: number): { artists: Artist[]; total: number } | null => {
-  try {
-    const raw = localStorage.getItem(bufferKey(letra, q, fromOffset));
-    if (!raw) return null;
-    const { artists, total, savedAt } = JSON.parse(raw) as { artists: Artist[]; total: number; savedAt: number };
-    if (Date.now() - savedAt > BUFFER_TTL) { localStorage.removeItem(bufferKey(letra, q, fromOffset)); return null; }
-    localStorage.removeItem(bufferKey(letra, q, fromOffset)); // consomido
-    return { artists, total };
-  } catch { return null; }
-};
+/** Pausa antes de tentar de novo quando a rolagem falha: sem ela o fim da lista, que continua
+ *  à vista, dispara pedido atrás de pedido. */
+const PAUSA_APOS_FALHA_MS = 2000;
 
 type SearchMode = 'artistas' | 'musicas' | 'top_views' | 'top_likes' | 'generos';
 
@@ -225,8 +201,6 @@ export const ArtistList: React.FC = () => {
   const pageLoadingRef = useRef(false);
   const pageOffsetRef = useRef(0);
   const totalArtistsRef = useRef(0);
-  const consecutiveLoadsRef = useRef(0);
-  const artistBufferRef = useRef<Artist[]>([]);
   useLayoutEffect(() => { pageOffsetRef.current = pageOffset; }, [pageOffset]);
   useLayoutEffect(() => { totalArtistsRef.current = totalArtists; }, [totalArtists]);
 
@@ -318,8 +292,6 @@ export const ArtistList: React.FC = () => {
     if (searchMode !== 'artistas') return;
     pageOffsetRef.current = 0;
     totalArtistsRef.current = 0;
-    consecutiveLoadsRef.current = 0;
-    artistBufferRef.current = [];
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setPagedArtists([]);
     setTotalArtists(0);
@@ -331,7 +303,7 @@ export const ArtistList: React.FC = () => {
     // Ao voltar, a primeira busca já traz de uma vez todas as páginas que estavam abertas:
     // repetir a paginação em N requests só para reencontrar a mesma posição seria lento e
     // visível. Vale só na montagem — trocar de filtro depois recomeça do tamanho normal.
-    const tamanho = Math.min(MAX_RESTAURACAO, Math.max(SMALL_PAGE, restauraRef.current ?? 0));
+    const tamanho = Math.min(MAX_RESTAURACAO, Math.max(ARTISTAS_POR_PEDIDO, restauraRef.current ?? 0));
 
     // Aborta a busca anterior ao digitar de novo. Sem isso duas respostas competiam e quem
     // escrevia o estado era a que chegava por último, não a que foi pedida por último.
@@ -369,61 +341,25 @@ export const ArtistList: React.FC = () => {
       setLoadTrigger(t => t + 1);
     };
 
-    // 1. Serve do buffer em memória
-    if (artistBufferRef.current.length > 0) {
-      const batch = artistBufferRef.current.splice(0, SMALL_PAGE);
-      pageOffsetRef.current += batch.length;
-      setPagedArtists(prev => [...prev, ...batch]);
-      setPageOffset(pageOffsetRef.current);
-      setLoadTrigger(t => t + 1);
-      return;
-    }
-
-    // 2. Tenta restaurar buffer do localStorage
     const letra = selectedLetter ?? '';
     const q = debouncedSearch;
-    const cached = loadBuffer(letra, q, pageOffsetRef.current);
-    if (cached) {
-      artistBufferRef.current = cached.artists;
-      totalArtistsRef.current = cached.total;
-      setTotalArtists(cached.total);
-      const batch = artistBufferRef.current.splice(0, SMALL_PAGE);
-      pageOffsetRef.current += batch.length;
-      setPagedArtists(prev => [...prev, ...batch]);
-      setPageOffset(pageOffsetRef.current);
-      setLoadTrigger(t => t + 1);
-      return;
-    }
-
-    // 3. Fetch da API — tamanho adaptativo
-    consecutiveLoadsRef.current += 1;
-    const fetchSize = consecutiveLoadsRef.current >= BULK_AFTER ? BULK_PAGE : SMALL_PAGE;
     const currentOffset = pageOffsetRef.current;
 
     pageLoadingRef.current = true;
     setIsLoadingPage(true);
 
-    getArtistsPaginated(currentOffset, fetchSize, letra, q)
+    getArtistsPaginated(currentOffset, ARTISTAS_POR_PEDIDO, letra, q)
       .then(page => {
-        const toShow = page.artists.slice(0, SMALL_PAGE);
-        const excess = page.artists.slice(SMALL_PAGE);
-
-        if (excess.length > 0) {
-          artistBufferRef.current = excess;
-          saveBuffer(letra, q, currentOffset + toShow.length, excess, page.total);
-        }
-
-        pageOffsetRef.current = currentOffset + toShow.length;
+        pageOffsetRef.current = currentOffset + page.artists.length;
         totalArtistsRef.current = page.total;
-        setPagedArtists(prev => [...prev, ...toShow]);
+        setPagedArtists(prev => [...prev, ...page.artists]);
         setTotalArtists(page.total);
         setPageOffset(pageOffsetRef.current);
         done();
       })
       .catch(err => {
         console.error(err);
-        const delay = err?.response?.status === 429 ? 2000 : 0;
-        setTimeout(done, delay);
+        setTimeout(done, PAUSA_APOS_FALHA_MS);
       });
   };
 
@@ -668,22 +604,7 @@ export const ArtistList: React.FC = () => {
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {pagedArtists.map((artist, i) => (
-                    <Link
-                      key={artist.id}
-                      // Âncora da restauração de leitura (veja useListScrollRestoration).
-                      data-item-lista={i}
-                      to={`/cifras/${artist.slug}`}
-                      className="bevel-out bg-[var(--color-winxp-panel)] p-2 flex items-center cursor-pointer hover:bg-[#e0dfd6] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white select-none text-inherit no-underline"
-                      style={{ contentVisibility: 'auto', containIntrinsicSize: '0 52px' }}
-                    >
-                      <div className="w-8 h-8 mr-3 bg-white bevel-in flex items-center justify-center text-lg text-gray-600 group-hover:text-[#316ac5]">
-                        <Mic2 size={18} />
-                      </div>
-                      <div className="flex flex-col flex-1 truncate">
-                        <span className="font-bold text-sm truncate">{artist.name}</span>
-                        {artist.genre && <span className="text-[10px] text-gray-500 uppercase">{artist.genre}</span>}
-                      </div>
-                    </Link>
+                    <CartaoArtista key={artist.id} artista={artist} indice={i} />
                   ))}
                   {pagedArtists.length === 0 && !isLoadingPage && search === debouncedSearch && (
                     <div className="col-span-full text-center text-sm text-gray-500 py-8">
@@ -901,18 +822,7 @@ export const ArtistList: React.FC = () => {
                     <>
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                         {generoArtists.slice(0, visibleCount).map((artist, i) => (
-                          <Link
-                            key={artist.id}
-                            data-item-lista={i}
-                            to={`/cifras/${artist.slug}`}
-                            className="bevel-out bg-[var(--color-winxp-panel)] p-2 flex items-center cursor-pointer hover:bg-[#e0dfd6] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white select-none text-inherit no-underline"
-                            style={{ contentVisibility: 'auto', containIntrinsicSize: '0 52px' }}
-                          >
-                            <div className="w-8 h-8 mr-3 bg-white bevel-in flex items-center justify-center text-lg text-gray-600 group-hover:text-[#316ac5]">
-                              <Mic2 size={18} />
-                            </div>
-                            <span className="font-bold text-sm truncate">{artist.name}</span>
-                          </Link>
+                          <CartaoArtista key={artist.id} artista={artist} indice={i} />
                         ))}
                       </div>
 

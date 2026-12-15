@@ -45,6 +45,7 @@ export const TermosDeUso: React.FC = () => {
         </p>
         <p>{t('documentos.termos2b')}</p>
         <p>{t('documentos.termos2c')}</p>
+        <p>{t('documentos.termos2d')}</p>
       </Section>
 
       <Section n={3} title={t('documentos.termosSec3')}>
