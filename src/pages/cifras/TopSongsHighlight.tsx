@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Flame } from 'lucide-react';
 import type { SongWithStats } from '../../services/mockArtistStats';
 import { useT } from '../../i18n';
 
@@ -22,25 +21,25 @@ export const TopSongsHighlight: React.FC<Props> = ({ songs, hrefFor }) => {
   if (songs.length === 0) return null;
 
   return (
-    <div className="mb-4">
-      <h3
-        className="flex items-center gap-2 font-bold text-[#316ac5] mb-2 border-b border-gray-300 pb-1 cursor-help"
-        title={t('lista.estatisticasIlustrativas')}
-      >
-        <Flame size={18} className="text-orange-500" /> {t('lista.top20')}
-      </h3>
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+    <section>
+      <h2 className="m-0 mb-2 text-base font-bold text-[var(--cor)]" title={t('lista.estatisticasIlustrativas')}>
+        {t('lista.maisPopulares')}
+      </h2>
+      {/* Colunas de verdade: a ordem desce pela primeira e continua na segunda. No telefone
+          ficam as cinco primeiras, para a busca e a lista não irem parar longe. */}
+      <ol className="-mx-2 m-0 list-none gap-x-8 p-0 md:columns-2">
         {songs.map((song, index) => (
-          <Link
-            key={song.id}
-            to={hrefFor(song)}
-            className="bevel-out bg-[var(--color-winxp-panel)] p-2 flex items-center gap-2 cursor-pointer hover:bg-[#e0dfd6] active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white select-none text-inherit no-underline"
-          >
-            <span className="w-6 text-center font-bold text-gray-500" aria-hidden="true">{t('comum.ordinal', { n: index + 1 })}</span>
-            <span className="flex-1 truncate text-sm font-bold">{song.title}</span>
-          </Link>
+          <li key={song.id} className={`break-inside-avoid ${index >= 5 ? 'hidden md:block' : ''}`}>
+            <Link
+              to={hrefFor(song)}
+              className="flex min-h-[44px] items-center gap-3 rounded-[4px] px-2 text-inherit no-underline select-none hover:bg-[var(--cor-clara)] hover:text-[var(--cor)]"
+            >
+              <span className="w-6 shrink-0 text-right text-lg font-bold tabular-nums text-[var(--cor)]" aria-hidden="true">{index + 1}</span>
+              <span className="min-w-0 flex-1 truncate text-[15px] font-bold" title={song.title}>{song.title}</span>
+            </Link>
+          </li>
         ))}
-      </div>
-    </div>
+      </ol>
+    </section>
   );
 };

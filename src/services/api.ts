@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { InternalAxiosRequestConfig } from 'axios';
 import { z } from 'zod';
+import { lerArtistaWiki, lerFotoDaLista, type ArtistaWiki } from './artistaWiki';
 import { guardarCifra, lerCifra } from './cifraCache';
 import {
   aguardarParaRepetir,
@@ -116,6 +117,10 @@ export interface Artist {
   name: string;
   slug: string;
   genre?: string | null;
+  /** Foto e crédito, ausentes até a API passar a mandar na lista. Use `fotoDoArtista`. */
+  imagem_url?: string | null;
+  imagem_autor?: string | null;
+  imagem_licenca?: string | null;
 }
 
 export interface Song {
@@ -123,6 +128,9 @@ export interface Song {
   title: string;
   slug: string;
   version_name?: string;
+  /** Contagens reais; ausentes até a API passar a mandá-las (ver mockArtistStats). */
+  views?: number;
+  favorited?: number;
 }
 
 export interface CifraDetail {
@@ -143,6 +151,10 @@ export interface CifraDetail {
   video_url?: string | null;
   /** Quem achou a source ('cifraclub', 'youtube_search', …). Só para diagnóstico. */
   video_source?: string | null;
+  /** Nome com acento ("João Bosco"), que o slug perdeu. */
+  artist_name?: string | null;
+  /** Gênero do artista no acervo; ausente até a API passar a mandar. */
+  artist_genre?: string | null;
 }
 
 const cache = {
@@ -165,6 +177,10 @@ export interface ArtistPage {
 // `signal` existe para que uma busca em andamento possa ser abortada quando o usuário digita
 // de novo. Sem isso, duas respostas no ar competem e quem escreve o estado é a que chega por
 // último, não a que foi pedida por último — a busca "acha outra coisa".
+/** Teto da API por pedido; acima disso ela responde 422. */
+export const ARTISTAS_POR_PEDIDO = 200;
+
+/** Um `limit` acima do teto é dividido em vários pedidos e volta como uma página só. */
 export const getArtistsPaginated = async (
   offset = 0,
   limit = 50,
@@ -172,6 +188,17 @@ export const getArtistsPaginated = async (
   q = '',
   signal?: AbortSignal
 ): Promise<ArtistPage> => {
+  if (limit > ARTISTAS_POR_PEDIDO) {
+    const pagina = (pulo: number) =>
+      getArtistsPaginated(offset + pulo, Math.min(ARTISTAS_POR_PEDIDO, limit - pulo), letra, q, signal);
+    // A primeira diz o total: uma busca com 8 resultados não dispara as outras nove.
+    const primeira = await pagina(0);
+    const fim = Math.min(limit, primeira.total - offset);
+    const pulos: number[] = [];
+    for (let p = ARTISTAS_POR_PEDIDO; p < fim; p += ARTISTAS_POR_PEDIDO) pulos.push(p);
+    const resto = await Promise.all(pulos.map(pagina));
+    return { ...primeira, limit, artists: [primeira, ...resto].flatMap(p => p.artists) };
+  }
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (letra) params.set('letra', letra);
   if (q) params.set('q', q);
@@ -197,6 +224,17 @@ export const getSongs = async (artistSlug: string): Promise<Song[]> => {
   cache.songs[artistSlug] = data;
   return data;
 };
+
+/** A mini wiki do artista, ou null quando não há (404 é o caso comum, não um erro). */
+export const getArtistaWiki = async (slug: string, signal?: AbortSignal): Promise<ArtistaWiki | null> => {
+  const { data, status } = await api.get<unknown>(`/api/artistas/${slug}/wiki`, {
+    signal,
+    validateStatus: s => s === 200 || s === 404,
+  });
+  return status === 200 ? lerArtistaWiki(data, api.defaults.baseURL) : null;
+};
+
+export const fotoDoArtista = (artista: Artist) => lerFotoDaLista(artista, api.defaults.baseURL);
 
 export interface GlobalSearchResult {
   id: number;
