@@ -90,7 +90,7 @@ export function GradeDeTons({ songKey, offset, onSelect, descricao, deteccao }: 
 
   return (
     <div className="p-1.5">
-      <div className="flex items-stretch gap-px">
+      <div className="flex items-stretch gap-px pele:grid pele:grid-cols-6 pele:gap-1">
         {OFFSETS.map(o => {
           const rotulo = transposeChordString(songKey, o, false);
           const selecionado = o === atual;
@@ -104,7 +104,7 @@ export function GradeDeTons({ songKey, offset, onSelect, descricao, deteccao }: 
                  estourar, então a mesma fita serve no popover e na folha do telefone.
                  Sem padding lateral: numa tela de 296px sobram ~22px por casa, e "D#"
                  ocupa 19 — o respiro tem que vir do gap, não de dentro da casa. */
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 border leading-none cursor-pointer ${
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-1.5 border leading-none cursor-pointer pele:min-h-12 ${
                 selecionado
                   ? 'bg-[#316ac5] text-white border-[#316ac5]'
                   : original

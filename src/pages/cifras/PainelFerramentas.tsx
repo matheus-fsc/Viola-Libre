@@ -181,11 +181,11 @@ export type EstadoTreino = 'sincronizado' | 'semTiming' | 'carregando';
 
 const ESTILO_TREINO: Record<EstadoTreino, string> = {
   // Verde do botão Iniciar do XP: o treino segue a gravação.
-  sincronizado: 'border-[#2f7a2f] bg-[linear-gradient(to_bottom,#6fcf6f_0%,#3fae3f_45%,#2f932f_100%)]',
+  sincronizado: 'border-[#2f7a2f] bg-[linear-gradient(to_bottom,#6fcf6f_0%,#3fae3f_45%,#2f932f_100%)] pele:bg-none pele:bg-[#257a2a] pele:border-transparent',
   // Âmbar: sem timing, o treino abre o vídeo com a rolagem estimada pela duração.
-  semTiming: 'border-[#a86400] bg-[linear-gradient(to_bottom,#ffc25c_0%,#f09a1a_45%,#d97f00_100%)]',
+  semTiming: 'border-[#a86400] bg-[linear-gradient(to_bottom,#ffc25c_0%,#f09a1a_45%,#d97f00_100%)] pele:bg-none pele:bg-[#b35900] pele:border-transparent',
   // Azul neutro enquanto o timing ainda chega, para não piscar âmbar.
-  carregando: 'border-[#2a55b8] bg-[linear-gradient(to_bottom,#7aa5f0_0%,#4a7fe0_45%,#3366cc_100%)]',
+  carregando: 'border-[#2a55b8] bg-[linear-gradient(to_bottom,#7aa5f0_0%,#4a7fe0_45%,#3366cc_100%)] pele:bg-none pele:bg-[#2b62c4] pele:border-transparent',
 };
 
 /**
@@ -193,7 +193,7 @@ const ESTILO_TREINO: Record<EstadoTreino, string> = {
  * ele vai fazer: verde segue a gravação, âmbar abre o vídeo com a rolagem estimada.
  */
 /** Cifra gerada sincronizada: verde mata da marca com brilho turquesa, combinando com o fundo dela. */
-const ESTILO_GERADA = 'border-[#174a2e] bg-[linear-gradient(135deg,#3fbf8a_0%,#2f8f5b_45%,#1f5c3a_100%)]';
+const ESTILO_GERADA = 'border-[#174a2e] bg-[linear-gradient(135deg,#3fbf8a_0%,#2f8f5b_45%,#1f5c3a_100%)] pele:bg-none pele:bg-[#1f7a4d] pele:border-transparent';
 
 export function BotaoTreinar({ onClick, estado, subtitulo, gerada = false }: { onClick: () => void; estado: EstadoTreino; subtitulo: string; gerada?: boolean }) {
   const t = useT();
@@ -202,7 +202,7 @@ export function BotaoTreinar({ onClick, estado, subtitulo, gerada = false }: { o
       type="button"
       onClick={onClick}
       title={subtitulo}
-      className={`group flex w-full items-center gap-2 rounded-[4px] border px-2 py-1.5 text-left max-md:min-h-14 max-md:gap-3 max-md:px-3 pele:rounded-[14px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_2px_rgba(0,0,0,0.25)] transition-[filter] hover:brightness-110 active:brightness-95 active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)] ${gerada && estado === 'sincronizado' ? ESTILO_GERADA : ESTILO_TREINO[estado]}`}
+      className={`group flex w-full items-center gap-2 rounded-[4px] border px-2 py-1.5 text-left max-md:min-h-14 max-md:gap-3 max-md:px-3 pele:rounded-[14px] pele:shadow-none pele:[&_*]:[text-shadow:none] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_2px_rgba(0,0,0,0.25)] transition-[filter] hover:brightness-110 active:brightness-95 active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)] ${gerada && estado === 'sincronizado' ? ESTILO_GERADA : ESTILO_TREINO[estado]}`}
     >
       <span className="flex h-6 w-6 max-md:h-9 max-md:w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]">
         <Target size={14} strokeWidth={2.5} className="max-md:h-5 max-md:w-5" aria-hidden />

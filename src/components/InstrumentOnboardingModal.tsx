@@ -3,10 +3,14 @@ import { t, type Chave } from '../i18n';
 import type { Instrument } from '../engine/types';
 import { PRESET_INSTRUMENTS } from '../engine/tunings';
 import { useDialog } from '../hooks/useDialog';
+import { useTelefoneDeVidro } from '../stores/useTemaStore';
+import { RetratoDoInstrumento } from './RetratoDoInstrumento';
 
 interface Props {
   onSelect: (inst: Instrument) => void;
   onSkip: () => void;
+  /** Já há um instrumento, e a pessoa abriu a lista para trocar. */
+  trocando?: boolean;
 }
 
 /**
@@ -42,7 +46,8 @@ function rotulo(inst: Instrument): React.ReactNode {
   ));
 }
 
-export const InstrumentOnboardingModal: React.FC<Props> = ({ onSelect, onSkip }) => {
+export const InstrumentOnboardingModal: React.FC<Props> = ({ onSelect, onSkip, trocando = false }) => {
+  const comDesenho = useTelefoneDeVidro();
   // Esc equivale a "decidir depois": é a saída sem escolher, que já existe no botão.
   const { ref: dialogRef, props: dialogProps } = useDialog({ onClose: onSkip, titleId: 'titulo-onboarding-instrumento' });
 
@@ -121,9 +126,10 @@ export const InstrumentOnboardingModal: React.FC<Props> = ({ onSelect, onSkip })
                 <button
                   key={inst.id}
                   onClick={() => onSelect(inst)}
-                  className="bevel-out bg-[var(--color-winxp-panel)] min-h-12 sm:min-h-0 px-1.5 sm:px-2 py-3 font-bold text-xs leading-tight hyphens-none hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white cursor-pointer text-center"
+                  className="bevel-out bg-[var(--color-winxp-panel)] min-h-12 sm:min-h-0 px-1.5 sm:px-2 py-3 font-bold text-xs pele:flex pele:flex-col pele:items-center pele:gap-1.5 pele:text-sm leading-tight hyphens-none hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white cursor-pointer text-center"
                 >
-                  {rotulo(inst)}
+                  {comDesenho && <RetratoDoInstrumento id={inst.id} altura={92} />}
+                  {comDesenho ? <span>{rotulo(inst)}</span> : rotulo(inst)}
                 </button>
               ))}
             </div>
@@ -156,14 +162,14 @@ export const InstrumentOnboardingModal: React.FC<Props> = ({ onSelect, onSkip })
             onClick={onSkip}
             className="sm:hidden w-full min-h-12 bevel-out bg-[var(--color-winxp-panel)] px-3 text-xs font-bold text-gray-700 hover:bg-white active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white cursor-pointer"
           >
-            {t(ROTULO_PULAR)}
+            {t(trocando ? 'comum.fechar' : ROTULO_PULAR)}
           </button>
           {/* Desktop: o link discreto de sempre, que ali não disputa com o mouse. */}
           <button
             onClick={onSkip}
             className="hidden sm:inline text-gray-500 hover:text-gray-800 underline cursor-pointer text-xs"
           >
-            {t(ROTULO_PULAR)}
+            {t(trocando ? 'comum.fechar' : ROTULO_PULAR)}
           </button>
         </div>
       </div>

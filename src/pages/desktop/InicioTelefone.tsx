@@ -9,7 +9,9 @@ import { registrarEscolhaNaBusca } from '../../services/api';
 import { iniciaisDoArtista } from '../../services/artistaWiki';
 import { artistasEmAlta, type ArtistaEmAlta } from '../../utils/artistasEmAlta';
 import { CORES, corDoGenero } from '../../utils/corDoGenero';
+import { useTema } from '../../stores/useTemaStore';
 import type { Shortcut } from './atalhos';
+import { QuadroDeCordel } from './QuadroDeCordel';
 import { useBuscaInicial, useTopSongs, type TopMode } from './dadosDoInicio';
 
 /*
@@ -17,12 +19,14 @@ import { useBuscaInicial, useTopSongs, type TopMode } from './dadosDoInicio';
  * O tema clássico tem a sua própria tela, em Desktop.tsx.
  */
 
-const degrade = (cor: { base: string; escura: string }) => ({ background: `linear-gradient(140deg, ${cor.base}, ${cor.escura})` });
+const chapado = (cor: { base: string }) => ({ background: cor.base });
+
+const TINTAS = ['#b5432c', '#8a5a12', '#4d6630', '#1f5566', '#7a2e3a'];
 
 /** Duas ou três opções lado a lado, uma marcada. */
 function Seletor<T extends string>({ opcoes, valor, trocar }: { opcoes: [T, string][]; valor: T; trocar: (v: T) => void }) {
   return (
-    <div className="flex rounded-xl bg-black/25 p-[3px]">
+    <div className="vl-trilho flex rounded-xl bg-black/25 p-[3px]">
       {opcoes.map(([chave, rotulo]) => (
         <button
           key={chave}
@@ -58,7 +62,7 @@ const Busca: React.FC<{ busca: ReturnType<typeof useBuscaInicial> }> = ({ busca 
           aria-label={modo === 'artistas' ? t('desktop.ariaBuscarArtista') : t('desktop.ariaBuscarMusica')}
           className="flex-1 min-w-0 bg-transparent text-base text-black placeholder:text-[#55606e] outline-none"
         />
-        <button type="submit" aria-label={t('desktop.buscarDica')} style={degrade(CORES.azul)} className="w-11 h-10 shrink-0 rounded-[11px] flex items-center justify-center text-white cursor-pointer">
+        <button type="submit" aria-label={t('desktop.buscarDica')} style={chapado(CORES.azul)} className="w-11 h-10 shrink-0 rounded-[11px] flex items-center justify-center text-white cursor-pointer">
           <ArrowRight size={18} aria-hidden />
         </button>
       </div>
@@ -108,19 +112,19 @@ const Busca: React.FC<{ busca: ReturnType<typeof useBuscaInicial> }> = ({ busca 
   );
 };
 
-const Apps: React.FC<{ atalhos: Shortcut[] }> = ({ atalhos }) => {
+const Apps: React.FC<{ atalhos: Shortcut[]; cordel: boolean }> = ({ atalhos, cordel }) => {
   const t = useT();
   return (
     <ul className="vl-vidro grid grid-cols-4 gap-y-4 px-1.5 py-3.5">
-      {atalhos.map(s => (
+      {atalhos.map((s, i) => (
         <li key={s.to} className="min-w-0">
           <Link to={s.to} className="group flex flex-col items-center gap-1.5 text-center">
             <span
-              style={s.cor && degrade(s.cor)}
-              className={`relative w-[60px] h-[60px] rounded-[18px] flex items-center justify-center transition-transform group-active:scale-90 [&>svg]:w-7 [&>svg]:h-7 ${
+              style={s.cor && (cordel ? { background: TINTAS[i % TINTAS.length] } : chapado(s.cor))}
+              className={`${s.emObras ? 'vl-obras' : 'vl-icone'} relative w-[60px] h-[60px] rounded-[18px] flex items-center justify-center transition-transform group-active:scale-90 [&>svg]:w-7 [&>svg]:h-7 ${
                 s.emObras
                   ? 'border-[1.5px] border-dashed border-[#c3ccd8] bg-white/10 text-[#dbe2ec] [&>svg]:grayscale'
-                  : 'shadow-[0_4px_10px_rgb(0_0_0/0.3),inset_0_1px_rgb(255_255_255/0.4)]'
+                  : ''
               }`}
             >
               {s.icon}
@@ -152,8 +156,8 @@ const ArtistasEmAlta: React.FC<{ artistas: ArtistaEmAlta[] }> = ({ artistas }) =
           return (
             <li key={a.slug} className="min-w-0">
               <Link to={`/cifras/${a.slug}`} className="group flex flex-col items-center gap-1.5 text-center">
-                <span style={degrade(corDoGenero(null, a.slug))} aria-hidden
-                  className="w-16 h-16 rounded-full overflow-hidden flex items-center justify-center text-xl font-bold shadow-[0_4px_10px_rgb(0_0_0/0.3),inset_0_1px_rgb(255_255_255/0.4)] transition-transform group-active:scale-90">
+                <span style={chapado(corDoGenero(null, a.slug))} aria-hidden
+                  className="vl-retrato text-white w-16 h-16 rounded-full overflow-hidden flex items-center justify-center text-xl font-bold transition-transform group-active:scale-90">
                   {foto
                     ? <img src={foto.url} alt="" width={64} height={64} decoding="async" onError={() => setFalharam(prev => [...prev, a.slug])} className="w-full h-full object-cover object-top" />
                     : iniciaisDoArtista(a.nome)}
@@ -164,7 +168,7 @@ const ArtistasEmAlta: React.FC<{ artistas: ArtistaEmAlta[] }> = ({ artistas }) =
           );
         })}
       </ul>
-      {temFoto && <p className="px-1 pb-2 text-xs text-[#e3e9f3]">{t('desktop.creditoDasFotos')}</p>}
+      {temFoto && <p className="px-1 pb-2 text-xs text-[var(--vl-apoio,#e3e9f3)]">{t('desktop.creditoDasFotos')}</p>}
     </>
   );
 };
@@ -197,14 +201,14 @@ const EmAlta: React.FC<{ tipo: 'musicas' | 'artistas' }> = ({ tipo }) => {
         <ArtistasEmAlta artistas={artistas} />
       ) : (
         /* Cinco, sem rolagem própria: lista que rola dentro de página que rola prende o dedo. */
-        <ol className="divide-y divide-white/15">
+        <ol className="divide-y divide-[var(--vl-fio,rgb(255_255_255/0.15))]">
           {songs.slice(0, 5).map((s, i) => (
             <li key={s.id}>
               <Link to={`/cifras/${s.artist_slug}/${s.slug}`} className="flex items-center gap-3 min-h-[52px] px-1">
                 <span className="w-5 shrink-0 text-right text-base font-bold">{i + 1}</span>
                 <span className="min-w-0 flex flex-col">
                   <span className="text-sm font-bold truncate">{s.title}</span>
-                  <span className="text-xs text-[#e3e9f3] truncate">{s.artist_name}</span>
+                  <span className="text-xs text-[var(--vl-apoio,#e3e9f3)] truncate">{s.artist_name}</span>
                 </span>
               </Link>
             </li>
@@ -219,6 +223,7 @@ export const InicioTelefone: React.FC<{ shortcuts: Shortcut[] }> = ({ shortcuts 
   const t = useT();
   const idioma = useIdioma();
   const busca = useBuscaInicial();
+  const cordel = useTema() === 'cordel';
   const hora = useRelogio().toLocaleTimeString(idioma, { hour: '2-digit', minute: '2-digit' });
   const apps = shortcuts.filter(s => !s.rodape && !s.soNoComputador);
   // Os que estão em obras fecham a grade, para não abrir buraco no meio dos que já valem.
@@ -226,17 +231,19 @@ export const InicioTelefone: React.FC<{ shortcuts: Shortcut[] }> = ({ shortcuts 
 
   return (
     <div className="flex flex-col gap-3 px-3 pb-3 text-white font-sans">
-      <div className="flex items-center justify-between px-1.5 pt-2 text-xs font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.8)]">
+      {cordel ? (
+        <QuadroDeCordel trocavel />
+      ) : <div className="flex items-center justify-between px-1.5 pt-2 text-xs font-bold [text-shadow:0_1px_3px_rgb(0_0_0/0.8)]">
         <span className="flex items-center gap-1.5"><Music2 size={13} aria-hidden /> Viola Libre</span>
         <span>{hora}</span>
-      </div>
+      </div>}
       <Busca busca={busca} />
-      <Apps atalhos={ordenados} />
+      <Apps atalhos={ordenados} cordel={cordel} />
       <Link to="/cifras/gerar" className="vl-vidro flex items-center gap-3 px-3 py-2.5">
-        <span style={degrade(CORES.roxo)} className="w-11 h-11 shrink-0 rounded-[13px] flex items-center justify-center"><Sparkles size={22} aria-hidden /></span>
+        <span style={cordel ? { background: TINTAS[0] } : chapado(CORES.roxo)} className="vl-icone text-white w-11 h-11 shrink-0 rounded-[13px] flex items-center justify-center"><Sparkles size={22} aria-hidden /></span>
         <span className="flex-1 min-w-0 text-sm font-bold leading-snug">
           {t('gerar.chamada')}
-          <span className="block text-xs font-normal text-[#e3e9f3]">{t('gerar.chamadaNota')}</span>
+          <span className="block text-xs font-normal text-[var(--vl-apoio,#e3e9f3)]">{t('gerar.chamadaNota')}</span>
         </span>
         <ChevronRight size={20} className="shrink-0" aria-hidden />
       </Link>

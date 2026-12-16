@@ -15,7 +15,7 @@ import { TopSongsHighlight } from './TopSongsHighlight';
 import { useT, type Chave } from '../../i18n';
 import { PRESET_INSTRUMENTS } from '../../engine/tunings';
 import { getPreferredInstrumentId } from '../../utils/instrumentPreference';
-import { useTelefoneDeVidro } from '../../stores/useTemaStore';
+import { useTelefoneDeVidro, useTema } from '../../stores/useTemaStore';
 import { corDoGenero } from '../../utils/corDoGenero';
 import { sortVersionsForInstrument } from '../../utils/versionPreference';
 
@@ -44,6 +44,7 @@ export const SongList: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const vidro = useTelefoneDeVidro();
+  const cordel = useTema() === 'cordel';
   const savedInstrumentId = getPreferredInstrumentId();
   const instrumentId = PRESET_INSTRUMENTS.find(i => i.id === savedInstrumentId)?.id ?? PRESET_INSTRUMENTS[0].id;
 
@@ -208,15 +209,15 @@ export const SongList: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 bevel-in bg-white overflow-y-auto flex flex-col retro-scrollbar vidro:rounded-[22px] vidro:border vidro:border-white/20 vidro:bg-[#0d1f3f]/75 vidro:text-white vidro:overflow-hidden">
+      <div className="flex-1 bevel-in bg-white overflow-y-auto flex flex-col retro-scrollbar vidro:rounded-[22px] vidro:border vidro:border-[var(--vc)] vidro:bg-[var(--vp)] vidro:text-[var(--vs)] vidro:overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[#e3e9f3]">
+          <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[var(--va)]">
             {t('lista.carregandoMusicas')}
           </div>
         ) : (
           <div
             className="flex flex-col"
-            style={{ '--cor': vidro ? cor.clara : cor.base, '--cor-clara': vidro ? 'rgb(255 255 255 / 0.12)' : cor.clara } as React.CSSProperties}
+            style={{ '--cor': cordel ? 'var(--vr)' : vidro ? cor.clara : cor.base, '--cor-clara': vidro ? 'var(--vv)' : cor.clara } as React.CSSProperties}
           >
             {songs.length > 0 && (
               <PerfilArtista
@@ -249,7 +250,7 @@ export const SongList: React.FC = () => {
                       placeholder={t('lista.buscarMusicaPlaceholder')}
                       value={query}
                       onChange={(e) => setQuery(e.target.value)}
-                      className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-600 vidro:text-[#e3e9f3] sm:text-sm"
+                      className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-600 vidro:text-[var(--va)] sm:text-sm"
                     />
                   </label>
                   <div className="flex gap-5">
@@ -259,7 +260,7 @@ export const SongList: React.FC = () => {
                         onClick={() => setActiveTab(tab.id)}
                         aria-pressed={activeTab === tab.id}
                         title={tab.id !== 'alfabetica' ? t('lista.estatisticasIlustrativas') : undefined}
-                        className={`min-h-[40px] cursor-pointer whitespace-nowrap border-b-2 text-[13px] ${activeTab === tab.id ? 'border-[var(--cor)] font-bold text-[var(--cor)]' : 'border-transparent text-gray-600 vidro:text-[#e3e9f3] hover:text-black'}`}
+                        className={`min-h-[40px] cursor-pointer whitespace-nowrap border-b-2 text-[13px] ${activeTab === tab.id ? 'border-[var(--cor)] font-bold text-[var(--cor)]' : 'border-transparent text-gray-600 vidro:text-[var(--va)] hover:text-black'}`}
                       >
                         {t(tab.chave)}
                       </button>
@@ -278,11 +279,11 @@ export const SongList: React.FC = () => {
                       // reencontra a linha exata, e não pelo pixel (veja useListScrollRestoration).
                       data-item-lista={i}
                       to={`/cifras/${artistSlug}/${song.slug}`}
-                      className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-[4px] px-2 text-sm text-black vidro:text-white no-underline select-none hover:bg-[var(--cor-clara)] hover:text-[var(--cor)]"
+                      className="flex min-h-[44px] min-w-0 items-center gap-3 rounded-[4px] px-2 text-sm text-black vidro:text-[var(--vs)] no-underline select-none hover:bg-[var(--cor-clara)] hover:text-[var(--cor)]"
                     >
                       <span className="min-w-0 flex-1 truncate" title={song.title}>{song.title}</span>
                       {nVersions > 1 && (
-                        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-600 vidro:text-[#e3e9f3]">
+                        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-600 vidro:text-[var(--va)]">
                           <Layers size={12} aria-hidden /> {t('artista.nVersoes', { n: nVersions })}
                         </span>
                       )}
@@ -293,13 +294,13 @@ export const SongList: React.FC = () => {
               {hasMore && <div ref={fimRef} aria-hidden className="h-px" />}
 
             {songs.length === 0 && (
-              <div className="text-center text-sm text-gray-600 vidro:text-[#e3e9f3] py-8">
+              <div className="text-center text-sm text-gray-600 vidro:text-[var(--va)] py-8">
                 {t('lista.nenhumaCifraDoArtista')}
               </div>
             )}
 
             {songs.length > 0 && dedupedSongs.length > 0 && visibleSongs.length === 0 && (
-              <div className="text-center text-sm text-gray-600 vidro:text-[#e3e9f3] py-8">
+              <div className="text-center text-sm text-gray-600 vidro:text-[var(--va)] py-8">
                 {t('artista.buscaVazia', { busca: query })}
               </div>
             )}

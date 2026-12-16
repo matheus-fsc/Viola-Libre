@@ -81,7 +81,7 @@ export function PlayerDoMashup(p: Props) {
           <SkipBack size={15} />
         </button>
         <button
-          className={`${BOTAO} w-11 pele:w-14 pele:bg-[#316ac5] pele:text-white`}
+          className={`${BOTAO} w-11 pele:w-14 pele:bg-[var(--pele-acento)] pele:text-white`}
           onClick={p.tocando ? p.aoPausar : p.aoTocar}
           disabled={!p.prontos || !p.podeTocar}
           title={p.tocando ? t('mashup.pausar') : t('mashup.tocarMashup')}
