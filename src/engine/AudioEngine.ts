@@ -16,6 +16,7 @@
  */
 
 import Soundfont from 'soundfont-player';
+import { sessaoParaTocar } from './sessaoDeAudio';
 import type { InstrumentName } from 'soundfont-player';
 
 // --- Instrument Voice Interface (Strategy Pattern) ---
@@ -248,13 +249,20 @@ export class AudioEngine {
 
   /** Ensure the AudioContext is created and resumed (call on user gesture) */
   async ensureContext(): Promise<AudioContext> {
-    if (!this.ctx) {
+    const { ctx, retomada } = this.abrir();
+    // Com prazo: no iOS a retomada pode ficar pendente para sempre, e a nota nunca sairia.
+    await Promise.race([retomada, new Promise(resolve => setTimeout(resolve, 1000))]);
+    return ctx;
+  }
+
+  private abrir(): { ctx: AudioContext; retomada: Promise<void> } {
+    sessaoParaTocar();
+    if (!this.ctx || this.ctx.state === 'closed') {
       this.ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
     }
-    if (this.ctx.state === 'suspended') {
-      await this.ctx.resume();
-    }
-    return this.ctx;
+    // "interrupted" é do iOS: ligação, tela bloqueada ou microfone. Também pede retomada.
+    const retomada = this.ctx.state === 'running' ? Promise.resolve() : this.ctx.resume().catch(() => {});
+    return { ctx: this.ctx, retomada };
   }
 
   /** Abre o áudio e espera as amostras. Devolve false se elas não vieram (sem rede). */
@@ -298,13 +306,7 @@ export class AudioEngine {
   /** Play a note by frequency */
   playNote(frequency: number, durationSec: number = 0.4, delaySec: number = 0): void {
     try {
-      if (!this.ctx) {
-        this.ctx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      }
-      if (this.ctx.state === 'suspended') {
-        this.ctx.resume();
-      }
-      this.voice.play(this.ctx, frequency, durationSec, delaySec);
+      this.voice.play(this.abrir().ctx, frequency, durationSec, delaySec);
     } catch (err) {
       console.error('AudioEngine: Erro ao reproduzir nota:', err);
     }

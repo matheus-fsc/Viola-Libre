@@ -3,8 +3,9 @@
  * cinco controles embaixo com o pausar no meio, e o que é de ensaio (loop, melodia, pulsos,
  * sincronia) atrás da engrenagem. A altura é sempre a mesma, com ou sem sincronia.
  */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, CircleCheck, Flag, Hand, Minus, Pause, Plus, RotateCcw, RotateCw, Settings, SkipBack, X } from 'lucide-react';
+import { useToqueFora } from '../../hooks/useToqueFora';
 import { useT } from '../../i18n';
 import type { TransporteProps } from './MobileCifraBar';
 
@@ -48,6 +49,8 @@ function Chave({ rotulo, ligada, disabled, onClick }: { rotulo: string; ligada: 
 export function TransporteTema(p: Props) {
   const t = useT();
   const [painel, setPainel] = useState<'velocidade' | 'ajustes' | null>(null);
+  const raiz = useRef<HTMLDivElement>(null);
+  useToqueFora(raiz, painel !== null, () => setPainel(null));
   const alternar = (qual: 'velocidade' | 'ajustes') => setPainel(atual => (atual === qual ? null : qual));
   const vezes = `${p.mult.toFixed(1)}×`;
   const alterado = Math.abs(p.mult - 1) > 0.001;
@@ -61,7 +64,7 @@ export function TransporteTema(p: Props) {
   const pct = (s: number) => `${p.total > 0 ? Math.min(100, (s / p.total) * 100) : 0}%`;
 
   return (
-    <div className="flex flex-col text-white">
+    <div ref={raiz} className="flex flex-col text-white">
       {painel && (
         <section aria-label={t(painel === 'velocidade' ? 'cifra.velocidadeRolagem' : 'cifra.barraAjustes')}
           className="mx-2 mt-2 max-h-[46vh] overflow-y-auto rounded-[18px] bg-white px-4 py-2 text-[var(--pele-letra)]">
