@@ -38,18 +38,27 @@
  */
 
 import { seoDoCaminho } from '../src/utils/seoServidor';
-import { absoluteUrl, fullTitle } from '../src/utils/siteMeta';
+import type { SeoData } from '../src/hooks/useSeo';
+import { absoluteUrl, dadosDoCaminho, fullTitle } from '../src/utils/siteMeta';
+import { consultar, type Consulta } from '../src/utils/consultaServidor';
 
 /**
  * Só o que a middleware usa do contexto do Pages Functions.
  *
  * Declarado à mão para não trazer `@cloudflare/workers-types` só por causa de
- * dois campos — e para este arquivo continuar passando no `eslint .` sem
+ * poucos campos — e para este arquivo continuar passando no `eslint .` sem
  * configuração extra.
  */
 interface ContextoPages {
   request: Request;
   next: () => Promise<Response>;
+  waitUntil: (tarefa: Promise<unknown>) => void;
+  /**
+   * `VIOLA_SITE_KEY` identifica o site para a API, que o limita numa faixa própria. Sem a
+   * chave a middleware não consulta nada e as páginas saem só com os metadados do caminho:
+   * é também o jeito de desligar a consulta.
+   */
+  env: { VIOLA_SITE_KEY?: string };
 }
 
 /** Domínios cujo conteúdo não deve entrar no índice de busca. */
@@ -76,10 +85,11 @@ declare const HTMLRewriter: new () => {
  * As tags já existem no `index.html`; só o conteúdo muda, então continua havendo uma de
  * cada e o `useSeo` segue atualizando as mesmas. O HTMLRewriter escapa texto e atributo.
  */
-function comMetadados(resposta: Response, pathname: string): Response {
-  if (resposta.status !== 200 || !resposta.headers.get('content-type')?.includes('text/html')) return resposta;
-  const seo = seoDoCaminho(pathname);
-  if (!seo) return resposta;
+function comMetadados(resposta: Response, seoDoEndereco: SeoData, consulta: Consulta): Response {
+  const inexistente = consulta.tipo === 'inexistente';
+  const pagina = consulta.tipo === 'achou' ? consulta.conteudo : null;
+  const seo = pagina?.seo ?? seoDoEndereco;
+  const noindex = inexistente || seo.noindex;
 
   const titulo = fullTitle(seo.title);
   const url = absoluteUrl(seo.path);
@@ -94,12 +104,24 @@ function comMetadados(resposta: Response, pathname: string): Response {
     .on('meta[property="og:url"]', conteudo(url))
     .on('meta[name="twitter:title"]', conteudo(titulo))
     .on('meta[name="twitter:description"]', conteudo(seo.description));
-  if (seo.noindex) {
+  const dados = noindex ? null : dadosDoCaminho(seo.path);
+  if (noindex || dados) {
     reescrita.on('head', {
-      element: el => el.append('<meta name="robots" content="noindex, follow">', { html: true }),
+      element: el => {
+        if (noindex) el.append('<meta name="robots" content="noindex, follow">', { html: true });
+        if (dados) el.append(`<link rel="alternate" type="application/json" href="${encodeURI(decodeURI(dados))}">`, { html: true });
+      },
     });
   }
-  return reescrita.transform(resposta);
+  if (pagina) {
+    // Os marcadores deixam o service worker tirar isto da casca que ele guarda.
+    reescrita.on('#root', {
+      element: el => el.append(`<!--conteudo-->${pagina.html}<!--/conteudo-->`, { html: true }),
+    });
+  }
+  const pronta = reescrita.transform(resposta);
+  // O Pages responde 200 para qualquer caminho; aqui a API já disse que este não existe.
+  return inexistente ? new Response(pronta.body, { status: 404, headers: pronta.headers }) : pronta;
 }
 
 export const onRequest = async (context: ContextoPages): Promise<Response> => {
@@ -117,7 +139,15 @@ export const onRequest = async (context: ContextoPages): Promise<Response> => {
     return Response.redirect(DOMINIO + url.pathname + url.search, 301);
   }
 
-  const resposta = comMetadados(await context.next(), url.pathname);
+  const seo = seoDoCaminho(url.pathname);
+  const [original, consulta] = await Promise.all([
+    context.next(),
+    seo && !seo.noindex && ['GET', 'HEAD'].includes(context.request.method)
+      ? consultar(seo.path, context.env.VIOLA_SITE_KEY, context.waitUntil.bind(context))
+      : { tipo: 'semResposta' } as const,
+  ]);
+  const ehPagina = original.status === 200 && original.headers.get('content-type')?.includes('text/html');
+  const resposta = seo && ehPagina ? comMetadados(original, seo, consulta) : original;
   if (!HOSPEDEIROS_NAO_INDEXAVEIS.test(url.hostname)) return resposta;
 
   // A resposta do `next()` vem com cabeçalhos imutáveis; recriar é o jeito

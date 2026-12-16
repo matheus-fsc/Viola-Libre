@@ -5,9 +5,9 @@
  * canônica da home. Quem não roda JavaScript (prévia do WhatsApp, vários robôs) via o
  * acervo inteiro como cópia da página inicial.
  *
- * De propósito NÃO consulta a API. A middleware roda em toda página, e cada visita de
- * robô viraria mais um pedido ao servidor que já é o gargalo. O preço é o nome vir do
- * slug, sem acento; quando o React monta, `useSeo` troca pelo nome certo.
+ * Aqui só se olha o caminho, sem consultar a API: é o que sempre funciona, e o que sobra
+ * quando ela falha. O preço é o nome vir do slug, sem acento. Quando a API responde, o nome
+ * certo e o conteúdo vêm de `consultaServidor.ts`.
  */
 import { ptBR } from '../i18n/locales/pt-BR';
 import type { SeoData } from '../hooks/useSeo';

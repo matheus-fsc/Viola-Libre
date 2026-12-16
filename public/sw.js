@@ -134,6 +134,20 @@ function podeGuardar(res, url) {
 }
 
 /**
+ * A casca é uma só para todas as páginas, então não pode levar o conteúdo de nenhuma: sem
+ * isto, abrir uma música sem internet mostrava por um instante o texto de outra.
+ * Os marcadores são escritos por `functions/_middleware.ts`.
+ */
+async function semConteudo(res) {
+  const html = (await res.text()).replace(/<!--conteudo-->[\s\S]*?<!--\/conteudo-->/, '');
+  const headers = new Headers(res.headers);
+  // Descrevem os bytes que vieram da rede, não os que estão sendo guardados.
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return new Response(html, { status: res.status, headers });
+}
+
+/**
  * Navegação: rede primeiro, cache se a rede não vier a tempo.
  *
  * Na primeira visita não há cache, então a rede é a única opção e vale esperar o quanto
@@ -143,7 +157,9 @@ async function navegacao(request) {
   const cache = await caches.open(CACHE);
 
   const daRede = fetch(request).then((res) => {
-    if (podeGuardar(res, new URL(request.url))) void cache.put(CHAVE_CASCA, res.clone());
+    if (podeGuardar(res, new URL(request.url))) {
+      void semConteudo(res.clone()).then((casca) => cache.put(CHAVE_CASCA, casca)).catch(() => {});
+    }
     return res;
   });
 
