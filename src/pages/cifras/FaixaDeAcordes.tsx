@@ -23,9 +23,9 @@ export function AcordeMini({ nome, voicing, tuning, selecionado, favorito, fixad
       type="button"
       onClick={onClick}
       aria-expanded={selecionado}
-      className={`flex w-[124px] shrink-0 cursor-pointer flex-col items-center gap-2 rounded-[16px] border-2 pb-2 pt-2.5 ${selecionado ? 'border-[#2b5fc0] bg-[#eaf0fb]' : 'border-transparent bg-[#f3f6fb] active:bg-[#e6edfa]'}`}
+      className={`flex w-[124px] shrink-0 cursor-pointer flex-col items-center gap-2 rounded-[16px] border-2 pb-2 pt-2.5 ${selecionado ? 'border-[var(--pele-acento)] bg-[var(--pele-claro)]' : 'border-transparent bg-[var(--pele-palido)] active:bg-[var(--pele-claro)]'}`}
     >
-      <span className="flex max-w-full items-center gap-1 px-1.5 text-base font-bold leading-none text-[#14326f]">
+      <span className="flex max-w-full items-center gap-1 px-1.5 text-base font-bold leading-none text-[var(--pele-azul)]">
         <span className="truncate">{nome}</span>
         {fixado && <Pin size={12} className="shrink-0 fill-current" aria-hidden />}
         {favorito && <Star size={12} className="shrink-0 fill-[#e0a100] text-[#e0a100]" aria-hidden />}
@@ -48,7 +48,7 @@ function Acao({ rotulo, ligado, disabled, onClick, children }: {
       onClick={onClick}
       disabled={disabled}
       aria-pressed={ligado}
-      className={`flex min-h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] px-0.5 text-xs font-bold disabled:opacity-40 ${ligado ? 'bg-[#14326f] text-white' : 'text-[#14326f] active:bg-white'}`}
+      className={`flex min-h-[52px] min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[12px] px-0.5 text-xs font-bold disabled:opacity-40 ${ligado ? 'bg-[var(--pele-azul)] text-white' : 'text-[var(--pele-azul)] active:bg-white'}`}
     >
       {children}
       <span className="max-w-full truncate leading-none">{rotulo}</span>
@@ -80,18 +80,18 @@ export function PainelDoAcorde(p: {
   curadoria?: { curada: boolean; ocupada: boolean; onCurar(): void };
 }) {
   const t = useT();
-  const seta = 'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-[#14326f] disabled:opacity-30';
+  const seta = 'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white text-[var(--pele-azul)] disabled:opacity-30';
   const parado = p.fixado || p.total < 2;
   return (
-    <section aria-label={p.nome} className="mx-3 rounded-[18px] bg-[#e6edfa] p-2">
+    <section aria-label={p.nome} className="mx-3 rounded-[18px] bg-[var(--pele-claro)] p-2">
       <div className="flex items-center gap-2">
         <button type="button" onClick={p.onAnterior} disabled={parado} className={seta} aria-label={t('acordes.variacaoAnterior')}><ChevronLeft size={22} aria-hidden /></button>
         <p className="m-0 min-w-0 flex-1 text-center leading-tight" aria-live="polite">
-          <strong className="block truncate text-lg text-[#14326f]">{p.nome}</strong>
-          <span className="text-[13px] text-[#3d4a61]">
+          <strong className="block truncate text-lg text-[var(--pele-azul)]">{p.nome}</strong>
+          <span className="text-[13px] text-[var(--pele-apoio)]">
             {p.comoNaGravacao ? t('cifra.comoNaGravacao') : t('cifra.formaDe', { n: p.forma, total: p.total })}
           </span>
-          {p.notas && <span className="block text-sm font-bold tracking-wide text-[#14326f]">{p.notas}</span>}
+          {p.notas && <span className="block text-sm font-bold tracking-wide text-[var(--pele-azul)]">{p.notas}</span>}
         </p>
         <button type="button" onClick={p.onProxima} disabled={parado} className={seta} aria-label={t('acordes.variacaoProxima')}><ChevronRight size={22} aria-hidden /></button>
       </div>

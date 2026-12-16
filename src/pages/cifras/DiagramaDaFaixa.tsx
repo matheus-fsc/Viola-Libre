@@ -8,8 +8,8 @@ const ESQUERDA = (LARGURA - GRADE) / 2;
 const TOPO = 17;
 const ALTURA_GRADE = 88;
 const ALTURA = TOPO + ALTURA_GRADE + 4;
-const TINTA = '#14326f';
-const LINHA = '#b3bfd2';
+const TINTA = 'var(--pele-azul)';
+const LINHA = 'var(--pele-grade)';
 
 /**
  * O acorde na faixa do telefone. A grade tem sempre o mesmo tamanho e o mesmo lugar, comece na
@@ -55,18 +55,18 @@ export function DiagramaDaFaixa({ voicing, tuning }: { voicing: Voicing; tuning:
         const a = 2.8;
         return fret === 0
           ? <circle key={i} cx={x(i)} cy={7} r={3.2} fill="none" stroke={TINTA} strokeWidth={1.5} />
-          : <path key={i} d={`M${x(i) - a} ${7 - a}l${a * 2} ${a * 2}m0 ${-a * 2}l${-a * 2} ${a * 2}`} stroke="#7b879b" strokeWidth={1.5} strokeLinecap="round" />;
+          : <path key={i} d={`M${x(i) - a} ${7 - a}l${a * 2} ${a * 2}m0 ${-a * 2}l${-a * 2} ${a * 2}`} stroke="var(--pele-apoio)" strokeWidth={1.5} strokeLinecap="round" />;
       })}
       {barre && (
         <line
           x1={x(barre.startString)} x2={x(barre.endString)} y1={y(barre.fret)} y2={y(barre.fret)}
-          stroke="#2b5fc0" strokeWidth={raio * 2} strokeLinecap="round"
+          stroke="var(--pele-acento)" strokeWidth={raio * 2} strokeLinecap="round"
         />
       )}
       {/* O nome da nota em cada dedo solto; a pestana fica lisa, como uma barra só. */}
       {frets.map((fret, i) => fret > 0 && (
         <g key={i}>
-          <circle cx={x(i)} cy={y(fret)} r={raio} fill="#2b5fc0" />
+          <circle cx={x(i)} cy={y(fret)} r={raio} fill="var(--pele-acento)" />
           {!naPestana(fret, i) && <text x={x(i)} y={y(fret)} dy="0.36em" textAnchor="middle" fontSize={raio * 1.35} fontWeight="bold" fill="#fff">{midiToNoteName(tuning.strings[i] + fret, false).replace('#', '♯')}</text>}
         </g>
       ))}

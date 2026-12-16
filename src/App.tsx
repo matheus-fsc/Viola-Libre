@@ -30,7 +30,8 @@ import {
   applyCurationOrder,
   rankChord,
 } from './services/authApi';
-import { getPreferredInstrumentId, setPreferredInstrumentId } from './utils/instrumentPreference';
+import { useHoraDoCordel } from './hooks/usePeriodo';
+import { aoPedirInstrumento, getPreferredInstrumentId, setPreferredInstrumentId } from './utils/instrumentPreference';
 import { preloadSoundfont } from './engine/AudioEngine';
 import { ArrowLeft, House, Settings } from 'lucide-react';
 import { useTabNavigation, tabFromPathname } from './hooks/useTabNavigation';
@@ -112,9 +113,11 @@ function App() {
     setShowInstrumentOnboarding(false);
   };
   const handleInstrumentOnboardingSkip = () => {
-    setPreferredInstrumentId(PRESET_INSTRUMENTS[0].id);
+    // Reaberta pela tela inicial, sair sem escolher mantém o instrumento de antes.
+    if (getPreferredInstrumentId() === null) setPreferredInstrumentId(PRESET_INSTRUMENTS[0].id);
     setShowInstrumentOnboarding(false);
   };
+  useEffect(() => aoPedirInstrumento(() => setShowInstrumentOnboarding(true)), []);
   
   const [rootName, setRootName] = useState<string>("D");
   const [suffix, setSuffix] = useState<string>(""); // default Major
@@ -368,6 +371,7 @@ function App() {
   useLayoutEffect(() => {
     document.documentElement.toggleAttribute('data-pele', vidro);
   }, [vidro]);
+  useHoraDoCordel();
 
   // Metadados de busca das seções fixas. A subárvore de cifras responde pelos seus
   // (o título depende da música), então aqui ela recebe `null` para não sobrescrever.
@@ -835,7 +839,7 @@ function App() {
               nem o conceito, e o app ocupa a tela toda. Sobra o que faz sentido ali — voltar
               pro menu, saber onde se está, e os dois atalhos que já eram úteis.
               O ⓘ herda o que o ✕ fazia (abrir o Sobre), que era o único caminho pro modal. */}
-          <div className={`md:hidden text-white px-1.5 flex items-center gap-1 select-none ${vidro ? `${telaDaCifra ? '' : semMoldura ? 'bg-[#0d1f3f]/80' : 'bg-[#0d1f3f]'} py-1 [&>button]:w-11 [&>button]:h-11 [&>button]:rounded-xl` : 'winxp-gradient-blue py-1.5 border-b-2 border-[#002fa7]'}`}>
+          <div className={`md:hidden ${telaDaCifra ? 'text-[var(--vs)]' : 'text-white'} px-1.5 flex items-center gap-1 select-none ${vidro ? `${telaDaCifra ? '' : semMoldura ? 'bg-[var(--vb2)]' : 'bg-[var(--vb)]'} py-1 [&>button]:w-11 [&>button]:h-11 [&>button]:rounded-xl` : 'winxp-gradient-blue py-1.5 border-b-2 border-[#002fa7]'}`}>
             <button
               onClick={() => (temPassoAnterior ? navigate(-1) : goToTab('desktop'))}
               className="w-8 h-8 shrink-0 rounded flex items-center justify-center hover:bg-white/20 active:bg-white/30 focus:outline-none cursor-pointer"
@@ -1417,7 +1421,7 @@ function App() {
         <button
           onClick={() => goToTab('termos')}
           className={`text-[11px] font-mono underline underline-offset-2 cursor-pointer select-none transition-colors ${
-            activeTab === 'termos' ? 'text-white font-bold' : 'text-white/75 hover:text-white'
+            activeTab === 'termos' ? 'text-white font-bold pele:text-[var(--vs)]' : 'text-white/75 hover:text-white pele:text-[var(--vs)]'
           }`}
         >
           {t('abas.termos')}
@@ -1796,6 +1800,7 @@ function App() {
         <InstrumentOnboardingModal
           onSelect={handleInstrumentOnboardingSelect}
           onSkip={handleInstrumentOnboardingSkip}
+          trocando={getPreferredInstrumentId() !== null}
         />
       )}
 

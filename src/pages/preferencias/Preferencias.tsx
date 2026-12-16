@@ -28,6 +28,7 @@ import { sistemaPedeMenosMovimento, useDesempenhoStore } from '../../stores/useD
 import { useInterfaceStore } from '../../stores/useInterfaceStore';
 import { TEMAS, useTema, useTemaStore } from '../../stores/useTemaStore';
 import { FundoDoTema } from '../desktop/Fundos';
+import { QuadroDeCordel } from '../desktop/QuadroDeCordel';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useT } from '../../i18n';
 
@@ -244,7 +245,9 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
                     >
                       {/* O próprio papel de parede, desenhado quatro vezes maior e reduzido. */}
                       <span className="relative block shrink-0 overflow-hidden w-28 h-20 sm:w-full sm:h-24" aria-hidden>
-                        <span className="absolute left-0 top-0 block w-[400%] h-[400%] origin-top-left scale-25"><FundoDoTema tema={opcao} parado /></span>
+                        {opcao === 'cordel'
+                          ? <QuadroDeCordel />
+                          : <span className="absolute left-0 top-0 block w-[400%] h-[400%] origin-top-left scale-25"><FundoDoTema tema={opcao} parado /></span>}
                       </span>
                       <span className="flex flex-col justify-center gap-0.5 px-2 py-1.5 leading-tight">
                         <span className="text-[13px] font-bold">{t(`preferencias.tema_${opcao}`)}</span>

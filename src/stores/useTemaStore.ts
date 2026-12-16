@@ -4,10 +4,10 @@ import { useIsMobile } from '../hooks/useIsMobile';
 /**
  * Tema do telefone: tela inicial, papel de parede e a pele das telas.
  *
- * `null` é "nunca escolheu", e aí vale o céu do horário. Guardar o padrão como se fosse escolha
+ * `null` é "nunca escolheu", e aí vale o cordel. Guardar o padrão como se fosse escolha
  * prenderia quem nunca escolheu a uma decisão que é nossa e pode mudar.
  */
-export const TEMAS = ['ceu', 'cordas', 'classico'] as const;
+export const TEMAS = ['cordel', 'ceu', 'cordas', 'classico'] as const;
 export type Tema = (typeof TEMAS)[number];
 
 const CHAVE = 'viola_libre_tema';
@@ -39,7 +39,7 @@ export const useTemaStore = create<TemaState>((set) => ({
 export function useTema(): Tema {
   const escolhido = useTemaStore(s => s.escolhido);
   const celular = useIsMobile();
-  return celular ? escolhido ?? 'ceu' : 'classico';
+  return celular ? escolhido ?? 'cordel' : 'classico';
 }
 
 /** O telefone está num dos temas de vidro? */

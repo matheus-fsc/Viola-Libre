@@ -126,7 +126,7 @@ export function LinhaDoTempo({ historico, notas, ouvindo, nomeDaNota, onLimpar }
   return (
     <section className="bevel-in grid min-w-0 gap-2 bg-white p-3" aria-label={t('afinador.linhaTitulo')}>
       <div className="flex min-h-9 items-center justify-between gap-2">
-        <h2 className="text-sm font-bold text-[#14326f]">{t('afinador.linhaTitulo')}</h2>
+        <h2 className="text-sm font-bold text-[var(--pele-azul)]">{t('afinador.linhaTitulo')}</h2>
         {notas.length > 0 && (
           <button type="button" onClick={() => { setRecuo(0); onLimpar(); }} className="bevel-out min-h-9 cursor-pointer border border-gray-400 bg-[#ece9d8] px-3 text-xs font-bold hover:bg-white">
             {t('afinador.limpar')}
@@ -156,13 +156,13 @@ export function LinhaDoTempo({ historico, notas, ouvindo, nomeDaNota, onLimpar }
         {legenda('#8b97ab', t('afinador.legendaBruta'))}
         {legenda(FORA, t('afinador.legendaFora'))}
       </p>
-      <h3 className="mt-1 text-sm font-bold text-[#14326f]">{t('afinador.escutadas')}</h3>
+      <h3 className="mt-1 text-sm font-bold text-[var(--pele-azul)]">{t('afinador.escutadas')}</h3>
       {notas.length === 0 ? <p className="m-0 text-sm text-gray-700">{t('afinador.semNotas')}</p> : (
         <ol className="m-0 flex list-none flex-row-reverse justify-end gap-1.5 overflow-x-auto p-0 pb-1">
           {notas.map(n => {
             const certa = Math.abs(n.cents) <= 5;
             return (
-              <li key={n.id} className={`flex min-w-[60px] shrink-0 flex-col items-center rounded-[10px] px-2 py-1.5 tabular-nums ${certa ? 'bg-[#dff1dc] text-[#1c5f1e]' : 'bg-[#e6edfa] text-[#14326f]'}`}>
+              <li key={n.id} className={`flex min-w-[60px] shrink-0 flex-col items-center rounded-[10px] px-2 py-1.5 tabular-nums ${certa ? 'bg-[#dff1dc] text-[#1c5f1e]' : 'bg-[var(--pele-claro)] text-[var(--pele-azul)]'}`}>
                 <strong className="text-base leading-tight">{nomeDaNota(n.nota)}</strong>
                 <span className="text-xs">{Math.round(n.cents).toLocaleString(locale, { signDisplay: 'exceptZero' })}</span>
               </li>
