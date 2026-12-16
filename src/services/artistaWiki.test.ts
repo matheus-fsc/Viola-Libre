@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { iniciaisDoArtista, lerArtistaWiki, lerFotoDaLista } from './artistaWiki';
+import { iniciaisDoArtista, lerArtistaWiki, lerFotoDaLista, miniaturaDaFoto } from './artistaWiki';
 
 const completo = {
   qid: 'Q333856',
@@ -76,5 +76,12 @@ describe('lerFotoDaLista', () => {
     expect(lerFotoDaLista({ ...foto, imagem_autor: null })).toBeNull();
     expect(lerFotoDaLista({ ...foto, imagem_licenca: null })).toBeNull();
     expect(lerFotoDaLista({ ...foto, imagem_url: 'https://upload.wikimedia.org/x.jpg' })).toBeNull();
+  });
+});
+
+describe('miniaturaDaFoto', () => {
+  it('troca a foto grande pela de 128 px e não mexe na que já é pequena', () => {
+    expect(miniaturaDaFoto('https://api.exemplo/api/artistas/x/wiki/foto')).toBe('https://api.exemplo/api/artistas/x/wiki/foto/128');
+    expect(miniaturaDaFoto('https://api.exemplo/api/artistas/x/wiki/foto/128')).toBe('https://api.exemplo/api/artistas/x/wiki/foto/128');
   });
 });
