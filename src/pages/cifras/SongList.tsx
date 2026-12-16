@@ -8,6 +8,7 @@ import { useArtistSongFilter, type ArtistSongTab } from '../../hooks/useArtistSo
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
 import { useLatest } from '../../hooks/useLatest';
 import { useSeo } from '../../hooks/useSeo';
+import { artistaSeo } from '../../utils/seoRoutes';
 import { useJsonLd, breadcrumbJsonLd } from '../../hooks/useJsonLd';
 import { PerfilArtista } from './PerfilArtista';
 import { TopSongsHighlight } from './TopSongsHighlight';
@@ -157,11 +158,7 @@ export const SongList: React.FC = () => {
   // músicas entra na descrição quando já chegou, porque número concreto rende mais
   // clique do que promessa genérica.
   useSeo({
-    title: `Cifras de ${artistName}`,
-    description: dedupedSongs.length
-      ? `${dedupedSongs.length} cifras de ${artistName} para viola caipira, violão e cavaquinho, com os acordes no braço do instrumento e troca de tom.`
-      : `Cifras de ${artistName} para viola caipira, violão e cavaquinho, com os acordes no braço do instrumento e troca de tom.`,
-    path: `/cifras/${artistSlug ?? ''}`,
+    ...artistaSeo(artistName, `/cifras/${artistSlug ?? ''}`, dedupedSongs.length),
     // Mesma regra do explorador: com a busca na URL, cada termo digitado seria uma página
     // nova aos olhos do Google. A canônica já aponta para a lista limpa; o noindex cobre
     // quem chegar por um link filtrado compartilhado.

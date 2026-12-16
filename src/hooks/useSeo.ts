@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SITE_NAME, SITE_URL, absoluteUrl, fullTitle } from '../utils/siteMeta';
 
 /**
  * Metadados de busca por rota.
@@ -15,8 +16,7 @@ import { useEffect } from 'react';
  * específicos daquela rota.
  */
 
-export const SITE_NAME = 'Viola Libre';
-export const SITE_URL = 'https://violalibre.com.br';
+export { SITE_NAME, SITE_URL };
 
 export interface SeoData {
   /** Vai para o `<title>` e para o og:title. Já deve vir pronto, sem o sufixo do site. */
@@ -33,21 +33,6 @@ export interface SeoData {
    * local, ferramentas de edição, resultado de busca interna.
    */
   noindex?: boolean;
-}
-
-/**
- * Título completo, com o sufixo do site, exceto quando já é o nome do site.
- *
- * Separador `|` e não travessão: o travessão saiu do texto de interface do projeto
- * (ver `src/i18n/locales/pt-BR.ts`), e o título da aba é interface. A barra também é
- * o separador que buscador e leitor de tela tratam melhor numa linha só.
- */
-function fullTitle(title: string): string {
-  return title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
-}
-
-function absoluteUrl(path: string): string {
-  return `${SITE_URL}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
 /**

@@ -18,6 +18,9 @@ import type { Traduzir } from '../i18n';
  * carregada, e cada página daquela subárvore monta o seu (ver CifraViewer, SongList
  * e ArtistList).
  */
+/** Abas com metadado fixo: todas menos a de cifras, que depende da música. */
+export type AbaComSeo = Exclude<TabId, 'cifras'>;
+
 type SeoFixo = Pick<SeoData, 'path' | 'noindex'>;
 
 const TAB_ROTA: Record<Exclude<TabId, 'cifras'>, SeoFixo> = {
@@ -46,5 +49,23 @@ export function tabSeo(t: Traduzir, tab: Exclude<TabId, 'cifras'>): SeoData {
     title: t(`seo.${tab}.title`),
     description: t(`seo.${tab}.description`),
     ...TAB_ROTA[tab],
+  };
+}
+
+/** Página de uma cifra. Serve ao `CifraViewer` e ao HTML do servidor (`seoServidor`). */
+export function cifraSeo(musica: string, artista: string, path: string): SeoData {
+  return {
+    title: `${musica} — ${artista} (Cifra)`,
+    description: `Cifra de ${musica}, de ${artista}, com os acordes desenhados no braço da viola caipira, violão e cavaquinho. Troque o tom e veja as variações de cada acorde.`,
+    path,
+  };
+}
+
+/** Página de artista. `total` entra na descrição quando a lista já chegou. */
+export function artistaSeo(artista: string, path: string, total = 0): SeoData {
+  return {
+    title: `Cifras de ${artista}`,
+    description: `${total ? `${total} cifras` : 'Cifras'} de ${artista} para viola caipira, violão e cavaquinho, com os acordes no braço do instrumento e troca de tom.`,
+    path,
   };
 }
