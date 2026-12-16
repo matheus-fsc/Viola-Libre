@@ -61,6 +61,9 @@ export function lerFotoDaLista(
   return { url: `${baseDaApi}${a.imagem_url}`, autor: a.imagem_autor, licenca: a.imagem_licenca };
 }
 
+/** A versão de 128 px (3 a 5 KB, já quadrada) da foto grande (35 a 100 KB), para círculos e listas. */
+export const miniaturaDaFoto = (url: string) => (/\/wiki\/foto$/.test(url) ? `${url}/128` : url);
+
 /** O Commons escreve "Public domain" em inglês; as licenças CC são nomes próprios e ficam como estão. */
 export const ehDominioPublico = (licenca: string) => /^public domain$/i.test(licenca);
 
