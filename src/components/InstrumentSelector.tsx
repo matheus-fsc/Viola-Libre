@@ -53,12 +53,12 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
   };
 
   return (
-    <div className="bg-[#ece9d8] text-black border-2 border-white border-r-[#808080] border-bottom-[#808080] p-4 flex flex-col gap-4 max-w-md w-full shadow-md">
+    <div className="bg-[#ece9d8] text-black border-2 border-white border-r-[#808080] border-bottom-[#808080] p-4 flex flex-col gap-4 max-w-md w-full shadow-md pele:rounded-[18px] pele:border-0 pele:p-3">
       
       {/* Box Header (XP look) */}
-      <div className="bg-gradient-to-r from-[#0058e6] to-[#3a8bfb] text-white px-2 py-1 flex justify-between items-center font-bold text-sm select-none">
+      <div className="bg-gradient-to-r from-[#0058e6] to-[#3a8bfb] text-white px-2 py-1 pele:rounded-[10px] pele:from-[#234b9c] pele:to-[#14326f] pele:px-3 pele:py-2 flex justify-between items-center font-bold text-sm select-none">
         <span>{t('acordes.configuracaoInstrumento')}</span>
-        <span className="font-mono text-xs">v1.0</span>
+        <span className="font-mono text-xs pele:hidden">v1.0</span>
       </div>
 
       {/* Selectors Row */}
@@ -100,7 +100,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
         <span className="text-xs font-bold font-mono text-gray-700 block mb-2">{t('acordes.ajusteFinoCordas')}</span>
         
         {/* Double-row display for strings */}
-        <div className="flex justify-around items-center bg-[#d4d0c8] p-2 border border-[#808080] rounded shadow-inner">
+        <div className="flex justify-around items-center bg-[#d4d0c8] p-2 pele:gap-1 pele:rounded-[14px] pele:border-[#c5d0e2] pele:p-1.5 pele:shadow-none border border-[#808080] rounded shadow-inner">
           {selectedTuning.strings.map((midi, idx) => {
             const label = selectedInstrument.id === 'viola' 
               ? t('acordes.rotuloPar', { numero: selectedTuning.strings.length - idx })
@@ -113,7 +113,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
                 {/* UP button */}
                 <button
                   onClick={() => adjustStringPitch(idx, 1)}
-                  className="w-7 h-5 flex items-center justify-center bg-[#ece9d8] text-xs font-bold border border-white border-r-[#808080] border-bottom-[#808080] active:border-t-[#808080] active:border-l-[#808080] active:border-r-white active:border-bottom-white cursor-pointer select-none hover:bg-white"
+                  className="w-7 h-5 pele:w-full pele:h-11 pele:rounded-[10px] pele:border-[#c5d0e2] flex items-center justify-center bg-[#ece9d8] text-xs font-bold border border-white border-r-[#808080] border-bottom-[#808080] active:border-t-[#808080] active:border-l-[#808080] active:border-r-white active:border-bottom-white cursor-pointer select-none hover:bg-white"
                   title={t('acordes.aumentarSemitom')}
                 >
                   ▲
@@ -127,7 +127,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
                 {/* DOWN button */}
                 <button
                   onClick={() => adjustStringPitch(idx, -1)}
-                  className="w-7 h-5 flex items-center justify-center bg-[#ece9d8] text-xs font-bold border border-white border-r-[#808080] border-bottom-[#808080] active:border-t-[#808080] active:border-l-[#808080] active:border-r-white active:border-bottom-white cursor-pointer select-none hover:bg-white"
+                  className="w-7 h-5 pele:w-full pele:h-11 pele:rounded-[10px] pele:border-[#c5d0e2] flex items-center justify-center bg-[#ece9d8] text-xs font-bold border border-white border-r-[#808080] border-bottom-[#808080] active:border-t-[#808080] active:border-l-[#808080] active:border-r-white active:border-bottom-white cursor-pointer select-none hover:bg-white"
                   title={t('acordes.diminuirSemitom')}
                 >
                   ▼
@@ -136,7 +136,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = ({
             );
           })}
         </div>
-        <p className="text-[10px] text-gray-500 font-mono mt-2 text-center">
+        <p className="text-[10px] text-gray-500 pele:text-gray-700 font-mono mt-2 text-center">
           {t('acordes.dicaSetas')}
         </p>
       </div>

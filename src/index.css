@@ -1,5 +1,10 @@
 @import "tailwindcss";
 
+/* Telas que, no telefone com tema novo, viram vidro sobre o papel de parede. O App marca a
+   janela com `data-vidro`; fora dela estas classes não fazem nada. */
+@custom-variant pele (&:where([data-pele], [data-pele] *));
+@custom-variant vidro (&:where([data-vidro], [data-vidro] *));
+
 @theme {
   --color-winxp-blue-light: #3a8bfb;
   --color-winxp-blue: #0058e6;
@@ -20,8 +25,9 @@
 }
 
 @layer utilities {
+  /* O relevo do XP não vale nas telas de vidro do telefone: lá o contorno é da própria classe. */
   /* Classic 3D Bevel Out (Raised element) */
-  .bevel-out {
+  .bevel-out:where(:not([data-vidro] *)) {
     border-style: solid;
     border-width: 2px;
     border-top-color: var(--color-winxp-border-light);
@@ -42,7 +48,7 @@
   }
 
   /* Classic 3D Bevel In (Sunken element, e.g., input, text area) */
-  .bevel-in {
+  .bevel-in:where(:not([data-vidro] *)) {
     border-style: solid;
     border-width: 2px;
     border-top-color: var(--color-winxp-border-dark);

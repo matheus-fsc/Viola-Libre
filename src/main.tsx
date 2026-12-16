@@ -8,6 +8,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import './index.css'
+import './pele.css'
 // Marca o <html> com o modo desempenho antes da primeira pintura, se estiver ligado.
 import './stores/useDesempenhoStore'
 import App from './App.tsx'

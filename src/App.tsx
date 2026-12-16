@@ -3,7 +3,7 @@
  * Copyright (C) 2026 Matheus Coelho
  * Licenciado sob a GNU AGPL-3.0 — veja o arquivo LICENSE na raiz do projeto.
  */
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useLayoutEffect, useState, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { Instrument, Tuning, Voicing } from './engine/types';
 import { PRESET_INSTRUMENTS, NOTE_NAMES_SHARP, NOTE_NAMES_FLAT } from './engine/tunings';
@@ -32,7 +32,7 @@ import {
 } from './services/authApi';
 import { getPreferredInstrumentId, setPreferredInstrumentId } from './utils/instrumentPreference';
 import { preloadSoundfont } from './engine/AudioEngine';
-import { ArrowLeft, Settings } from 'lucide-react';
+import { ArrowLeft, House, Settings } from 'lucide-react';
 import { useTabNavigation, tabFromPathname } from './hooks/useTabNavigation';
 import { minimizarJanela, lerJanelaMinimizada, limparJanelaMinimizada } from './services/janelaMinimizada';
 import { useSeo } from './hooks/useSeo';
@@ -47,6 +47,7 @@ import { FavoritosDashboard } from './pages/favoritos/FavoritosDashboard';
 import { CifrasApp } from './pages/cifras/CifrasApp';
 import { Afinador } from './pages/afinador/Afinador';
 import { Desktop, DesktopBackdrop } from './pages/desktop/Desktop';
+import { useTelefoneDeVidro } from './stores/useTemaStore';
 import { MinhasCifras } from './pages/minhasCifras/MinhasCifras';
 import { TermosDeUso } from './pages/termos/TermosDeUso';
 import { PoliticaPrivacidade } from './pages/documentos/PoliticaPrivacidade';
@@ -354,6 +355,19 @@ function App() {
   const temPassoAnterior = (window.history.state?.idx ?? 0) > 0;
   const rotuloVoltar = temPassoAnterior ? t('comum.voltar') : t('comum.voltarAoMenu');
   const isTimingRoute = /\/cifras\/[^/]+\/[^/]+\/timing$/.test(pathname);
+  const vidro = useTelefoneDeVidro();
+  // O explorador e a página do artista. As outras telas ainda têm o miolo claro do XP, e sobre
+  // o papel de parede o texto preto delas sumiria.
+  const telaDeVidro = vidro && /^\/cifras(\/(?!(gerar|mashup)\/?$)[^/]+)?\/?$/.test(pathname);
+  // A cifra é uma folha de papel clara sobre o papel de parede. Ali ele fica parado: nuvem andando
+  // ao lado da letra distrai quem toca e pesa durante a rolagem automática.
+  const telaDaCifra = vidro && /^\/cifras\/(?!(gerar|mashup)\/)[^/]+\/.+/.test(pathname) && !/\/(timing|grafo)\/?$/.test(pathname);
+  // Mashup e afinador: painéis claros soltos sobre o papel de parede, como a cifra.
+  const telaDePaineis = vidro && (pathname.startsWith('/cifras/mashup') || activeTab === 'afinador');
+  const semMoldura = telaDeVidro || telaDaCifra || telaDePaineis;
+  useLayoutEffect(() => {
+    document.documentElement.toggleAttribute('data-pele', vidro);
+  }, [vidro]);
 
   // Metadados de busca das seções fixas. A subárvore de cifras responde pelos seus
   // (o título depende da música), então aqui ela recebe `null` para não sobrescrever.
@@ -372,6 +386,7 @@ function App() {
   // renderizava de novo para mostrá-lo. Fechar o aviso não o reabre, porque a rota vista
   // continua a mesma; só uma navegação para outra rota em construção o traz de volta.
   const wipDaRota = activeTab === 'ear' ? 'ear'
+    : activeTab === 'train' ? 'train'
     : activeTab === 'minhascifras' ? 'minhascifras'
     : isTimingRoute ? 'timing'
     : null;
@@ -738,6 +753,7 @@ function App() {
   const taskbarH = isTaskbarCollapsed ? 0 : 40;
   const sequencerPad = activeTab === 'ear' && isEditorOpen && isDocked
     ? (isMinimized ? 35 + taskbarH + 8 : editorHeight + taskbarH + 8)
+    : vidro ? 0 // sem barra de tarefas no telefone, a folga era só uma faixa vazia
     : 48; // padding padrão quando flutuante, fechado, ou fora da aba 'ear'
 
   return (
@@ -775,7 +791,7 @@ function App() {
       <AvisoDeManutencao />
       {/* Com uma aba aberta, a janela flutua sobre a própria área de trabalho desfocada.
           Fora na rota de timing, que ocupa a viewport inteira e não deixa nada à mostra. */}
-      {activeTab !== 'desktop' && !isTimingRoute && <DesktopBackdrop />}
+      {activeTab !== 'desktop' && !isTimingRoute && <DesktopBackdrop nitido={semMoldura} parado={telaDaCifra || telaDePaineis} />}
 
       {/* --- DESKTOP WINDOW CONTAINER --- */}
       {/* Timing route wants the editor to fill the full viewport (width included) — the
@@ -812,14 +828,14 @@ function App() {
         /* Maximizada no telefone: sem canto arredondado e sem borda lateral, porque o
            arredondado é afordância de janela *restaurada*. Do `md` para cima ela volta a
            flutuar sobre o desktop, com moldura nos quatro lados. */
-        <div ref={janelaRef} className={`w-full bg-[#ece9d8] border-x-0 border-b-0 border-t-[3px] md:border-[3px] border-[#0058e6] md:rounded-t-lg shadow-2xl flex flex-col ${isTimingRoute ? 'flex-1 min-h-0' : ''}`}>
+        <div ref={janelaRef} data-vidro={telaDeVidro || undefined} className={`w-full ${semMoldura ? '' : `bg-[#ece9d8] ${vidro ? 'min-h-dvh' : 'border-t-[3px]'} shadow-2xl`} border-x-0 border-b-0 md:border-[3px] border-[#0058e6] md:rounded-t-lg flex flex-col ${isTimingRoute ? 'flex-1 min-h-0' : ''}`}>
 
           {/* App bar do celular, no lugar da barra de título.
               Minimizar e fechar são afordâncias de *janela*: num telefone não existe o gesto
               nem o conceito, e o app ocupa a tela toda. Sobra o que faz sentido ali — voltar
               pro menu, saber onde se está, e os dois atalhos que já eram úteis.
               O ⓘ herda o que o ✕ fazia (abrir o Sobre), que era o único caminho pro modal. */}
-          <div className="md:hidden winxp-gradient-blue text-white px-1.5 py-1.5 flex items-center gap-1 border-b-2 border-[#002fa7] select-none">
+          <div className={`md:hidden text-white px-1.5 flex items-center gap-1 select-none ${vidro ? `${telaDaCifra ? '' : semMoldura ? 'bg-[#0d1f3f]/80' : 'bg-[#0d1f3f]'} py-1 [&>button]:w-11 [&>button]:h-11 [&>button]:rounded-xl` : 'winxp-gradient-blue py-1.5 border-b-2 border-[#002fa7]'}`}>
             <button
               onClick={() => (temPassoAnterior ? navigate(-1) : goToTab('desktop'))}
               className="w-8 h-8 shrink-0 rounded flex items-center justify-center hover:bg-white/20 active:bg-white/30 focus:outline-none cursor-pointer"
@@ -828,9 +844,14 @@ function App() {
             >
               <ArrowLeft size={18} strokeWidth={2.5} />
             </button>
-            <span className="flex-1 min-w-0 truncate font-bold text-sm tracking-wide font-mono">
-              {t(`abas.${activeTab}`)}
+            <span className={`flex-1 min-w-0 truncate font-bold ${vidro ? 'text-base' : 'text-sm tracking-wide font-mono'}`}>
+              {t(pathname.startsWith('/cifras/mashup') ? 'desktop.mashups' : telaDaCifra ? 'abasCurtas.cifras' : `abas.${activeTab}`)}
             </span>
+            {vidro && (
+              <button type="button" onClick={() => goToTab('desktop')} className="shrink-0 flex items-center justify-center active:bg-white/30 cursor-pointer" aria-label={t('app.telaInicial')}>
+                <House size={20} aria-hidden />
+              </button>
+            )}
             <button
               onClick={() => goToTab('favorites')}
               className={`w-8 h-8 shrink-0 rounded flex items-center justify-center focus:outline-none cursor-pointer ${activeTab === 'favorites' ? 'bg-[#ff7f27]' : 'hover:bg-white/20 active:bg-white/30'}`}
@@ -911,7 +932,9 @@ function App() {
               overscroll-x-contain: evita o overscroll encadear em voltar-página/bounce. */}
           <nav
             aria-label={t('app.navSecoes')}
-            className="flex pl-2 gap-1 bg-[#ece9d8] border-b border-[#d4d0c8] select-none pt-2 z-10 overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain no-scrollbar whitespace-nowrap"
+            // Nos temas de vidro o telefone navega pela tela inicial (o botão da casa, acima): a
+            // faixa não cabia na largura e cortava metade das seções.
+            className={`${vidro ? 'hidden' : 'flex'} pl-2 gap-1 bg-[#ece9d8] border-b border-[#d4d0c8] select-none pt-2 z-10 overflow-x-auto overflow-y-hidden touch-pan-x overscroll-x-contain no-scrollbar whitespace-nowrap`}
           >
             <button
               onClick={() => goToTab('cifras')}
@@ -993,7 +1016,7 @@ function App() {
           {/* Conditional tab rendering */}
           {activeTab === 'cifras' && (
             <div
-              className={`w-full max-w-full flex flex-col p-2 sm:p-4 gap-4 ${isTimingRoute ? 'flex-1 min-h-0' : ''}`}
+              className={`w-full max-w-full flex flex-col p-2 sm:p-4 vidro:p-3 ${telaDaCifra ? 'pele:p-0' : 'pele:p-3'} gap-4 ${isTimingRoute ? 'flex-1 min-h-0' : ''}`}
               style={isTimingRoute ? undefined : { minHeight: '400px' }}
             >
               <CifrasApp />
@@ -1388,7 +1411,9 @@ function App() {
           discreto aos Termos de Uso em telas pequenas. */}
       {/* Abaixo da página (z-10): na mesma camada ele cobria a barra da rolagem. Rolando, some
           sem sair do layout, para a altura da página não mudar no meio da música. */}
-      <div className={`md:hidden w-full flex justify-center py-3 z-[5] ${immersive ? 'invisible' : ''}`}>
+      {/* Na tela inicial não: os Termos já estão entre os atalhos, e aqui o link ficava atrás do
+          papel de parede, ocupando espaço sem aparecer. */}
+      <div className={`${activeTab === 'desktop' ? 'hidden' : 'md:hidden'} w-full flex justify-center py-3 z-[5] ${immersive ? 'invisible' : ''}`}>
         <button
           onClick={() => goToTab('termos')}
           className={`text-[11px] font-mono underline underline-offset-2 cursor-pointer select-none transition-colors ${
@@ -1791,13 +1816,14 @@ function App() {
               </p>
               <p>
                 {wipPopup === 'ear' && t('wip.textoEar')}
+                {wipPopup === 'train' && t('wip.textoTreinos')}
                 {wipPopup === 'minhascifras' && t('wip.textoMinhasCifras')}
                 {wipPopup === 'timing' && t('wip.textoTiming')}
               </p>
               <div className="flex justify-end pt-2">
                 <button
                   onClick={() => setWipPopup(null)}
-                  className="px-6 py-1.5 bg-[#ece9d8] border-2 border-white border-r-[#808080] border-b-[#808080] font-bold text-xs hover:bg-white active:border-t-[#808080] active:border-l-[#808080] cursor-pointer"
+                  className="px-6 py-1.5 pele:min-h-11 pele:rounded-xl pele:text-sm bg-[#ece9d8] border-2 border-white border-r-[#808080] border-b-[#808080] font-bold text-xs hover:bg-white active:border-t-[#808080] active:border-l-[#808080] cursor-pointer"
                 >
                   {t('comum.ok')}
                 </button>

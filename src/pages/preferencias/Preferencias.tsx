@@ -15,7 +15,7 @@
  * não é indexável (ver `src/utils/seoRoutes.ts`): para o rastreador ela é uma casca.
  */
 import React from 'react';
-import { Eye, Gauge, PanelsTopLeft, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { Eye, Gauge, Palette, PanelsTopLeft, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { Instrument } from '../../engine/types';
 import { PRESET_INSTRUMENTS } from '../../engine/tunings';
@@ -26,7 +26,9 @@ import { useVisualizationStore, type StringOrder } from '../../stores/useVisuali
 import { useNotationStore } from '../../stores/useNotationStore';
 import { sistemaPedeMenosMovimento, useDesempenhoStore } from '../../stores/useDesempenhoStore';
 import { useInterfaceStore } from '../../stores/useInterfaceStore';
-import { getIsMobile } from '../../hooks/useIsMobile';
+import { TEMAS, useTema, useTemaStore } from '../../stores/useTemaStore';
+import { FundoDoTema } from '../desktop/Fundos';
+import { useIsMobile } from '../../hooks/useIsMobile';
 import { useT } from '../../i18n';
 
 interface Props {
@@ -124,13 +126,18 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
   const setChordLabel = useNotationStore(s => s.setChordLabel);
   const setMenosMovimento = useDesempenhoStore(s => s.setMenosMovimento);
   const ui = useInterfaceStore();
+  const tema = useTema();
+  const celular = useIsMobile();
+  const escolherTema = useTemaStore(s => s.escolher);
   // Sem escolha guardada, marca o padrão do aparelho (o mesmo da cifra).
-  const posicao = ui.posicaoPainel ?? (getIsMobile() ? 'top' : 'left');
+  const posicao = ui.posicaoPainel ?? (celular ? 'top' : 'left');
   // Restaurar pede um segundo clique: apaga várias escolhas de uma vez.
   const [restauro, setRestauro] = React.useState<'pronto' | 'confirmar' | 'feito'>('pronto');
 
   const categorias: { id: string; titulo: string; Icone: LucideIcon }[] = [
     { id: 'geral', titulo: t('preferencias.grupoGeral'), Icone: SlidersHorizontal },
+    // Os temas são do telefone: no computador a seção não teria efeito nenhum.
+    ...(celular ? [{ id: 'temas', titulo: t('preferencias.temas'), Icone: Palette }] : []),
     { id: 'acordes', titulo: t('preferencias.exibicaoTitulo'), Icone: Eye },
     { id: 'tela-cifra', titulo: t('preferencias.interfaceTitulo'), Icone: PanelsTopLeft },
     { id: 'desempenho', titulo: t('preferencias.grupoDesempenho'), Icone: Gauge },
@@ -139,7 +146,7 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
   // A categoria marcada acompanha a leitura: é a última cujo topo já passou do alto da tela.
   const [atual, setAtual] = React.useState('geral');
   React.useEffect(() => {
-    const ids = ['geral', 'acordes', 'tela-cifra', 'desempenho', 'privacidade'];
+    const ids = ['geral', 'temas', 'acordes', 'tela-cifra', 'desempenho', 'privacidade'];
     const aoRolar = () => {
       let ultima = ids[0];
       for (const id of ids) {
@@ -154,8 +161,8 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
   }, []);
 
   return (
-    <div className="p-2 sm:p-4">
-      <div className="bg-white border-2 border-[#808080] border-r-white border-bottom-white flex flex-col font-sans">
+    <div className="pele-toque p-2 sm:p-4">
+      <div className="bg-white border-2 border-[#808080] border-r-white border-bottom-white pele:overflow-hidden pele:rounded-[18px] pele:border-0 flex flex-col font-sans">
 
         {/* Mesma barra dos documentos (Termos, Privacidade): esta página é irmã deles na
             navegação, alcançada pelo ícone da área de trabalho e não pela faixa de abas. */}
@@ -194,7 +201,7 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
                         ? 'bg-white border-[#7f9db9] text-[#0b3a8c]'
                         : 'border-transparent text-[#215dc6] hover:bg-white/60 hover:underline'}`}
                     >
-                      <Icone size={13} strokeWidth={2.25} aria-hidden />
+                      <Icone size={13} strokeWidth={2.25} className="shrink-0" aria-hidden />
                       {titulo}
                     </a>
                   </li>
@@ -223,6 +230,31 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
                 <div className="max-w-[26rem]"><SeletorDeIdioma embutido /></div>
               </Linha>
             </Secao>
+
+            {celular && <Secao id="temas" titulo={t('preferencias.temas')} Icone={Palette}>
+              <Linha titulo={t('preferencias.temasTitulo')} nota={t('preferencias.temasNota')}>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {TEMAS.map(opcao => (
+                    <button
+                      key={opcao}
+                      type="button"
+                      onClick={() => escolherTema(opcao)}
+                      aria-pressed={tema === opcao}
+                      className={`flex sm:flex-col items-stretch text-left border-2 cursor-pointer ${tema === opcao ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white'}`}
+                    >
+                      {/* O próprio papel de parede, desenhado quatro vezes maior e reduzido. */}
+                      <span className="relative block shrink-0 overflow-hidden w-28 h-20 sm:w-full sm:h-24" aria-hidden>
+                        <span className="absolute left-0 top-0 block w-[400%] h-[400%] origin-top-left scale-25"><FundoDoTema tema={opcao} parado /></span>
+                      </span>
+                      <span className="flex flex-col justify-center gap-0.5 px-2 py-1.5 leading-tight">
+                        <span className="text-[13px] font-bold">{t(`preferencias.tema_${opcao}`)}</span>
+                        <span className="text-xs">{t(`preferencias.tema_${opcao}Nota`)}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </Linha>
+            </Secao>}
 
             <Secao id="acordes" titulo={t('preferencias.exibicaoTitulo')} Icone={Eye}>
               <Linha titulo={t('preferencias.notacaoTitulo')}>
@@ -274,11 +306,15 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
                   [t('preferencias.interfaceMostrar'), ui.acordesSincronizados, () => ui.setAcordesSincronizados(true)],
                   [t('preferencias.interfaceOcultar'), !ui.acordesSincronizados, () => ui.setAcordesSincronizados(false)],
                 ]],
-              ] as const).map(([chave, opcoes]) => (
+              ] as const)
+                // Painel, pin do reprodutor, pin do vídeo e coluna de acordes só existem na tela
+                // larga. No telefone sobra o card, que abre no toque.
+                .filter(([chave]) => !celular || chave === 'interfaceCardAcorde')
+                .map(([chave, opcoes]) => (
                 <Linha
                   key={chave}
-                  titulo={t(`preferencias.${chave}`)}
-                  nota={chave === 'interfaceReprodutor' ? t('preferencias.interfaceColunaNota') : undefined}
+                  titulo={t(celular ? 'preferencias.interfaceCardAcordeToque' : `preferencias.${chave}`)}
+                  nota={celular ? t('preferencias.interfaceNotaCelular') : chave === 'interfaceReprodutor' ? t('preferencias.interfaceColunaNota') : undefined}
                 >
                   <Escolhas>
                     {opcoes.map(([rotulo, selecionado, escolher]) => (
@@ -287,7 +323,7 @@ export const Preferencias: React.FC<Props> = ({ instrument, onInstrumentChange }
                   </Escolhas>
                 </Linha>
               ))}
-              <Linha titulo={t('preferencias.interfaceRestaurar')} nota={t('preferencias.interfaceNota')}>
+              <Linha titulo={t('preferencias.interfaceRestaurar')} nota={celular ? undefined : t('preferencias.interfaceNota')}>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"

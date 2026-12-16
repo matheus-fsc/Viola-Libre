@@ -23,7 +23,7 @@ export function CartaoArtista({ artista, indice, semGenero }: {
       // Âncora da restauração de leitura (veja useListScrollRestoration).
       data-item-lista={indice}
       to={`/cifras/${artista.slug}`}
-      className="flex items-center gap-3 overflow-hidden rounded-[4px] bg-[var(--cor-clara)] pr-3 text-black no-underline select-none hover:bg-[var(--cor)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cor)]"
+      className="flex items-center gap-3 overflow-hidden rounded-[4px] bg-[var(--cor-clara)] pr-3 text-black vidro:rounded-[14px] vidro:bg-white/10 vidro:text-white no-underline select-none hover:bg-[var(--cor)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--cor)]"
       style={{
         '--cor': cor.base,
         '--cor-clara': cor.clara,

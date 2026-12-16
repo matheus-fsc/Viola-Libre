@@ -1,0 +1,72 @@
+/*
+ * A pele dos temas de telefone. O App marca o <html> com `data-pele` quando o aparelho está num
+ * tema de vidro, e aqui as peças do XP (relevo, barra azul, bege) ganham o desenho novo de uma
+ * vez: folhas, diálogos e as telas que ainda não têm desenho próprio.
+ *
+ * Fora de camada de propósito: precisa vencer as utilitárias escritas nos componentes. As telas
+ * já redesenhadas (`data-vidro`) ficam de fora.
+ */
+[data-pele] {
+  --color-winxp-bg: #eef2f9;
+  --color-winxp-panel: #e2e9f5;
+  --pele-borda: #c5d0e2;
+  --pele-azul: #14326f;
+}
+
+[data-pele] :is(.bevel-in, .bevel-out):not([data-vidro] *) { border: 1px solid var(--pele-borda); }
+[data-pele] .bevel-in:not([data-vidro] *) { border-radius: 14px; }
+[data-pele] .bevel-out:not([data-vidro] *) { border-radius: 12px; }
+[data-pele] :is(select, input[type='text'], input[type='search'], input[type='number']):not([data-vidro] *) { border-radius: 10px; }
+
+[data-pele] .winxp-gradient-blue { background: linear-gradient(140deg, #234b9c, var(--pele-azul)); border-color: transparent; }
+[data-pele] :is(.winxp-gradient-blue, .winxp-gradient-blue *, [role='dialog'] .font-mono) { font-family: var(--font-sans); letter-spacing: normal; }
+
+/* As cores do XP escritas à mão nos componentes. */
+[data-pele] :is([class~='bg-[#ece9d8]'], [class~='bg-[#d4d0c8]'], [class~='bg-[#e0dfd6]']):not([data-vidro] *) { background-color: #eaf0f9; }
+[data-pele] [class~='border-[#0058e6]'] { border-color: var(--pele-azul); }
+[data-pele] :is([class~='border-gray-400'], [class~='border-[#d4d0c8]'], [class~='border-[#7f9db9]']):not([data-vidro] *) { border-color: var(--pele-borda); }
+
+/* Folhas e diálogos: canto redondo em cima e letra que se lê sem aproximar o telefone. */
+[data-pele] [data-folha] { border-radius: 22px 22px 0 0; border-width: 0; }
+[data-pele] [data-folha] :is([class~='text-[8px]'], [class~='text-[9px]'], [class~='text-[10px]'], [class~='text-[11px]']) { font-size: 12px; }
+[data-pele] [data-folha] :is(select, .bevel-out) { min-height: 40px; }
+[data-pele] [data-folha] .winxp-gradient-blue.touch-none { background: none; }
+
+/* Telas que pedem dedo: nada de controle menor que 44px nem letra abaixo de 12px. */
+[data-pele] .pele-toque :is(button, select, a.bevel-out, input[type='search'], input[type='text']) { min-height: 44px; }
+[data-pele] .pele-toque :is([class~='text-[8px]'], [class~='text-[9px]'], [class~='text-[10px]'], [class~='text-[11px]']) { font-size: 12px; }
+[data-pele] .pele-toque :is(button, a, select)[class~='text-xs'] { font-size: 13px; }
+
+/* Diagrama de acorde: nome em cima e os botões numa linha própria, do tamanho do polegar. */
+[data-pele] [data-diagrama] [data-titulo] { flex-direction: column; gap: 2px; }
+[data-pele] [data-diagrama] [data-titulo] > div { gap: 0; }
+[data-pele] [data-diagrama] button { min-width: 40px; min-height: 40px; font-size: 16px; }
+[data-pele] [data-diagrama] button svg { width: 20px; height: 20px; }
+[data-pele] [data-diagrama] span { font-size: 12px; }
+[data-pele] [data-diagrama] [data-titulo] > span { font-size: 18px; }
+[data-pele] .pele-toque nav :is(a, button) { min-height: 44px; }
+
+/* O link de licença mora no index.html, em cinza escuro; sobre o papel de parede ele sumia. */
+[data-pele] a[rel='jslicense'] { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); }
+
+/* Letra no telefone: fonte de leitura. Só a tablatura precisa de colunas de largura fixa. */
+[data-pele] .cifra-viewer-content { font-family: var(--font-sans); font-size: 17px; line-height: 1.4; color: #1b2333; }
+[data-pele] .cifra-viewer-content .tablatura { font-family: 'Fira Code', 'Courier New', monospace; font-size: 12px; }
+[data-pele] .cifra-viewer-content .cifra-word { margin-right: 0; padding-top: 3px; }
+[data-pele] .cifra-viewer-content .cifra-word-chord { padding-right: 6px; }
+[data-pele] .cifra-viewer-content b { color: #1f4fc4; font-size: 15px; }
+[data-pele] .cifra-viewer-content .cifra-line-chords { line-height: 1.9; }
+[data-pele] .cifra-viewer-content .cifra-line-secao { margin: 4px 0 2px; color: #55617a; font-size: 14px; font-weight: 700; }
+[data-pele] .cifra-viewer-content .cifra-line-blank { min-height: 0; height: 14px; line-height: 14px; }
+
+/* Interruptor: no lugar do bisel de 24px, a pílula do telefone. A posição vem do aria-checked. */
+[data-pele] button[role='switch'] { width: 68px; height: 40px; min-height: 40px; border: 0; border-radius: 999px; }
+[data-pele] button[role='switch'] > span { top: 0; height: 40px; line-height: 40px; font-size: 12px; }
+[data-pele] button[role='switch'] > span:last-child { top: 4px; left: 4px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 35%); }
+[data-pele] button[role='switch'][aria-checked='true'] > span:first-child { left: 8px; }
+[data-pele] button[role='switch'][aria-checked='true'] > span:last-child { left: 32px; }
+[data-pele] button[role='switch'][aria-checked='false'] > span:first-child { left: auto; right: 7px; }
+
+/* O X vermelho das janelas do XP vira o fechar redondo, do tamanho do dedo. */
+[data-pele] .winxp-gradient-blue button[class~='bg-red-600'] { min-width: 40px; min-height: 40px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 20%); }
+[data-pele] [data-folha] .winxp-gradient-blue button[class~='bg-red-600'] { background: #e6edfa; }

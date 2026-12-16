@@ -54,7 +54,7 @@ export function AvaliarMashup({ resumo, notaMotor, enviando, aoVotar }: Props) {
           {[1, 2, 3, 4, 5].map(n => (
             <button
               key={n}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center disabled:cursor-default"
+              className="flex h-8 w-8 pele:w-11 cursor-pointer items-center justify-center disabled:cursor-default"
               disabled={enviando}
               aria-label={t('mashup.estrela', { n })}
               aria-pressed={minha.nota === n}
