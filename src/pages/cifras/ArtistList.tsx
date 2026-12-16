@@ -1,5 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tSeo, useT } from '../../i18n';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import { InfiniteLoader } from '../../components/InfiniteLoader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChevronDown, Flame, Heart, FileText, Music, Guitar, Search, TrendingUp, Sparkles } from 'lucide-react';
@@ -98,7 +101,7 @@ export const ArtistList: React.FC = () => {
   // aconteceu, e trocar de idioma deixaria o aviso antigo em português na tela.
   const t = useT();
   const [letrasAbertas, setLetrasAbertas] = useState(false);
-  const [searchError, setSearchError] = useState(false);
+  const [falha, setFalha] = useState<TipoDeFalha | null>(null);
   // Incrementar isto reexecuta a busca sem exigir que o usuário mexa no que digitou.
   const [retryTick, setRetryTick] = useState(0);
 
@@ -178,7 +181,7 @@ export const ArtistList: React.FC = () => {
     setPageOffset(0);
     pageLoadingRef.current = true;
     setIsLoadingPage(true);
-    setSearchError(false);
+    setFalha(null);
 
     // Ao voltar, a primeira busca já traz de uma vez todas as páginas que estavam abertas:
     // repetir a paginação em N requests só para reencontrar a mesma posição seria lento e
@@ -204,7 +207,7 @@ export const ArtistList: React.FC = () => {
         console.error(err);
         // Sem isto, falha de rede caía no mesmo lugar visual de "nenhum resultado" e o
         // usuário lia que o artista não existe.
-        setSearchError(true);
+        setFalha(tipoDeFalha(err));
         pageLoadingRef.current = false;
         setIsLoadingPage(false);
       });
@@ -243,30 +246,28 @@ export const ArtistList: React.FC = () => {
       });
   };
 
-  // Load Top Views ou Top Likes
+  // Rankings: mais vistas ou mais curtidas.
   useEffect(() => {
-    if (searchMode === 'top_views') {
-      /* eslint-disable react-hooks/set-state-in-effect */
-      setLoadingSongs(true);
-      getTopSongs().then(data => {
+    if (searchMode !== 'top_views' && searchMode !== 'top_likes') return;
+    let vivo = true;
+    /* eslint-disable react-hooks/set-state-in-effect */
+    setLoadingSongs(true);
+    setFalha(null);
+    setSongResults([]);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    (searchMode === 'top_views' ? getTopSongs() : getTopLikes())
+      .then(data => {
+        if (!vivo) return;
         setSongResults(Array.isArray(data) ? data : []);
         setLoadingSongs(false);
-      }).catch(() => {
-        setSongResults([]);
+      })
+      .catch(err => {
+        if (!vivo) return;
+        setFalha(tipoDeFalha(err));
         setLoadingSongs(false);
       });
-    } else if (searchMode === 'top_likes') {
-      setLoadingSongs(true);
-      getTopLikes().then(data => {
-        setSongResults(Array.isArray(data) ? data : []);
-        setLoadingSongs(false);
-      }).catch(() => {
-        setSongResults([]);
-        setLoadingSongs(false);
-      });
-      /* eslint-enable react-hooks/set-state-in-effect */
-    }
-  }, [searchMode]);
+    return () => { vivo = false; };
+  }, [searchMode, retryTick]);
 
   // Debounced song search
   useEffect(() => {
@@ -277,13 +278,14 @@ export const ArtistList: React.FC = () => {
       setSongResults([]);
       setHasSearchedSongs(false);
       setLoadingSongs(false);
+      setFalha(null);
       /* eslint-enable react-hooks/set-state-in-effect */
       return;
     }
 
     setLoadingSongs(true);
     setHasSearchedSongs(true);
-    setSearchError(false);
+    setFalha(null);
 
     // clearTimeout sozinho só cancelava o timer PENDENTE: uma vez disparado o fetch, nada o
     // interrompia e a resposta antiga ainda sobrescrevia a nova. O abort fecha esse buraco.
@@ -297,7 +299,7 @@ export const ArtistList: React.FC = () => {
         .catch(err => {
           if (isAbortError(err)) return;
           console.error(err);
-          setSearchError(true);
+          setFalha(tipoDeFalha(err));
           setSongResults([]);
           setLoadingSongs(false);
         });
@@ -424,15 +426,13 @@ export const ArtistList: React.FC = () => {
 
         {/* Falha de rede tem lugar próprio na tela. Antes ela caía no mesmo texto de
             "nenhum resultado", e o usuário concluía que o artista não existe. */}
-        {searchError && (
-          <div className="mb-4 vidro:mb-0 vidro:rounded-[14px] text-black p-3 bevel-out bg-[#ffe9c9] border border-[#cc3300] flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-            <span className="font-bold text-[#cc3300]">{t('explorador.erroDeRede')}</span>
-            <button
-              onClick={() => setRetryTick(t => t + 1)}
-              className="min-h-10 vidro:rounded-xl vidro:bg-[var(--pele-acento)] vidro:text-white px-3 py-1 bevel-out bg-[var(--color-winxp-panel)] font-bold text-xs hover:bg-white active:border-t-[#808080] active:border-l-[#808080] active:border-b-white active:border-r-white cursor-pointer"
-            >
-              {t('explorador.tentarDeNovo')}
-            </button>
+        {falha && searchMode !== 'generos' && (
+          <div className="mb-4 vidro:mb-0">
+            <FalhaAoCarregar
+              tipo={falha === 'inexistente' ? 'servidor' : falha}
+              titulo={t(isPopulares || !search ? 'falha.lista' : 'falha.busca')}
+              onRepetir={() => setRetryTick(n => n + 1)}
+            />
           </div>
         )}
 
@@ -440,16 +440,14 @@ export const ArtistList: React.FC = () => {
         <div className="flex-1 pb-10 empty:hidden vidro:flex-none vidro:rounded-[22px] vidro:border vidro:border-[var(--vc)] vidro:bg-[var(--vp)] vidro:p-2.5">
           {searchMode === 'artistas' && (
             (isLoadingPage && pagedArtists.length === 0) ? (
-              <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[var(--va)]">
-                {t('explorador.carregandoArtistas')}
-              </div>
+              <Carregando texto={t('explorador.carregandoArtistas')} />
             ) : (
               <div className="flex flex-col gap-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {pagedArtists.map((artist, i) => (
                     <CartaoArtista key={artist.id} artista={artist} indice={i} />
                   ))}
-                  {pagedArtists.length === 0 && !searchError && !isLoadingPage && search === debouncedSearch && (
+                  {pagedArtists.length === 0 && !falha && !isLoadingPage && search === debouncedSearch && (
                     <div className="col-span-full text-center text-sm text-gray-600 vidro:text-[var(--va)] py-8">
                       {t('explorador.nenhumArtista', { termo: debouncedSearch })}
                     </div>
@@ -469,9 +467,7 @@ export const ArtistList: React.FC = () => {
           {searchMode === 'musicas' && (
             <div className="flex flex-col h-full">
               {loadingSongs ? (
-                <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[var(--va)]">
-                  {t('explorador.buscandoMusicas')}
-                </div>
+                <Carregando texto={t('explorador.buscandoMusicas')} />
               ) : !hasSearchedSongs ? (
                 maisBuscadas.length > 0 ? (
                   // Antes de digitar, as mais escolhidas na busca: um ponto de partida em
@@ -530,7 +526,7 @@ export const ArtistList: React.FC = () => {
                       </div>
                     </Link>
                   ))}
-                  {songResults.length === 0 && !searchError && search.length >= 2 && (
+                  {songResults.length === 0 && !falha && search.length >= 2 && (
                     <div className="text-center text-sm text-gray-600 vidro:text-[var(--va)] py-8 flex flex-col items-center gap-3">
                       {t('explorador.nenhumaMusica', { termo: search })}
                       {/* Reserva: a música pode existir no YouTube e virar uma versão (Automático). */}
@@ -557,12 +553,10 @@ export const ArtistList: React.FC = () => {
             </div>
           )}
 
-          {(searchMode === 'top_views' || searchMode === 'top_likes') && (
+          {isPopulares && !falha && (
             <div className="flex flex-col h-full">
               {loadingSongs ? (
-                <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[var(--va)]">
-                  {t('explorador.carregandoRanking')}
-                </div>
+                <Carregando texto={t('explorador.carregandoRanking')} />
               ) : (
                 <div className="flex flex-col gap-2">
                   <h3 className="flex items-center gap-2 font-bold text-[#316ac5] vidro:text-[var(--vs)] mb-2 border-b border-gray-300 vidro:border-[var(--vf)] pb-1">

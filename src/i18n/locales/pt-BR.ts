@@ -160,6 +160,22 @@ export const ptBR = {
     },
   },
 
+  // O que a tela diz quando a API não entrega. Cada motivo pede uma atitude diferente de quem
+  // lê, e nenhum deles pode soar como "não existe".
+  falha: {
+    demorando: 'Está demorando mais que o normal. Ainda estamos tentando.',
+    semInternet: 'Você parece estar sem internet. Quando a conexão voltar, tentamos de novo sozinhos.',
+    semResposta: 'O servidor não respondeu a tempo. Pode ser uma falha nossa ou da sua conexão. Tente de novo em instantes.',
+    limite: 'Foram muitos pedidos em pouco tempo. Espere um minuto e tente de novo.',
+    servidor: 'O servidor respondeu com erro. A falha é nossa, não da sua internet. Tente de novo em instantes.',
+    lista: 'Não deu para carregar a lista agora',
+    busca: 'Não deu para buscar agora',
+    enterTenta: 'Aperte Enter para tentar na busca completa.',
+    artista: 'Não deu para carregar as músicas deste artista',
+    cifraInexistente: 'O endereço pode estar errado, ou a cifra saiu do acervo.',
+    buscarMusica: 'Buscar esta música',
+  },
+
   // A API sai do ar por alguns minutos no backup diário do banco. É parada planejada, e o
   // site se recupera sozinho — o texto existe para que a espera não pareça defeito.
   manutencao: {
@@ -296,7 +312,6 @@ export const ptBR = {
     buscarMusicaAria: 'Buscar pelo nome da música',
     buscarArtistaPlaceholder: 'Buscar pelo nome do artista...',
     buscarMusicaPlaceholder: 'Buscar nome da música (mín. 2 letras)...',
-    erroDeRede: 'Não foi possível buscar agora. Verifique a conexão e tente de novo.',
     tentarDeNovo: 'Tentar de novo',
     carregandoArtistas: 'Carregando artistas...',
     carregandoMaisArtistas: 'Carregando mais artistas...',
@@ -429,7 +444,7 @@ export const ptBR = {
     loop: 'Loop',
     carregando: 'Carregando cifra...',
     naoEncontrada: 'Cifra não encontrada',
-    falhaAoCarregar: 'Não deu para carregar a cifra agora. Tente de novo em instantes.',
+    falhaAoCarregar: 'Não deu para carregar a cifra agora',
     verArtista: 'Perfil do artista',
     verTodasDoArtista: 'Ver todas as cifras de {artista}',
     todasAsMusicasDe: 'Todas as músicas de {artista}',
@@ -852,7 +867,6 @@ export const ptBR = {
   grafo: {
     seoTitle: 'Grafo harmônico de {musica}',
     seoDescription: 'As transições de acordes de {musica} desenhadas como rede, sobre o ciclo de quintas.',
-    erroCarregar: 'Não deu para carregar esta cifra.',
     montando: 'Montando o grafo…',
     voltarACifra: 'Voltar à cifra',
     tomLabel: 'Tom',
@@ -1529,7 +1543,6 @@ export const ptBR = {
   /* A folha de impressão: layout em colunas, tipografia e edição do texto antes do papel. */
   impressao: {
     carregando: 'Carregando cifra…',
-    erro: 'Não foi possível carregar esta cifra para impressão.',
     voltarACifra: '← Voltar para a cifra',
     voltar: 'Voltar',
     voltarDica: 'Voltar para a cifra',

@@ -8,6 +8,9 @@ import { useT } from '../../i18n';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CornerUpLeft, Download, FileDown, Pencil, Printer, Scissors, SlidersHorizontal, X } from 'lucide-react';
 import { getCifra, type CifraDetail } from '../../services/api';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import {
   buildChord,
   buildVoicingFromFrets,
@@ -329,7 +332,8 @@ export const CifraPrintPage: React.FC = () => {
 
   const [cifra, setCifra] = useState<CifraDetail | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState(false);
+  const [falha, setFalha] = useState<TipoDeFalha | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [menuAberto, setMenuAberto] = useState(false);
   const [opcoes, setOpcoes] = useState<OpcoesFolha>(lerOpcoes);
 
@@ -382,12 +386,12 @@ export const CifraPrintPage: React.FC = () => {
     if (!artistSlug || !songSlug) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCarregando(true);
-    setErro(false);
+    setFalha(null);
     getCifra(artistSlug, songSlug)
       .then(setCifra)
-      .catch((e) => { console.error(e); setErro(true); })
+      .catch((e) => { console.error(e); setFalha(tipoDeFalha(e)); })
       .finally(() => setCarregando(false));
-  }, [artistSlug, songSlug]);
+  }, [artistSlug, songSlug, tentativa]);
 
   const nomeArtista = artistSlug ? prettifySlug(artistSlug) : '';
   const rotaCifra = `/cifras/${artistSlug ?? ''}/${songSlug ?? ''}`;
@@ -769,16 +773,16 @@ export const CifraPrintPage: React.FC = () => {
 
   if (carregando) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[var(--color-winxp-panel)] font-mono text-sm">
-        {t('impressao.carregando')}
-      </div>
+      <Carregando texto={t('impressao.carregando')} className="min-h-screen bg-[var(--color-winxp-panel)] p-4 font-mono text-sm" />
     );
   }
 
-  if (erro || !cifra) {
+  if (falha || !cifra) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-[var(--color-winxp-panel)] font-mono text-sm p-4 text-center">
-        <p>{t('impressao.erro')}</p>
+        {falha && falha !== 'inexistente'
+          ? <FalhaAoCarregar tipo={falha} titulo={t('cifra.falhaAoCarregar')} onRepetir={() => setTentativa(n => n + 1)} />
+          : <p>{t('cifra.naoEncontrada')}</p>}
         <Link to={rotaCifra} className="bevel-out bg-[var(--color-winxp-bg)] px-3 py-1 font-bold border border-gray-400">
           {t('impressao.voltarACifra')}
         </Link>

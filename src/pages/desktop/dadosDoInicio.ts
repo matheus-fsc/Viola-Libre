@@ -70,7 +70,10 @@ export function useTopSongs(mode: TopMode) {
     songs: (lists[mode] ?? []).slice(0, 10),
     hasAny: Object.values(lists).some(l => l.length > 0),
     falhou: falhas[mode] === true,
-    tentar: () => buscar(mode),
+    tentar: () => {
+      setFalhas(prev => ({ ...prev, [mode]: false }));
+      buscar(mode);
+    },
   };
 }
 
@@ -84,9 +87,10 @@ type Sugestao = { to: string; titulo: string; sub?: string; songId?: number };
  * lista é a que chega por último, não a que foi pedida por último. É o mesmo defeito que o
  * explorador tinha, e aqui ele apareceria pior — a lista pisca a cada letra.
  */
-function useSugestoes(q: string, modo: 'artistas' | 'musicas'): { itens: Sugestao[]; carregando: boolean } {
+function useSugestoes(q: string, modo: 'artistas' | 'musicas'): { itens: Sugestao[]; carregando: boolean; falhou: boolean } {
   const [itens, setItens] = useState<Sugestao[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [falhou, setFalhou] = useState(false);
 
   const termo = q.trim();
   const curtoDemais = termo.length < 2;
@@ -98,6 +102,7 @@ function useSugestoes(q: string, modo: 'artistas' | 'musicas'): { itens: Sugesta
     // Sinalizar "buscando" é justamente o trabalho deste efeito; não há como derivar isso.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCarregando(true);
+    setFalhou(false);
     const timer = setTimeout(() => {
       const pedido: Promise<Sugestao[]> = modo === 'artistas'
         ? getArtistsPaginated(0, 6, '', termo, ctrl.signal)
@@ -113,8 +118,9 @@ function useSugestoes(q: string, modo: 'artistas' | 'musicas'): { itens: Sugesta
           // Abortado é o caso normal de "digitou de novo": quem manda é o pedido seguinte, e
           // ele já ligou o carregando. Desligar aqui piscaria o indicador entre as teclas.
           if (isAbortError(err)) return;
-          // Sugestão é conveniência: falhando, o campo continua funcionando pelo Enter.
+          // Falhar não é "não tem": sem separar, a tela oferecia gerar uma cifra que existe.
           setItens([]);
+          setFalhou(true);
           setCarregando(false);
         });
     }, 300);
@@ -124,7 +130,7 @@ function useSugestoes(q: string, modo: 'artistas' | 'musicas'): { itens: Sugesta
 
   // Derivado, não zerado por efeito: apagar o campo esconde a lista no mesmo render, sem o
   // frame intermediário em que as sugestões antigas ainda aparecem sob um campo vazio.
-  return { itens: curtoDemais ? [] : itens, carregando: carregando && !curtoDemais };
+  return { itens: curtoDemais ? [] : itens, carregando: carregando && !curtoDemais, falhou: falhou && !curtoDemais };
 }
 
 /** O estado da busca da tela inicial. `foco` vai no <form>. */
@@ -132,7 +138,7 @@ export function useBuscaInicial() {
   const [q, setQ] = useState('');
   const [modo, setModo] = useState<'artistas' | 'musicas'>('musicas');
   const navigate = useNavigate();
-  const { itens: sugestoes, carregando } = useSugestoes(q, modo);
+  const { itens: sugestoes, carregando, falhou } = useSugestoes(q, modo);
   // Campo vazio e focado na aba Músicas: em vez de nada, o que as pessoas mais escolhem.
   // Ajuda quem não lembra o nome exato e chegou aqui para "ver o que tem".
   const [focado, setFocado] = useState(false);
@@ -157,5 +163,5 @@ export function useBuscaInicial() {
     },
   };
 
-  return { q, setQ, modo, setModo, sugestoes, carregando, buscadas, mostrarBuscadas, submit, foco };
+  return { q, setQ, modo, setModo, sugestoes, carregando, falhou, buscadas, mostrarBuscadas, submit, foco };
 }

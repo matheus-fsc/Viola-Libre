@@ -13,6 +13,7 @@ import { CORES, corDoGenero } from '../../utils/corDoGenero';
 import { useTema } from '../../stores/useTemaStore';
 import type { Shortcut } from './atalhos';
 import { QuadroDeCordel } from './QuadroDeCordel';
+import { Carregando } from '../../components/Carregando';
 import { useBuscaInicial, useTopSongs, type TopMode } from './dadosDoInicio';
 
 /*
@@ -45,7 +46,7 @@ function Seletor<T extends string>({ opcoes, valor, trocar }: { opcoes: [T, stri
 
 const Busca: React.FC<{ busca: ReturnType<typeof useBuscaInicial> }> = ({ busca }) => {
   const t = useT();
-  const { q, setQ, modo, setModo, sugestoes, carregando, buscadas, mostrarBuscadas, submit, foco } = busca;
+  const { q, setQ, modo, setModo, sugestoes, carregando, falhou, buscadas, mostrarBuscadas, submit, foco } = busca;
   const item = 'flex flex-col justify-center min-h-11 px-3 py-1.5 active:bg-[#e3ebfa]';
   const linkGerar = `/cifras/gerar?q=${encodeURIComponent(q.trim())}`;
 
@@ -84,7 +85,8 @@ const Busca: React.FC<{ busca: ReturnType<typeof useBuscaInicial> }> = ({ busca 
         </div>
       )}
       {carregando && sugestoes.length === 0 && <p className="px-2 text-sm">{t('comum.buscando')}</p>}
-      {modo === 'musicas' && !carregando && q.trim().length >= 2 && sugestoes.length === 0 && (
+      {falhou && !carregando && <p role="status" className="px-2 text-sm">{t('falha.busca')}. {t('falha.enterTenta')}</p>}
+      {modo === 'musicas' && !carregando && !falhou && q.trim().length >= 2 && sugestoes.length === 0 && (
         <Link to={linkGerar} className="flex items-center gap-2 min-h-11 px-3 py-2 rounded-[14px] bg-white text-[#14326f] text-sm font-semibold">
           <Sparkles size={16} className="shrink-0" aria-hidden />
           {t('gerar.foraDoAcervo', { termo: q.trim() })}
@@ -194,7 +196,7 @@ const EmAlta: React.FC<{ tipo: 'musicas' | 'artistas' }> = ({ tipo }) => {
           {t('desktop.emAltaFalhou')}
           <button type="button" onClick={tentar} className="shrink-0 min-h-11 px-4 rounded-xl bg-white text-[#14326f] font-bold cursor-pointer">{t('explorador.tentarDeNovo')}</button>
         </div>
-      ) : <p className="px-2 py-4 text-sm">{t('comum.carregando')}</p>)}
+      ) : <Carregando texto={t('comum.carregando')} className="px-2 py-4 text-sm" />)}
       {tipo === 'artistas' ? (
         <ArtistasEmAlta artistas={artistas} />
       ) : (
