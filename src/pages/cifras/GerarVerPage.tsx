@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Sparkles, Loader2 } from 'lucide-react';
 import { useT } from '../../i18n';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
 import { useSeo } from '../../hooks/useSeo';
 import { useYouTubeJsAllowed } from '../../hooks/useYouTubeJsAllowed';
 import { YouTubeJsGate } from '../../components/YouTubeJsGate';
@@ -107,6 +109,8 @@ export const GerarVerPage: React.FC = () => {
   const t = useT();
   const [cifra, setCifra] = useState<CifraGerada | null>(null);
   const [pedido, setPedido] = useState<Pedido | null | 'nenhum'>(null);
+  const [falha, setFalha] = useState<Exclude<TipoDeFalha, 'inexistente'> | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [tom, setTom] = useState(0);
   const [agora, setAgora] = useState(0);
   const [seguir, setSeguir] = useState(true);
@@ -137,14 +141,17 @@ export const GerarVerPage: React.FC = () => {
           if (!vivo) return;
           setPedido(p);
           if (p.status === 'fila' || p.status === 'claimed') timer = window.setTimeout(carregar, 8000);
-        } catch {
-          if (vivo) setPedido('nenhum');
+        } catch (err) {
+          if (!vivo) return;
+          const tipo = tipoDeFalha(err);
+          if (tipo === 'inexistente') setPedido('nenhum');
+          else setFalha(tipo);
         }
       }
     };
     carregar();
     return () => { vivo = false; window.clearTimeout(timer); };
-  }, [videoId]);
+  }, [videoId, tentativa]);
 
   useEffect(() => {
     if (!cifra || !permitido || !alvo.current) return;
@@ -192,7 +199,8 @@ export const GerarVerPage: React.FC = () => {
       <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2">
         {titulo}
         <div className="bevel-out p-3 max-w-xl mx-auto w-full text-[12px] flex flex-col gap-2">
-          {pedido === null && <p className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{t('gerar.carregando')}</p>}
+          {falha && <FalhaAoCarregar tipo={falha} titulo={t('cifra.falhaAoCarregar')} onRepetir={() => { setFalha(null); setTentativa(n => n + 1); }} />}
+          {!falha && pedido === null && <p className="flex items-center gap-2"><Loader2 size={14} className="animate-spin" />{t('gerar.carregando')}</p>}
           {pedido === 'nenhum' && <p>{t('gerar.naoPedida')}</p>}
           {p && (p.status === 'failed'
             ? <p className="text-[var(--color-winxp-red)]">{t(p.reason === 'longo' ? 'gerar.longoDemais' : p.reason === 'indisponivel' ? 'gerar.indisponivel' : 'gerar.erroGeral')}</p>

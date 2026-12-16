@@ -147,6 +147,7 @@ function SeletorDeMusica({ rotulo, estado, aoEscolher, aoLimpar }: {
   const [q, setQ] = useState('');
   const [itens, setItens] = useState<GlobalSearchResult[]>([]);
   const [buscou, setBuscou] = useState(false);
+  const [falhou, setFalhou] = useState(false);
   const termo = q.trim();
 
   useEffect(() => {
@@ -154,10 +155,11 @@ function SeletorDeMusica({ rotulo, estado, aoEscolher, aoLimpar }: {
     const ctrl = new AbortController();
     const timer = setTimeout(() => {
       searchSongsGlobal(termo, ctrl.signal)
-        .then(rs => { setItens((rs ?? []).slice(0, 8)); setBuscou(true); })
+        .then(rs => { setItens((rs ?? []).slice(0, 8)); setFalhou(false); setBuscou(true); })
         .catch(err => {
           if (isAbortError(err)) return;
           setItens([]);
+          setFalhou(true);
           setBuscou(true);
         });
     }, 300);
@@ -215,7 +217,7 @@ function SeletorDeMusica({ rotulo, estado, aoEscolher, aoLimpar }: {
                 </li>
               ))}
               {buscou && itens.length === 0 && (
-                <li className="px-2 py-1 text-gray-500">{t('mashup.semResultado')}</li>
+                <li className="px-2 py-1 text-gray-500">{t(falhou ? 'falha.busca' : 'mashup.semResultado')}</li>
               )}
             </ul>
           )}
