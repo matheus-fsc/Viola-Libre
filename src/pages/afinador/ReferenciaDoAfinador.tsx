@@ -42,19 +42,19 @@ export function ReferenciaDoAfinador({ la, desvios, cordas, onLa, onDesvio, onRe
   return (
     <section className="bevel-in grid min-w-0 gap-3 bg-white p-3" aria-labelledby="afinador-referencia">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        <h2 id="afinador-referencia" className="text-sm font-bold text-[#14326f]">{t('afinador.referencia')}</h2>
+        <h2 id="afinador-referencia" className="text-sm font-bold text-[var(--pele-azul)]">{t('afinador.referencia')}</h2>
         {mudou && <button type="button" className={BOTAO} onClick={onRestaurar}>{t('afinador.restaurarPadrao')}</button>}
       </div>
 
       <div>
         <p className="m-0 flex items-baseline justify-between gap-2 text-sm">
           <span className="font-bold">{t('afinador.laDeReferencia')}</span>
-          <strong className="text-lg tabular-nums text-[#14326f]">{t('afinador.hertz', { valor: la })}</strong>
+          <strong className="text-lg tabular-nums text-[var(--pele-azul)]">{t('afinador.hertz', { valor: la })}</strong>
         </p>
         <Ajuste rotulo={t('afinador.laDeReferencia')} valor={la} texto={t('afinador.hertz', { valor: la })} min={LA_MIN} max={LA_MAX} onChange={onLa} />
       </div>
 
-      <div className="border-t border-[#dfe5ef] pt-3">
+      <div className="border-t border-[var(--pele-risco)] pt-3">
         <p className="m-0 text-sm font-bold">{t('afinador.ajustePorCorda')}</p>
         <p className="m-0 mt-0.5 text-[13px] leading-snug text-gray-700">{t('afinador.ajustePorCordaNota')}</p>
         <div className="mt-2 grid grid-cols-3 gap-1.5" role="group" aria-label={t('afinador.ajustePorCorda')}>
@@ -67,7 +67,7 @@ export function ReferenciaDoAfinador({ la, desvios, cordas, onLa, onDesvio, onRe
           ))}
         </div>
         <p className="m-0 mt-2 flex items-baseline justify-between gap-2 text-sm tabular-nums" aria-live="polite">
-          <strong className="text-[#14326f]">{t('afinador.cents', { valor: sinal(desvio) })}</strong>
+          <strong className="text-[var(--pele-azul)]">{t('afinador.cents', { valor: sinal(desvio) })}</strong>
           <span>{t('afinador.hertz', { valor: cordas[corda].hertz.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</span>
         </p>
         <Ajuste rotulo={cordas[corda].rotulo} valor={desvio} texto={t('afinador.cents', { valor: sinal(desvio) })} min={-DESVIO_MAX} max={DESVIO_MAX} onChange={v => onDesvio(corda, v)} />

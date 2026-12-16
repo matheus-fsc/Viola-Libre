@@ -65,7 +65,7 @@ export function PerfilArtista({ nome, genero, totalMusicas, totalVersoes, wiki, 
 
   return (
     <section aria-label={t('artista.perfilAria', { artista: nome })} className="relative overflow-hidden text-white"
-      style={{ background: `linear-gradient(115deg, ${cor.escura} 0%, ${cor.base} 100%)` }}>
+      style={{ background: cor.base }}>
       <Cordas />
       <div className={`relative flex gap-4 p-4 sm:flex-row sm:gap-6 sm:p-6 ${foto || resumo ? 'flex-col sm:items-start' : 'items-center'}`}>
         <figure className={`m-0 flex shrink-0 items-end gap-3 sm:flex-col sm:items-stretch sm:gap-1 ${foto ? 'sm:w-[168px]' : ''}`}>

@@ -6,23 +6,46 @@
  * Fora de camada de propósito: precisa vencer as utilitárias escritas nos componentes. As telas
  * já redesenhadas (`data-vidro`) ficam de fora.
  */
-[data-pele] {
-  --color-winxp-bg: #eef2f9;
-  --color-winxp-panel: #e2e9f5;
-  --pele-borda: #c5d0e2;
-  --pele-azul: #14326f;
+/* As cores do telefone. `--v*` é o que fica sobre o papel de parede; `--pele-*`, as folhas claras. */
+:root {
+  --vs: #fff; --va: #e3e9f3; --vp: rgb(13 31 63 / 0.7); --vc: rgb(255 255 255 / 0.2); --vf: rgb(255 255 255 / 0.2);
+  --vv: rgb(255 255 255 / 0.12); --vt: rgb(0 0 0 / 0.25); --vm: #fff; --vn: #14326f; --vb: #0d1f3f; --vb2: rgb(13 31 63 / 0.8);
+  --pele-azul: #14326f; --pele-acento: #2b5fc0; --pele-claro: #e6edfa; --pele-palido: #f3f6fb; --pele-folha: #fff;
+  --pele-borda: #c5d0e2; --pele-risco: #dfe5ef; --pele-grade: #b3bfd2; --pele-letra: #1b2333; --pele-apoio: #3d4a61;
+  --pele-painel: #eaf0f9; --pele-acorde: #1f4fc4; --pele-sombra: 0 1px 7px rgb(0 0 0 / 58%);
 }
+[data-pele] { --color-winxp-bg: #eef2f9; --color-winxp-panel: #e2e9f5; }
+
+/* Cordel: papel creme com tinta. De noite muda o que está em volta; as folhas seguem claras. */
+[data-cordel] {
+  --vl-fundo: #ecd9ae; --vr: #a83a24;
+  --vs: #1f1a17; --va: #5c4a38; --vp: #f8eed6; --vc: #1f1a17; --vf: rgb(31 26 23 / 0.25); --vv: rgb(31 26 23 / 0.09); --vt: #e3cd9c;
+  --vm: #1f1a17; --vn: #f8eed6; --vb: #1f1a17; --vb2: #1f1a17;
+  --pele-azul: #1f1a17; --pele-acento: #a83a24; --pele-claro: #efdfb9; --pele-palido: #f5e8c8; --pele-folha: #fdf6e6;
+  --pele-borda: #9c8461; --pele-risco: #dccaa0; --pele-grade: #b9a179; --pele-letra: #1f1a17; --pele-apoio: #5c4a38;
+  --pele-painel: #f5e9cb; --pele-acorde: #a83a24; --pele-sombra: none;
+}
+[data-cordel='manha'] { --vl-fundo: #f6dcc0; --vp: #fdf3e3; --vt: #f1cdae; --va: #674a45; --vn: #fdf3e3; }
+[data-cordel='tarde'] { --vl-fundo: #e98a3c; --vr: #8f2d1a; --vp: #f9e2b8; --vt: #efc27e; --va: #61402c; --vn: #f9e2b8; }
+[data-cordel='noite'] {
+  --vl-fundo: #16294a; --vr: #f0b83a; --vs: #f2e6c3; --va: #cfc7ae; --vp: #1c3157; --vc: #0a0f1c; --vf: rgb(242 230 195 / 0.22); --vv: rgb(242 230 195 / 0.12);
+  --vt: #122140; --vm: #f2e6c3; --vn: #16294a; --vb: #0a0f1c; --vb2: #0a0f1c;
+}
+[data-cordel] { --color-winxp-bg: #f5e9cb; --color-winxp-panel: #efdfb9; }
 
 [data-pele] :is(.bevel-in, .bevel-out):not([data-vidro] *) { border: 1px solid var(--pele-borda); }
 [data-pele] .bevel-in:not([data-vidro] *) { border-radius: 14px; }
 [data-pele] .bevel-out:not([data-vidro] *) { border-radius: 12px; }
 [data-pele] :is(select, input[type='text'], input[type='search'], input[type='number']):not([data-vidro] *) { border-radius: 10px; }
 
-[data-pele] .winxp-gradient-blue { background: linear-gradient(140deg, #234b9c, var(--pele-azul)); border-color: transparent; }
+[data-pele] .winxp-gradient-blue { background: var(--pele-azul); border-color: transparent; }
+/* Sem gradiente em botão nem barra: fica a primeira cor. Os `pointer-events-none` são sombras de
+   rolagem, e ali o esmaecer é a função. */
+[data-pele] [class*='bg-gradient-to']:not(.pointer-events-none) { background-image: none; background-color: var(--tw-gradient-from); }
 [data-pele] :is(.winxp-gradient-blue, .winxp-gradient-blue *, [role='dialog'] .font-mono) { font-family: var(--font-sans); letter-spacing: normal; }
 
 /* As cores do XP escritas à mão nos componentes. */
-[data-pele] :is([class~='bg-[#ece9d8]'], [class~='bg-[#d4d0c8]'], [class~='bg-[#e0dfd6]']):not([data-vidro] *) { background-color: #eaf0f9; }
+[data-pele] :is([class~='bg-[#ece9d8]'], [class~='bg-[#d4d0c8]'], [class~='bg-[#e0dfd6]']):not([data-vidro] *) { background-color: var(--pele-painel); }
 [data-pele] [class~='border-[#0058e6]'] { border-color: var(--pele-azul); }
 [data-pele] :is([class~='border-gray-400'], [class~='border-[#d4d0c8]'], [class~='border-[#7f9db9]']):not([data-vidro] *) { border-color: var(--pele-borda); }
 
@@ -47,16 +70,16 @@
 [data-pele] .pele-toque nav :is(a, button) { min-height: 44px; }
 
 /* O link de licença mora no index.html, em cinza escuro; sobre o papel de parede ele sumia. */
-[data-pele] a[rel='jslicense'] { color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 60%); }
+[data-pele] a[rel='jslicense'] { color: var(--vs); text-shadow: var(--pele-sombra); }
 
 /* Letra no telefone: fonte de leitura. Só a tablatura precisa de colunas de largura fixa. */
-[data-pele] .cifra-viewer-content { font-family: var(--font-sans); font-size: 17px; line-height: 1.4; color: #1b2333; }
+[data-pele] .cifra-viewer-content { font-family: var(--font-sans); font-size: 17px; line-height: 1.4; color: var(--pele-letra); }
 [data-pele] .cifra-viewer-content .tablatura { font-family: 'Fira Code', 'Courier New', monospace; font-size: 12px; }
 [data-pele] .cifra-viewer-content .cifra-word { margin-right: 0; padding-top: 3px; }
 [data-pele] .cifra-viewer-content .cifra-word-chord { padding-right: 6px; }
-[data-pele] .cifra-viewer-content b { color: #1f4fc4; font-size: 15px; }
+[data-pele] .cifra-viewer-content b { color: var(--pele-acorde); font-size: 15px; }
 [data-pele] .cifra-viewer-content .cifra-line-chords { line-height: 1.9; }
-[data-pele] .cifra-viewer-content .cifra-line-secao { margin: 4px 0 2px; color: #55617a; font-size: 14px; font-weight: 700; }
+[data-pele] .cifra-viewer-content .cifra-line-secao { margin: 4px 0 2px; color: var(--pele-apoio); font-size: 14px; font-weight: 700; }
 [data-pele] .cifra-viewer-content .cifra-line-blank { min-height: 0; height: 14px; line-height: 14px; }
 
 /* Interruptor: no lugar do bisel de 24px, a pílula do telefone. A posição vem do aria-checked. */
@@ -69,4 +92,35 @@
 
 /* O X vermelho das janelas do XP vira o fechar redondo, do tamanho do dedo. */
 [data-pele] .winxp-gradient-blue button[class~='bg-red-600'] { min-width: 40px; min-height: 40px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 20%); }
-[data-pele] [data-folha] .winxp-gradient-blue button[class~='bg-red-600'] { background: #e6edfa; }
+[data-pele] [data-folha] .winxp-gradient-blue button[class~='bg-red-600'] { background: var(--pele-claro); }
+
+/* Cordel nas peças que ainda escrevem as cores do XP: branco vira papel, azul vira tinta ou telha. */
+[data-cordel] :is([class~='bg-white'], [class~='hover:bg-white']:hover):not(input, [data-vidro] *, .vl-trilho *, [class*='pele:hover:bg-'], [class*='pele:bg-']) { background-color: var(--pele-folha); }
+[data-cordel] [class~='bg-[#316ac5]']:not([data-vidro] *) { background-color: var(--pele-acento); border-color: var(--vc); }
+[data-cordel] :is([class~='text-[#14326f]'], [class~='text-[#002fa7]'], [class~='text-[#215dc6]'], [class~='text-[#0058e6]'], [class~='text-blue-700'], [class~='text-blue-800']):not([class*='pele:text-'], [data-vidro] *) { color: var(--pele-acorde); }
+[data-cordel] :is(.bevel-in, .bevel-out):not([data-vidro] *) { border: 1.5px solid var(--vc); }
+[data-cordel] .bevel-in .bevel-out:not([data-vidro] *), [data-cordel] .bevel-out .bevel-in:not([data-vidro] *) { border-color: var(--pele-borda); }
+/* Canto de carimbo: quase reto em tudo, menos no que é redondo de propósito. */
+[data-cordel] :is(.bevel-in, .bevel-out, select, input, [class*='rounded-[1'], [class*='rounded-[2'], [class*='rounded-xl'], [class*='rounded-2xl']) { border-radius: 5px; }
+[data-cordel] :is([class*='rounded-t-[2'], [data-folha]) { border-radius: 8px 8px 0 0 !important; }
+[data-cordel] [data-vidro] :is([class*='vidro:border-[var(--vc)]']) { border-width: 2px; }
+[data-cordel] input[type='range'] { accent-color: var(--pele-acento); }
+[data-cordel] :is([class~='text-gray-400'], [class~='text-gray-500'], [class~='text-gray-600']):not([class*='pele:text-'], [data-vidro] *) { color: var(--pele-apoio); }
+[data-cordel] [class~='text-white/75']:not([class*='pele:text-']) { color: #fff; }
+/* Sob o dedo ou o mouse: só escurece o papel. O azul com letra branca do XP não vale aqui. */
+[data-pele] [data-vidro] :is(a, button, li):is([class*='hover:bg-'], [class*='hover:text-']):not([style*='background'], [class*='vidro:bg-[var(--vm)]'], [class*='vidro:bg-[var(--pele-acento)]']):hover { background-color: var(--vv); color: var(--vs); }
+[data-pele] [data-vidro] .group:hover [class*='group-hover:text-'] { color: inherit; }
+[data-cordel] [class*='bg-gradient-to']:not(.pointer-events-none) { background-color: var(--pele-azul); border-color: var(--vc); }
+[data-cordel] [class~='bg-[#0058e6]'] { background-color: var(--pele-acento); }
+/* Letra de leitura em tudo. Colunas fixas só onde alinham: tablatura e editores de texto. */
+[data-cordel] .font-mono:not(textarea, pre, .tablatura, .tablatura *) { font-family: var(--font-sans); }
+[data-cordel] :is([class~='bg-[#c2d7f2]'], [class~='bg-[#e8f0fe]'], [class~='bg-[#dbe8fb]'], [class~='bg-[#dce6f7]'], [class~='bg-[#d6dff7]'], [class~='bg-[#e0e0e0]']) { background-color: var(--pele-claro); }
+[data-cordel] [class~='text-[#1d3f7a]'] { color: var(--pele-azul); }
+[data-cordel] [class~='bg-[#228b22]'] { background-color: #2c6b2f; }
+[data-cordel] [class~='text-[#228b22]'] { color: #2c6b2f; }
+[data-cordel] [class~='text-red-600']:not([data-vidro] *) { color: #a3201a; }
+
+/* Folhas do telefone: rótulo de 15px, explicação de 13px e controles de 44px. */
+[data-pele] [data-folha] .text-xs:not([class*='pele:text-']) { font-size: 15px; }
+[data-pele] [data-folha] :is([class~='text-[10px]'], [class~='text-[11px]']) { font-size: 13px; }
+[data-pele] [data-folha] :is(select, .bevel-out:not(div)) { min-height: 44px; min-width: 44px; }
