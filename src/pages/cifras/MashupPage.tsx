@@ -477,7 +477,7 @@ export function MashupPage() {
 
       {mostrarSeletores && (
         <>
-          <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashup.explicacao')}</p>
+          <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-[var(--vs)]">{t('mashup.explicacao')}</p>
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
             <SeletorDeMusica rotulo={t('mashup.musicaA')} estado={estadoA} aoEscolher={v => definir('a', v)} aoLimpar={() => definir('a', null)} />
             <button onClick={inverter} className={`${BOTAO} self-center`} title={t('mashup.inverter')} aria-label={t('mashup.inverter')}>
@@ -491,14 +491,14 @@ export function MashupPage() {
       {a && b ? (
         analise ? (
           <>
-            <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[#0d1f3f]/70 pele:p-1">
+            <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[var(--vp)] pele:p-1">
               {abas.map(x => (
                 <button
                   key={x.id}
                   role="tab"
                   aria-selected={aba === x.id}
                   onClick={() => setAba(x.id)}
-                  className={`-mb-px cursor-pointer border border-gray-400 px-4 py-1.5 text-xs font-bold pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 ${aba === x.id ? 'border-b-white bg-white pele:text-[#14326f]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-white'}`}
+                  className={`-mb-px cursor-pointer border border-gray-400 px-4 py-1.5 text-xs font-bold pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 ${aba === x.id ? 'border-b-white bg-white pele:bg-[var(--vm)] pele:text-[var(--vn)]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-[var(--vs)]'}`}
                 >
                   {t(x.rotulo)}
                 </button>
@@ -563,10 +563,10 @@ export function MashupPage() {
           <p className="px-1 text-sm">{t('mashup.semAnalise')}</p>
         )
       ) : estadoA.tipo === 'carregando' || estadoB.tipo === 'carregando' ? (
-        <p className="px-1 text-sm text-gray-600 pele:text-white">{t('mashup.carregando')}</p>
+        <p className="px-1 text-sm text-gray-600 pele:text-[var(--vs)]">{t('mashup.carregando')}</p>
       ) : (
         <>
-          <p className="px-1 text-sm text-gray-600 pele:text-white">{t('mashup.escolhaDuas')}</p>
+          <p className="px-1 text-sm text-gray-600 pele:text-[var(--vs)]">{t('mashup.escolhaDuas')}</p>
           <SugestoesDeMashup refA={refA} refB={refB} tituloDaEscolhida={(a ?? b)?.cifra.title} />
         </>
       )}

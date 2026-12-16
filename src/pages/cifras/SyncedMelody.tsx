@@ -58,7 +58,7 @@ export function SyncedMelody({ timing, tuning, view, frameRef, time, onSeek, onH
     if (d.moved && e.type === 'pointerup') onSeek(d.time);
   };
   // Altura fixa: a barra não pode pular a cada troca entre canto e pausa.
-  return <div className="bevel-in bg-[#f5f8ff] border border-[#98acd0] px-1 py-0.5 text-[10px] text-[#002fa7] font-mono leading-tight w-full min-w-0 md:w-0 md:min-w-full h-[132px] pele:mx-2 pele:mt-2 pele:h-[152px] pele:w-auto pele:bg-white pele:px-3 pele:py-1 pele:font-sans pele:text-xs overflow-hidden touch-pan-y select-none cursor-ew-resize"
+  return <div className="bevel-in bg-[#f5f8ff] border border-[#98acd0] px-1 py-0.5 text-[10px] text-[#002fa7] font-mono leading-tight w-full min-w-0 md:w-0 md:min-w-full h-[132px] pele:mx-2 pele:mt-2 pele:h-[152px] pele:w-auto pele:bg-[var(--pele-folha)] pele:px-3 pele:py-1 pele:font-sans pele:text-xs overflow-hidden touch-pan-y select-none cursor-ew-resize"
     title={t('melody.drag')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
     <div className="flex items-center gap-1 text-[#8a4b00] font-bold">
       <TriangleAlert size={11} strokeWidth={2.5} className="shrink-0" aria-hidden />

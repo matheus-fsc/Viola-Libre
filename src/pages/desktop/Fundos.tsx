@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { useRelogio } from '../../hooks/useRelogio';
+import { usePeriodo } from '../../hooks/usePeriodo';
 import { useAnimacoesDesligadas } from '../../stores/useDesempenhoStore';
 import type { Tema } from '../../stores/useTemaStore';
-import { periodoDoDia } from '../../utils/periodoDoDia';
 import './fundos.css';
 
 /**
@@ -76,7 +75,7 @@ const BlissScene: React.FC = () => (
 
 /** A mesma colina, com nuvens que andam e o céu da hora que o aparelho marca. */
 const CeuDoHorario: React.FC = () => {
-  const periodo = periodoDoDia(useRelogio().getHours());
+  const periodo = usePeriodo();
   return (
     <div className="vl-ceu" data-periodo={periodo}>
       <div className="vl-ceu-estrelas" />
@@ -179,9 +178,12 @@ const CordasVivas: React.FC<{ parado?: boolean }> = ({ parado = false }) => {
   return <div className="vl-cordas"><canvas ref={telaRef} /></div>;
 };
 
+/** Atrás do quadro em xilogravura: papel liso da cor do céu da hora. */
+const PapelDeCordel: React.FC = () => <div className="vl-papel absolute inset-0" />;
+
 /** O papel de parede do tema. Preenche quem o contém; `parado` é para o fundo desfocado das abas. */
 export const FundoDoTema: React.FC<{ tema: Tema; parado?: boolean }> = ({ tema, parado = false }) => (
   <div className={`absolute inset-0 ${parado ? 'vl-fundo-parado' : ''}`}>
-    {tema === 'ceu' ? <CeuDoHorario /> : tema === 'cordas' ? <CordasVivas parado={parado} /> : <BlissScene />}
+    {tema === 'cordel' ? <PapelDeCordel /> : tema === 'ceu' ? <CeuDoHorario /> : tema === 'cordas' ? <CordasVivas parado={parado} /> : <BlissScene />}
   </div>
 );

@@ -80,7 +80,7 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
       {/* A barra some quando a folha está aberta: a folha já ocupa o alcance do polegar,
           e as duas juntas empilhariam dois níveis de controle no mesmo canto. */}
       {!folha && (
-        <div data-barra-fixa className={`fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)] pele:inset-x-0 pele:bottom-0 pele:mb-0 pele:rounded-b-none! pele:rounded-t-[22px]! pele:border-0! pele:pb-[env(safe-area-inset-bottom)] pele:overflow-hidden pele:bg-[#0d1f3f] ${rolando ? '' : 'pele:px-2'}`}>
+        <div data-barra-fixa className={`fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)] pele:inset-x-0 pele:bottom-0 pele:mb-0 pele:rounded-b-none! pele:rounded-t-[22px]! pele:border-0! pele:pb-[env(safe-area-inset-bottom)] pele:overflow-hidden pele:bg-[var(--vb)] ${rolando ? '' : 'pele:px-2'}`}>
           {rolando && timeline}
           {rolando ? (
             transporte
@@ -159,11 +159,11 @@ function Folha({ folha, aberta, onFechar, onSaiu }: {
           <span className="block w-10 h-1 bg-[#808080] rounded-full" />
         </button>
 
-        <div {...alca} className="shrink-0 winxp-gradient-blue text-white px-3 py-1.5 flex items-center justify-between select-none touch-none pele:bg-none pele:text-[#14326f] pele:pt-0">
+        <div {...alca} className="shrink-0 winxp-gradient-blue text-white px-3 py-1.5 flex items-center justify-between select-none touch-none pele:bg-none pele:text-[var(--pele-azul)] pele:pt-0">
           <span className="font-bold text-xs pele:text-lg">{folha.rotulo}</span>
           <button
             onClick={onFechar}
-            className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 text-white pele:w-10 pele:h-10 pele:rounded-full pele:border-0 pele:bg-[#14326f]/10 pele:text-[#14326f]"
+            className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 text-white pele:w-10 pele:h-10 pele:rounded-full pele:border-0 pele:bg-[var(--pele-claro)] pele:text-[var(--pele-azul)]"
             aria-label={t('comum.fechar')}
           >
             <X size={14} strokeWidth={3} aria-hidden />

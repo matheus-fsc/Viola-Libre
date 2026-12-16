@@ -50,7 +50,7 @@ export function ModoSimples({ instrumento, afinacao, onInstrumento, onAfinacao, 
     : certa ? t('afinador.afinada')
     : t(cents < 0 ? 'afinador.aperte' : 'afinador.afrouxe');
 
-  const campo = 'flex min-w-0 flex-col gap-1 text-xs font-bold text-[#33415c]';
+  const campo = 'flex min-w-0 flex-col gap-1 text-xs font-bold text-[var(--pele-apoio)]';
   const seletor = 'bevel-in min-h-11 w-full min-w-0 cursor-pointer bg-white px-2 text-sm font-normal text-black';
   return (
     <section className="bevel-out grid min-w-0 gap-4 bg-[#ece9d8] p-3 sm:p-4">
@@ -78,11 +78,11 @@ export function ModoSimples({ instrumento, afinacao, onInstrumento, onAfinacao, 
 
       <div className={`bevel-in grid min-h-[168px] content-center gap-3 p-4 text-center transition-colors motion-reduce:transition-none ${certa ? 'bg-[#dff1dc]' : 'bg-white'}`}>
         {palavra === null ? (
-          <p className="m-0 text-base leading-relaxed text-[#1b2333]">{t('afinador.escolhaCorda')}</p>
+          <p className="m-0 text-base leading-relaxed text-[var(--pele-letra)]">{t('afinador.escolhaCorda')}</p>
         ) : (
           <>
-            <p aria-live="polite" className={`m-0 text-[28px] font-bold leading-tight ${certa ? 'text-[#1c5f1e]' : 'text-[#14326f]'}`}>{palavra}</p>
-            <div aria-hidden className="relative mx-1 h-9 rounded-full bg-[#e6edfa]">
+            <p aria-live="polite" className={`m-0 text-[28px] font-bold leading-tight ${certa ? 'text-[#1c5f1e]' : 'text-[var(--pele-azul)]'}`}>{palavra}</p>
+            <div aria-hidden className="relative mx-1 h-9 rounded-full bg-[var(--pele-claro)]">
               <span className="absolute inset-y-0 left-1/2 w-[10%] -translate-x-1/2 rounded-full bg-[#b9dfb4]" />
               {cents !== null && (
                 <span
@@ -91,7 +91,7 @@ export function ModoSimples({ instrumento, afinacao, onInstrumento, onAfinacao, 
                 />
               )}
             </div>
-            <p className="m-0 min-h-5 text-sm text-[#33415c]">
+            <p className="m-0 min-h-5 text-sm text-[var(--pele-apoio)]">
               {semMicrofone ? t('afinador.microfoneParado')
                 : oitavada && cents !== null && !longe && notaAlvo !== null ? t('afinador.cordaDoPar', { nome: nomeDaCorda(alvo, notaAlvo), nota: nomeDaNota(notaAlvo) })
                 : unissono && cents === null ? t('afinador.parUnissono')
@@ -101,7 +101,7 @@ export function ModoSimples({ instrumento, afinacao, onInstrumento, onAfinacao, 
               <div className="grid grid-cols-2 gap-2">
                 {notasDa(alvo).map(nota => (
                   <button key={nota} type="button" onClick={() => onNota(alvo, nota)} aria-label={t('afinador.ouvirCorda', { nome: `${nomeDaCorda(alvo, nota)} (${nomeDaNota(nota)})` })}
-                    className="bevel-out flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border border-gray-400 bg-[#ece9d8] px-2 text-sm font-bold text-[#14326f] hover:bg-white">
+                    className="bevel-out flex min-h-11 cursor-pointer items-center justify-center gap-1.5 border border-gray-400 bg-[#ece9d8] px-2 text-sm font-bold text-[var(--pele-azul)] hover:bg-white">
                     <Volume2 size={18} aria-hidden className="shrink-0" />{nomeDaCorda(alvo, nota)} {nomeDaNota(nota)}
                     {afinadas.has(`${alvo}:${nota}`) && <Check size={18} strokeWidth={3.5} aria-hidden className="shrink-0 text-[#227524]" />}
                   </button>
@@ -142,7 +142,7 @@ export function ModoSimples({ instrumento, afinacao, onInstrumento, onAfinacao, 
                 )}
               <span className="relative rounded-full bg-[#2a170e] px-1.5 text-[13px] font-bold text-white">{strings.length - i}</span>
               {ativa && <Volume2 size={20} aria-hidden className="relative rounded-full bg-[#2a170e] p-0.5 text-[#ffd479]" />}
-              <span className={`relative flex h-11 w-11 max-w-full items-center justify-center rounded-full text-[15px] font-bold ${pronta ? 'bg-[#227524] text-white' : ativa ? 'bg-[#ffd479] text-[#2a170e]' : 'bg-white text-[#14326f]'}`}>
+              <span className={`relative flex h-11 w-11 max-w-full items-center justify-center rounded-full text-[15px] font-bold ${pronta ? 'bg-[#227524] text-white' : ativa ? 'bg-[#ffd479] text-[#2a170e]' : 'bg-white text-[var(--pele-azul)]'}`}>
                 {nomeDaNota(midi)}
                 {pronta && <Check size={16} strokeWidth={3.5} aria-hidden className="absolute -right-0.5 -top-1.5 rounded-full bg-white p-0.5 text-[#227524]" />}
               </span>

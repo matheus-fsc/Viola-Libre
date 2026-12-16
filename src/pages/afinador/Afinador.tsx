@@ -151,14 +151,14 @@ export function Afinador(props: Props) {
   const comCents = (valor: number) => `${noteWithOctave(Math.round(valor))} ${Math.round((valor - Math.round(valor)) * 100).toLocaleString(locale, { signDisplay: 'exceptZero' })}`;
 
   const abas = (
-    <div role="group" aria-label={t('afinador.modo')} className="grid grid-cols-2 gap-1 pele:rounded-[14px] pele:bg-[#0d1f3f]/70 pele:p-1">
+    <div role="group" aria-label={t('afinador.modo')} className="grid grid-cols-2 gap-1 pele:rounded-[14px] pele:bg-[var(--vp)] pele:p-1">
       {(['simples', 'avancado'] as const).map(m => (
         <button
           key={m}
           type="button"
           aria-pressed={modo === m}
           onClick={() => trocarModo(m)}
-          className={`min-h-11 cursor-pointer border border-gray-400 text-sm font-bold pele:rounded-[10px] pele:border-0 ${modo === m ? 'bg-[#316ac5] text-white pele:bg-white! pele:text-[#14326f]' : 'bg-[#ece9d8] text-black hover:bg-white pele:bg-transparent! pele:text-white'}`}
+          className={`min-h-11 cursor-pointer border border-gray-400 text-sm font-bold pele:rounded-[10px] pele:border-0 ${modo === m ? 'bg-[#316ac5] text-white pele:bg-[var(--vm)]! pele:text-[var(--vn)]' : 'bg-[#ece9d8] text-black hover:bg-white pele:bg-transparent! pele:text-[var(--vs)]'}`}
         >
           {t(`afinador.${m}`)}
         </button>
@@ -203,7 +203,7 @@ export function Afinador(props: Props) {
         <MicrophoneControl {...microphone} />
         <div className="bevel-in grid min-w-0 gap-2 bg-white p-3 text-center">
           <p className="text-xs text-gray-700">{t('afinador.toqueUmaCorda')}</p>
-          <p className="min-h-9 text-3xl font-bold tabular-nums pele:min-h-[72px] pele:text-[64px] pele:leading-[72px] pele:text-[#14326f]">{note === null ? '…' : noteWithOctave(note)}</p>
+          <p className="min-h-9 text-3xl font-bold tabular-nums pele:min-h-[72px] pele:text-[64px] pele:leading-[72px] pele:text-[var(--pele-azul)]">{note === null ? '…' : noteWithOctave(note)}</p>
           <p className="min-h-5 text-sm tabular-nums">
             {frequency !== null && t('afinador.hertz', { valor: frequency.toLocaleString(locale, { maximumFractionDigits: 2 }) })}
           </p>

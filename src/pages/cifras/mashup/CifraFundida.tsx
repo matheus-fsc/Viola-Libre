@@ -134,7 +134,7 @@ export function CifraFundida(p: Props) {
         </button>
       </div>
 
-      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashup.roteiroDica')}</p>
+      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-[var(--vs)]">{t('mashup.roteiroDica')}</p>
 
       <ol className="flex flex-col gap-2">
         {blocos.map(({ bloco, secaoA, secaoB, htmlA, htmlB }, i) => {

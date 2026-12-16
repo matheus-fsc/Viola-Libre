@@ -80,3 +80,19 @@
    refazer o desfoque a cada quadro em que uma nuvem anda. A opacidade é o que garante a
    leitura do texto branco até sobre nuvem branca ao meio-dia. */
 .vl-vidro { background: rgb(13 31 63 / 0.68); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 22px; color: #fff; }
+
+/* Início no tema Cordel: papel, tinta e contorno de carimbo no lugar do vidro. Tudo chapado.
+   As cores de cada hora ficam em pele.css. */
+.vl-papel { background: var(--vl-fundo); }
+.vl-quadro { border-bottom: 3px solid var(--vc); }
+[data-cordel] .vl-vidro { background: var(--vp); color: var(--vs); border: 2px solid var(--vc); border-radius: 6px; }
+[data-cordel] .vl-trilho { background: var(--vt); }
+[data-cordel] .vl-trilho button { color: var(--vs); }
+[data-cordel] .vl-trilho button[aria-pressed='true'] { background: var(--vm); color: var(--vn); }
+[data-cordel] form.vl-vidro > div:not(.vl-trilho) { background: #fffaf0; color: #1f1a17; box-shadow: inset 0 0 0 1.5px var(--vc); }
+[data-cordel] form.vl-vidro button[type='submit'] { background: #b5432c !important; }
+[data-cordel] .vl-icone { border: 2px solid var(--vc); color: #fff8e8; }
+[data-cordel] .vl-obras { background: transparent; border: 2px dashed var(--va); color: var(--va); }
+[data-cordel] .vl-retrato { border: 2px solid var(--vc); }
+[data-cordel] [data-inicio-telefone] { --vl-apoio: var(--va); --vl-fio: var(--vf); }
+[data-cordel]:not([data-cordel='noite']) body .rotulos-librejs { color: #1f1a17; text-shadow: none; }

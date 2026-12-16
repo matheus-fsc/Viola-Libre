@@ -61,6 +61,7 @@ import { MobileCifraBar, TransporteMobile, GrupoAjustes, LinhaAjuste, Stepper, B
 import { SeletorDeTom, GradeDeTons, SalvarTom } from './SeletorDeTom';
 import { descricaoDoTom } from '../../i18n/musica';
 import { estadoTomSalvo } from './tomSalvo';
+import { FolhaDoInstrumento } from './FolhaDoInstrumento';
 import { BarraDaLista } from './BarraDaLista';
 import { lerLista, posicaoNaLista } from '../../services/listaAberta';
 import { cifraTimingLines, formatCifraChordHtml, reflowCifraHtml } from '../../services/cifraUtils';
@@ -3119,7 +3120,7 @@ export const CifraViewer: React.FC = () => {
       )}
 
       {/* Window Header */}
-      <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm mb-2 rounded-t select-none pele:mb-0 pele:bg-none! pele:px-5 pele:pb-3 pele:pt-1">
+      <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm mb-2 rounded-t select-none pele:mb-0 pele:bg-transparent! pele:px-5 pele:pb-3 pele:pt-1">
         <div className="flex items-center gap-2 truncate">
           <FileText size={16} aria-hidden="true" className="shrink-0 pele:hidden" />
           {/* O <h1> da página. Era um <span> com o slug cru ("tocando-em-frente"):
@@ -3133,12 +3134,12 @@ export const CifraViewer: React.FC = () => {
           {/* O artista vira um chip de outra cor, com ícone de pessoa: antes era um sublinhado
               pontilhado no meio do título, e pouca gente percebia que levava ao perfil dele. */}
           <h1 className="flex items-center gap-1.5 min-w-0 font-bold text-sm pele:flex-col pele:items-start pele:gap-0">
-            <span className="truncate min-w-0 pele:max-w-full pele:text-[26px] pele:leading-[1.15] pele:whitespace-normal pele:[text-shadow:0_1px_8px_rgb(0_0_0/55%)]">{cifra.title}</span>
+            <span className="truncate min-w-0 pele:max-w-full pele:text-[var(--vs)] pele:text-[26px] pele:leading-[1.15] pele:whitespace-normal pele:[text-shadow:var(--pele-sombra)]">{cifra.title}</span>
             <span className="sr-only">, </span>
             <Link
               to={artistPath}
               title={t('cifra.verTodasDoArtista', { artista: artistName })}
-              className="inline-flex shrink-0 max-w-[55%] sm:max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105 pele:max-w-full pele:min-h-10 pele:gap-1.5 pele:border-0 pele:bg-none pele:p-0 pele:text-base pele:text-white pele:underline pele:decoration-white/50 pele:underline-offset-4 pele:shadow-none pele:[text-shadow:0_1px_6px_rgb(0_0_0/60%)]"
+              className="inline-flex shrink-0 max-w-[55%] sm:max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105 pele:max-w-full pele:min-h-10 pele:gap-1.5 pele:border-0 pele:bg-none pele:p-0 pele:text-base pele:text-[var(--vs)] pele:underline pele:decoration-current pele:underline-offset-4 pele:shadow-none pele:[text-shadow:var(--pele-sombra)]"
             >
               <UserRound size={12} strokeWidth={2.5} className="shrink-0 pele:hidden" aria-hidden />
               <span className="truncate">{artistName}</span>
@@ -3556,7 +3557,7 @@ export const CifraViewer: React.FC = () => {
         )}
 
         {/* Área de conteúdo: carousel + cifra */}
-        <div className="flex-1 flex flex-col gap-2 min-w-0 min-h-0 pele:gap-0 pele:overflow-hidden pele:rounded-[26px] pele:bg-white">
+        <div className="flex-1 flex flex-col gap-2 min-w-0 min-h-0 pele:gap-0 pele:overflow-hidden pele:rounded-[26px] pele:bg-[var(--pele-folha)]">
 
         {/* Carousel de Acordes Superior */}
         {currentChords.length > 0 && (
@@ -3570,11 +3571,11 @@ export const CifraViewer: React.FC = () => {
                 onClick={alternarFaixaDeAcordes}
                 disabled={!isMobile}
                 aria-expanded={faixaDeAcordes}
-                className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#002fa7] pele:min-h-12 pele:gap-2 pele:text-base pele:text-[#14326f]"
+                className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#002fa7] pele:min-h-12 pele:gap-2 pele:text-base pele:text-[var(--pele-azul)]"
               >
                 <Guitar size={13} strokeWidth={2.5} className="shrink-0 text-[#215dc6] pele:hidden" aria-hidden />
                 <span className="shrink-0">{t('cifra.acordesTitulo')}</span>
-                <span className="shrink-0 rounded-full bg-[#215dc6] px-1.5 text-[10px] leading-[16px] text-white tabular-nums pele:bg-transparent pele:px-0 pele:text-sm pele:font-normal pele:text-[#55617a]" title={t('cifra.acordesContagem', { n: currentChords.length })}>{currentChords.length}</span>
+                <span className="shrink-0 rounded-full bg-[#215dc6] px-1.5 text-[10px] leading-[16px] text-white tabular-nums pele:bg-transparent pele:px-0 pele:text-sm pele:font-normal pele:text-[var(--pele-apoio)]" title={t('cifra.acordesContagem', { n: currentChords.length })}>{currentChords.length}</span>
                 <span className="hidden sm:inline truncate text-[10px] font-normal text-gray-600">{currentTuning.name}</span>
                 <ChevronDown size={16} strokeWidth={2.5} className={`md:hidden shrink-0 transition-transform ${faixaDeAcordes ? 'rotate-180' : ''}`} aria-hidden />
               </button>
@@ -3611,7 +3612,7 @@ export const CifraViewer: React.FC = () => {
                 <button
                   onClick={() => setFilterPopupOpen(p => !p)}
                   aria-expanded={filterPopupOpen}
-                  className={`relative inline-flex h-[22px] pele:h-11 pele:rounded-full pele:border-0 pele:px-4 pele:gap-2 pele:text-sm items-center gap-1 border px-2 text-[10px] font-bold ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white pele:text-[#14326f]'}`}
+                  className={`relative inline-flex h-[22px] pele:h-11 pele:rounded-full pele:border-0 pele:px-4 pele:gap-2 pele:text-sm items-center gap-1 border px-2 text-[10px] font-bold ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white pele:text-[var(--pele-azul)]'}`}
                   title={t('cifra.filtrarDica')}
                 >
                   <SlidersHorizontal size={11} strokeWidth={2.5} aria-hidden />
@@ -3622,7 +3623,7 @@ export const CifraViewer: React.FC = () => {
                   <div className="fixed inset-0 z-30 pele:z-50 pele:bg-black/50" onClick={() => setFilterPopupOpen(false)} />
                 )}
                 {filterPopupOpen && (
-                  <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-xs sm:absolute sm:left-auto sm:top-full sm:right-0 sm:translate-x-0 sm:translate-y-0 sm:mt-1 sm:w-60 z-40 bg-[#ece9d8] bevel-out shadow-lg pele:z-50 pele:rounded-[22px]! pele:bg-white! pele:shadow-2xl text-xs select-none max-h-[80vh] overflow-y-auto">
+                  <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-xs sm:absolute sm:left-auto sm:top-full sm:right-0 sm:translate-x-0 sm:translate-y-0 sm:mt-1 sm:w-60 z-40 bg-[#ece9d8] bevel-out shadow-lg pele:z-50 pele:rounded-[22px]! pele:bg-[var(--pele-folha)]! pele:shadow-2xl text-xs select-none max-h-[80vh] overflow-y-auto">
                     <div className="winxp-gradient-blue text-white px-2 py-1 sm:py-0.5 flex items-center justify-between font-bold pele:px-4 pele:py-2 pele:text-base">
                       <span>{t('cifra.filtrarVariacoes')}</span>
                       <button
@@ -3816,7 +3817,7 @@ export const CifraViewer: React.FC = () => {
 
         {/* Cifra Content - Notepad Style */}
         <div ref={layoutCifraRef} className="cifra-synced-layout flex-1 min-h-0 flex gap-2">
-          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className={`relative flex-1 min-w-0 min-h-0 bevel-in ${cifraGerada ? 'cifra-gerada' : 'bg-white'} p-2 sm:p-4 pele:rounded-none! pele:border-0! pele:border-t! pele:border-[#e3e8f1]! pele:px-4 pele:py-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto`} style={{ paddingLeft: bracketPadding }}>
+          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className={`relative flex-1 min-w-0 min-h-0 bevel-in ${cifraGerada ? 'cifra-gerada' : 'bg-white'} p-2 sm:p-4 pele:rounded-none! pele:border-0! pele:border-t! pele:border-[var(--pele-risco)]! pele:px-4 pele:py-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto`} style={{ paddingLeft: bracketPadding }}>
             {/* No telefone o aviso vai para a barra: aqui ele cobria os acordes da primeira linha. */}
             {!isMobile && activeInstrumental && sectionMarker?.line === activeInstrumental.lineIndex && (
               <div className="absolute right-2 z-10 pointer-events-none" style={{ top: sectionMarker.top }}>
@@ -4100,29 +4101,38 @@ export const CifraViewer: React.FC = () => {
             {
               id: 'instrumento', tipo: 'folha', icone: <Guitar size={17} />, rotulo: t('cifra.folhaInstrumento'), rotuloCurto: t('cifra.folhaInstrumentoCurto'),
               valor: currentInst.name,
-              conteudo: (
-                <GrupoAjustes>
-                  <LinhaAjuste rotulo={t('cifra.folhaInstrumento')}>
-                    <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className="bevel-in bg-white px-2 py-1.5 text-xs outline-none cursor-pointer max-w-[150px]">
-                      {PRESET_INSTRUMENTS.map(inst => (<option key={inst.id} value={inst.id}>{inst.name}</option>))}
-                    </select>
-                  </LinhaAjuste>
-                  <LinhaAjuste rotulo={t('cifra.folhaAfinacao')} dica={currentTuning.name}>
-                    <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className="bevel-in bg-white px-2 py-1.5 text-xs outline-none cursor-pointer max-w-[150px]">
-                      {currentInst.tunings.map(tuning => (<option key={tuning.id} value={tuning.id}>{tuning.name.split(' (')[0]}</option>))}
-                    </select>
-                  </LinhaAjuste>
-                  <LinhaAjuste rotulo={t('cifra.folhaPosicaoTab')} dica={t('cifra.folhaPosicaoTabDica')}>
-                    <Stepper
-                      nome={t('cifra.folhaPosicaoTabNome')}
-                      rotuloMenos="◀" rotuloMais="▶"
-                      onMenos={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)}
-                      onMais={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)}
-                    >
-                      <span className="text-[#005500]">{TAB_POSITIONS[tabPosIdx].label}</span>
-                    </Stepper>
-                  </LinhaAjuste>
-                </GrupoAjustes>
+              conteudo: comTema ? (
+                  <FolhaDoInstrumento
+                    instrumento={currentInst}
+                    afinacaoId={selectedTuningId}
+                    onInstrumento={handleInstrumentChange}
+                    onAfinacao={setSelectedTuningId}
+                    posicao={TAB_POSITIONS[tabPosIdx].label}
+                    onPosicao={passo => setTabPosIdx(p => (p + passo + TAB_POSITIONS.length) % TAB_POSITIONS.length)}
+                  />
+                ) : (
+                  <GrupoAjustes>
+                    <LinhaAjuste rotulo={t('cifra.folhaInstrumento')}>
+                      <select value={selectedInstId} onChange={(e) => handleInstrumentChange(e.target.value)} className="bevel-in bg-white px-2 py-1.5 text-xs outline-none cursor-pointer max-w-[150px]">
+                        {PRESET_INSTRUMENTS.map(inst => (<option key={inst.id} value={inst.id}>{inst.name}</option>))}
+                      </select>
+                    </LinhaAjuste>
+                    <LinhaAjuste rotulo={t('cifra.folhaAfinacao')} dica={currentTuning.name}>
+                      <select value={selectedTuningId} onChange={(e) => setSelectedTuningId(e.target.value)} className="bevel-in bg-white px-2 py-1.5 text-xs outline-none cursor-pointer max-w-[150px]">
+                        {currentInst.tunings.map(tuning => (<option key={tuning.id} value={tuning.id}>{tuning.name.split(' (')[0]}</option>))}
+                      </select>
+                    </LinhaAjuste>
+                    <LinhaAjuste rotulo={t('cifra.folhaPosicaoTab')} dica={t('cifra.folhaPosicaoTabDica')}>
+                      <Stepper
+                        nome={t('cifra.folhaPosicaoTabNome')}
+                        rotuloMenos="◀" rotuloMais="▶"
+                        onMenos={() => setTabPosIdx(p => (p - 1 + TAB_POSITIONS.length) % TAB_POSITIONS.length)}
+                        onMais={() => setTabPosIdx(p => (p + 1) % TAB_POSITIONS.length)}
+                      >
+                        <span className="text-[#005500]">{TAB_POSITIONS[tabPosIdx].label}</span>
+                      </Stepper>
+                    </LinhaAjuste>
+                  </GrupoAjustes>
               ),
             },
             {

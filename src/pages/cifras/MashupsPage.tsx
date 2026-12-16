@@ -79,12 +79,12 @@ export function MashupsPage() {
         <Blend size={15} />
         <h1 className="text-sm font-bold pele:text-lg">{t('mashups.titulo')}</h1>
         {lista && lista.total > 1 && <span className="text-xs text-gray-700">{t('mashups.resumo', { pares: lista.total.toLocaleString(idioma) })}</span>}
-        <Link to="/cifras/mashup" className={`${BOTAO} ml-auto text-black no-underline pele:w-full pele:justify-center pele:bg-[#316ac5] pele:font-bold pele:text-white`}>
+        <Link to="/cifras/mashup" className={`${BOTAO} ml-auto text-black no-underline pele:w-full pele:justify-center pele:bg-[var(--pele-acento)] pele:font-bold pele:text-white`}>
           <Blend size={12} /> {t('mashups.montarUm')}
         </Link>
       </div>
 
-      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashups.explicacao')}</p>
+      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-[var(--vs)]">{t('mashups.explicacao')}</p>
 
       <label className="bevel-in flex min-h-8 items-center gap-1.5 bg-white px-2">
         <Search size={13} className="text-gray-500" aria-hidden />
@@ -98,21 +98,21 @@ export function MashupsPage() {
         />
       </label>
 
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[#0d1f3f]/70 pele:p-1">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[var(--vp)] pele:p-1">
         {abas.map(aba => (
           <button
             key={aba.id}
             role="tab"
             aria-selected={ordem === aba.id}
             onClick={() => setOrdem(aba.id)}
-            className={`-mb-px shrink-0 cursor-pointer border border-gray-400 px-3 py-1 text-xs pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 pele:px-1 ${ordem === aba.id ? 'border-b-white bg-white font-bold pele:text-[#14326f]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-white'}`}
+            className={`-mb-px shrink-0 cursor-pointer border border-gray-400 px-3 py-1 text-xs pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 pele:px-1 ${ordem === aba.id ? 'border-b-white bg-white font-bold pele:bg-[var(--vm)] pele:text-[var(--vn)]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-[var(--vs)]'}`}
           >
             {aba.rotulo}
           </button>
         ))}
       </div>
 
-      {lista === undefined && <p className="px-1 text-sm pele:text-white">{t('mashups.carregando')}</p>}
+      {lista === undefined && <p className="px-1 text-sm pele:text-[var(--vs)]">{t('mashups.carregando')}</p>}
       {(lista === null || (lista && lista.pares.length === 0)) && (
         <div className="bevel-in flex flex-col items-start gap-2 bg-white p-3 text-sm">
           <p>{t('mashups.vazio')}</p>
