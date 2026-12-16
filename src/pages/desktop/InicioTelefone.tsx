@@ -1,12 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronRight, Flame, Music2, Search, Sparkles } from 'lucide-react';
+import { FotoDoArtista } from '../../components/FotoDoArtista';
 import { useFotosDeArtistas } from '../../hooks/useFotosDeArtistas';
 import { useMaisBuscadas } from '../../hooks/useMaisBuscadas';
 import { useRelogio } from '../../hooks/useRelogio';
 import { useIdioma, useT } from '../../i18n';
 import { registrarEscolhaNaBusca } from '../../services/api';
-import { iniciaisDoArtista } from '../../services/artistaWiki';
+import { iniciaisDoArtista, miniaturaDaFoto } from '../../services/artistaWiki';
 import { artistasEmAlta, type ArtistaEmAlta } from '../../utils/artistasEmAlta';
 import { CORES, corDoGenero } from '../../utils/corDoGenero';
 import { useTema } from '../../stores/useTemaStore';
@@ -146,21 +147,18 @@ const Apps: React.FC<{ atalhos: Shortcut[]; cordel: boolean }> = ({ atalhos, cor
 const ArtistasEmAlta: React.FC<{ artistas: ArtistaEmAlta[] }> = ({ artistas }) => {
   const t = useT();
   const fotos = useFotosDeArtistas(artistas.map(a => a.slug));
-  const [falharam, setFalharam] = useState<string[]>([]);
-  const temFoto = artistas.some(a => fotos[a.slug] && !falharam.includes(a.slug));
+  const temFoto = artistas.some(a => fotos[a.slug]);
   return (
     <>
       <ul className="grid grid-cols-4 gap-y-3 pt-1 pb-2.5">
         {artistas.map(a => {
-          const foto = falharam.includes(a.slug) ? undefined : fotos[a.slug];
+          const foto = fotos[a.slug];
           return (
             <li key={a.slug} className="min-w-0">
               <Link to={`/cifras/${a.slug}`} className="group flex flex-col items-center gap-1.5 text-center">
                 <span style={chapado(corDoGenero(null, a.slug))} aria-hidden
-                  className="vl-retrato text-white w-16 h-16 rounded-full overflow-hidden flex items-center justify-center text-xl font-bold transition-transform group-active:scale-90">
-                  {foto
-                    ? <img src={foto.url} alt="" width={64} height={64} decoding="async" onError={() => setFalharam(prev => [...prev, a.slug])} className="w-full h-full object-cover object-top" />
-                    : iniciaisDoArtista(a.nome)}
+                  className="vl-retrato text-white w-16 h-16 rounded-full overflow-hidden flex text-xl font-bold transition-transform group-active:scale-90">
+                  <FotoDoArtista src={foto && miniaturaDaFoto(foto.url)} className="h-full w-full">{iniciaisDoArtista(a.nome)}</FotoDoArtista>
                 </span>
                 <span className="w-full px-0.5 text-xs font-semibold leading-tight line-clamp-2">{a.nome}</span>
               </Link>
