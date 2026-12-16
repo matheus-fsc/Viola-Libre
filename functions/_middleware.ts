@@ -46,7 +46,7 @@ import { consultar, type Consulta } from '../src/utils/consultaServidor';
  * Só o que a middleware usa do contexto do Pages Functions.
  *
  * Declarado à mão para não trazer `@cloudflare/workers-types` só por causa de
- * poucos campos — e para este arquivo continuar passando no `eslint .` sem
+ * poucos campos, e para este arquivo continuar passando no `eslint .` sem
  * configuração extra.
  */
 interface ContextoPages {
