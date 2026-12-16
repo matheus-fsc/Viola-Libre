@@ -1,3 +1,4 @@
+import { sessaoDoMicrofone, sessaoParaTocar } from '../engine/sessaoDeAudio';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { detectPitch } from '../engine/pitchDetect';
 import { useLatest } from './useLatest';
@@ -23,6 +24,7 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
     window.clearInterval(capture?.timer);
     capture?.stream?.getTracks().forEach(track => track.stop());
     if (capture?.context) void capture.context.close().catch(() => {});
+    if (capture) sessaoDoMicrofone(false);
   }, []);
 
   const releaseReference = useCallback(() => {
@@ -62,6 +64,7 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
     active.current = capture;
     setStatus('requesting');
     try {
+      sessaoDoMicrofone(true);
       const context = new AudioContext();
       capture.context = context;
       const resumed = context.resume().then(() => true, () => false);
@@ -118,6 +121,7 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
     const frequencies = typeof frequency === 'number' ? [frequency] : frequency;
     if (!frequencies.length) return;
     try {
+      sessaoParaTocar();
       const context = new AudioContext();
       referenceContext.current = context;
       const gain = context.createGain();
