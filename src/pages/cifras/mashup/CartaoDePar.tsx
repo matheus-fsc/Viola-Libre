@@ -19,11 +19,11 @@ function Metade({ musica, lado }: { musica: MusicaDoPar; lado: 'a' | 'b' }) {
   const cor = COR_DA_MUSICA[lado];
   return (
     <span
-      className={`flex min-w-0 flex-col justify-center gap-0.5 px-2 py-1.5 ${lado === 'a' ? 'items-end border-l-4 pr-8 text-right' : 'items-start border-r-4 pl-8 text-left'}`}
+      className={`flex min-w-0 flex-col justify-center gap-0.5 px-2 py-1.5 pele:py-4 ${lado === 'a' ? 'items-end border-l-4 pr-8 text-right' : 'items-start border-r-4 pl-8 text-left'}`}
       style={{ borderColor: cor, background: lado === 'a' ? '#f1f4fb' : '#f0f7f2' }}
     >
       <strong className="line-clamp-2 text-sm leading-tight break-words" style={{ color: cor }}>{musica.titulo}</strong>
-      <span className="line-clamp-1 text-[11px] leading-tight text-gray-600">{musica.artista}</span>
+      <span className="line-clamp-1 text-[11px] pele:text-[13px] leading-tight text-gray-600">{musica.artista}</span>
     </span>
   );
 }

@@ -11,7 +11,7 @@ export function MicrophoneControl({ status, start, stop }: Props) {
       <button
         type="button"
         onClick={active ? stop : start}
-        className="bevel-out min-h-9 border border-gray-400 bg-[#ece9d8] px-3 py-1 text-xs font-bold hover:bg-white"
+        className="bevel-out min-h-9 border border-gray-400 bg-[#ece9d8] px-3 py-1 text-xs font-bold hover:bg-white pele:min-h-12 pele:w-full pele:bg-[#316ac5]! pele:text-base pele:text-white"
       >
         {t(active ? 'microfone.pausar' : 'microfone.ativar')}
       </button>

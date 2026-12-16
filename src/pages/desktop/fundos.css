@@ -1,0 +1,82 @@
+/* Papéis de parede dos temas. Tudo o que se move usa só `transform`, que o aparelho anima
+   sem redesenhar a página. Reduzir movimento e modo desempenho param tudo (index.css). */
+
+.vl-ceu {
+  --ceu-alto: #1f5fc4; --ceu-meio: #6aa8ec; --ceu-baixo: #cfe6fa;
+  --colina-perto: #4f9a2b; --colina-meio: #74b436; --colina-longe: #a6cf6a;
+  --nuvem: rgb(255 255 255 / 0.85);
+  position: absolute; inset: 0; overflow: hidden;
+  background: linear-gradient(var(--ceu-alto), var(--ceu-meio) 55%, var(--ceu-baixo) 88%);
+}
+.vl-ceu[data-periodo='manha'] {
+  --ceu-alto: #3d5fa8; --ceu-meio: #f0a987; --ceu-baixo: #ffe0b0;
+  --colina-perto: #3f7a3a; --colina-meio: #6b9a48; --colina-longe: #b5b777;
+  --nuvem: rgb(255 240 230 / 0.8);
+}
+.vl-ceu[data-periodo='tarde'] {
+  --ceu-alto: #3b2a63; --ceu-meio: #c6507a; --ceu-baixo: #ffb060;
+  --colina-perto: #2f4f2b; --colina-meio: #4e6a30; --colina-longe: #8a7440;
+  --nuvem: rgb(255 211 192 / 0.65);
+}
+.vl-ceu[data-periodo='noite'] {
+  --ceu-alto: #050b1f; --ceu-meio: #102350; --ceu-baixo: #25407a;
+  --colina-perto: #0c2417; --colina-meio: #123322; --colina-longe: #1b4433;
+  --nuvem: rgb(143 163 204 / 0.25);
+}
+
+.vl-ceu-colinas { position: absolute; left: 0; bottom: 0; width: 100%; height: 36%; }
+
+.vl-ceu-astro {
+  --astro: 255 246 207;
+  position: absolute; right: 9%; top: 7%; width: 74px; height: 74px; border-radius: 50%;
+  background: rgb(var(--astro)); box-shadow: 0 0 60px 24px rgb(var(--astro) / 0.5);
+}
+.vl-ceu[data-periodo='manha'] .vl-ceu-astro { --astro: 255 227 163; left: 12%; right: auto; top: 56%; }
+.vl-ceu[data-periodo='tarde'] .vl-ceu-astro { --astro: 255 193 107; right: 14%; top: 60%; }
+.vl-ceu[data-periodo='noite'] .vl-ceu-astro { --astro: 225 232 255; scale: 0.72; }
+/* No telefone os painéis cobrem o astro, e um disco nítido apareceria recortado atrás do
+   vidro: ali ele é só um clarão. */
+@media (max-width: 767px) {
+  .vl-ceu-astro { width: 220px; height: 220px; margin: -73px; box-shadow: none;
+    background: radial-gradient(closest-side, rgb(var(--astro) / 0.75), rgb(var(--astro) / 0)); }
+}
+
+.vl-ceu-estrelas { display: none; position: absolute; inset: 0 0 35%; background-size: 200px 220px;
+  background-image:
+    radial-gradient(1.4px 1.4px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 110px, #fff, transparent),
+    radial-gradient(1.6px 1.6px at 150px 60px, #fff, transparent), radial-gradient(1px 1px at 60px 170px, #fff, transparent),
+    radial-gradient(1.2px 1.2px at 180px 190px, #fff, transparent);
+}
+.vl-ceu[data-periodo='noite'] .vl-ceu-estrelas { display: block; }
+
+/* O `left` é onde a nuvem descansa quando a animação está desligada. */
+.vl-ceu-nuvem { position: absolute; width: 130px; height: 36px; border-radius: 40px; background: var(--nuvem);
+  filter: blur(7px); animation: vl-nuvem linear infinite; }
+.vl-ceu-nuvem::before { content: ''; position: absolute; left: 28px; top: -22px; width: 62px; height: 50px; border-radius: 50%; background: inherit; }
+@keyframes vl-nuvem {
+  from { transform: translateX(calc(-100vw - 160px)); }
+  to { transform: translateX(calc(100vw + 160px)); }
+}
+.vl-fundo-parado .vl-ceu-nuvem { animation: none; }
+
+.vl-cordas {
+  position: absolute; inset: 0; overflow: hidden; background-color: #0a1430;
+  background-image:
+    radial-gradient(90% 50% at 15% 10%, #2b62c4, transparent), radial-gradient(90% 50% at 95% 60%, #7b3fa8, transparent),
+    radial-gradient(90% 40% at 20% 100%, #0b7480, transparent);
+}
+.vl-cordas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* O link de licença do JavaScript mora fora do React, depois da página. Aqui ele ficava atrás do
+   papel de parede: um vão vazio no fim da tela. */
+@media (max-width: 767px) {
+  body:has([data-inicio-telefone]) .rotulos-librejs {
+    z-index: 11; padding: 0 0 12px !important; opacity: 1 !important; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.9);
+  }
+  body:has([data-inicio-telefone]) #root > div { min-height: calc(100svh - 32px); padding-bottom: 0 !important; }
+}
+
+/* Vidro do telefone: escuro e SEM `backdrop-filter`. Desfocar o que passa atrás obrigaria a
+   refazer o desfoque a cada quadro em que uma nuvem anda. A opacidade é o que garante a
+   leitura do texto branco até sobre nuvem branca ao meio-dia. */
+.vl-vidro { background: rgb(13 31 63 / 0.68); border: 1px solid rgb(255 255 255 / 0.18); border-radius: 22px; color: #fff; }
