@@ -5,6 +5,7 @@
  */
 import { useRef, useState, type ReactNode } from 'react';
 import { ArrowLeftRight, CircleCheck, Flag, Hand, Minus, Pause, Plus, RotateCcw, RotateCw, Settings, SkipBack, X } from 'lucide-react';
+import { Desdobra } from '../../components/Desdobra';
 import { useToqueFora } from '../../hooks/useToqueFora';
 import { useT } from '../../i18n';
 import type { TransporteProps } from './MobileCifraBar';
@@ -65,7 +66,7 @@ export function TransporteTema(p: Props) {
 
   return (
     <div ref={raiz} className="flex flex-col text-white">
-      {painel && (
+      <Desdobra>{painel && (
         <section aria-label={t(painel === 'velocidade' ? 'cifra.velocidadeRolagem' : 'cifra.barraAjustes')}
           className="mx-2 mt-2 max-h-[46vh] overflow-y-auto rounded-[18px] bg-white px-4 py-2 text-[var(--pele-letra)]">
           <div className="flex items-center justify-between gap-2">
@@ -113,7 +114,7 @@ export function TransporteTema(p: Props) {
             </div>
           )}
         </section>
-      )}
+      )}</Desdobra>
 
       <div className="px-4 pt-2.5">
         {onde && <p role="status" className="m-0 mb-1 truncate text-center text-[13px] font-bold text-[#ffd479]">{onde}</p>}

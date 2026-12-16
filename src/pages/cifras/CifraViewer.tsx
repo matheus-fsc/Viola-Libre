@@ -6,6 +6,7 @@ import { usePainelColante } from '../../hooks/usePainelColante';
 import { useLarguraMinima } from '../../hooks/useLarguraMinima';
 import { useInterfaceStore, type PosicaoPainel } from '../../stores/useInterfaceStore';
 import { SyncedMelody } from './SyncedMelody';
+import { Desdobra } from '../../components/Desdobra';
 import { MelodiaMenu } from './MelodiaMenu';
 import { SeloGerado } from './SeloGerado';
 import { BotaoTreinar, type EstadoTreino, type Ferramenta, CampoPainel, CartaoTarefa, ListaTarefas, PainelTarefa, PassoPainel, RotuloPainel } from './PainelFerramentas';
@@ -2611,7 +2612,7 @@ export const CifraViewer: React.FC = () => {
   const videoEncaixado = !isMobile && videoFixo && colunaDireitaCabe && showVideo && !!sourceVideoUrl;
   const conteudoPlayer = (
     <>
-      {melodyDock}
+      <Desdobra>{melodyDock}</Desdobra>
       {autoScroll && lineMode && totalTime > 0 && (
         <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
           label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
@@ -4026,7 +4027,7 @@ export const CifraViewer: React.FC = () => {
           rolando={autoScroll}
           timeline={autoScroll && lineMode && totalTime > 0 ? (<>
             {!comTema && instrumentalIndicator(true)}
-            {melodyDock}
+            <Desdobra>{melodyDock}</Desdobra>
             {!comTema && linhaDeSecoes}
           </>
           ) : null}
