@@ -156,6 +156,20 @@ export const en: Dicionario = {
     },
   },
 
+  falha: {
+    demorando: 'This is taking longer than usual. Still trying.',
+    semInternet: 'You seem to be offline. Once the connection is back, we will try again on our own.',
+    semResposta: 'The server did not answer in time. It may be a problem on our side or your connection. Try again in a moment.',
+    limite: 'Too many requests in a short time. Wait a minute and try again.',
+    servidor: 'The server answered with an error. The problem is ours, not your internet. Try again in a moment.',
+    lista: 'Could not load the list right now',
+    busca: 'Could not search right now',
+    enterTenta: 'Press Enter to try the full search.',
+    artista: 'Could not load the songs by this artist',
+    cifraInexistente: 'The address may be wrong, or the chart left the collection.',
+    buscarMusica: 'Search for this song',
+  },
+
   manutencao: {
     titulo: 'Quick maintenance.',
     texto: 'The server is running its daily backup and will be back in a few minutes.',
@@ -285,7 +299,6 @@ export const en: Dicionario = {
     buscarMusicaAria: 'Search by song name',
     buscarArtistaPlaceholder: 'Search by artist name...',
     buscarMusicaPlaceholder: 'Search by song name (2 letters minimum)...',
-    erroDeRede: 'The search could not run just now. Check the connection and try again.',
     tentarDeNovo: 'Try again',
     carregandoArtistas: 'Loading artists...',
     carregandoMaisArtistas: 'Loading more artists...',
@@ -417,7 +430,7 @@ export const en: Dicionario = {
     loop: 'Loop',
     carregando: 'Loading the chart...',
     naoEncontrada: 'Chart not found',
-    falhaAoCarregar: 'Could not load the chart right now. Try again in a moment.',
+    falhaAoCarregar: 'Could not load the chart right now',
     verArtista: 'Artist profile',
     verTodasDoArtista: 'See every chart by {artista}',
     todasAsMusicasDe: 'All songs by {artista}',
@@ -837,7 +850,6 @@ export const en: Dicionario = {
   grafo: {
     seoTitle: 'Harmonic graph of {musica}',
     seoDescription: 'The chord moves of {musica} drawn as a network over the circle of fifths.',
-    erroCarregar: 'This chart could not be loaded.',
     montando: 'Building the graph…',
     voltarACifra: 'Back to the chart',
     tomLabel: 'Key',
@@ -1503,7 +1515,6 @@ export const en: Dicionario = {
 
   impressao: {
     carregando: 'Loading the chart…',
-    erro: 'This chart could not be loaded for printing.',
     voltarACifra: '← Back to the chart',
     voltar: 'Back',
     voltarDica: 'Back to the chart',

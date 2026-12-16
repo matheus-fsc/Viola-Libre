@@ -6,6 +6,9 @@ import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useL
 import { getArtistsByGenre, getGeneros, type Artist } from '../../services/api';
 import { corDoGenero, semAcento } from '../../utils/corDoGenero';
 import { agruparGeneros, generosParecidos } from '../../utils/familiasDeGenero';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import { CartaoArtista } from './CartaoArtista';
 import { Cordas } from './Cordas';
 
@@ -14,18 +17,22 @@ const enderecoDoGenero = (genero: string) => `/cifras?modo=generos&genero=${enco
 /** Carrega uma vez por `tentativa`; `null` é "ainda não chegou". */
 function useCarga<T>(buscar: () => Promise<T[]>) {
   const [itens, setItens] = useState<T[] | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const [falha, setFalha] = useState<Exclude<TipoDeFalha, 'inexistente'> | null>(null);
   const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     buscar()
-      .then(dados => { if (vivo) { setItens(Array.isArray(dados) ? dados : []); setFalhou(false); } })
-      .catch(() => { if (vivo) setFalhou(true); });
+      .then(dados => { if (vivo) { setItens(Array.isArray(dados) ? dados : []); setFalha(null); } })
+      .catch(err => {
+        if (!vivo) return;
+        const tipo = tipoDeFalha(err);
+        setFalha(tipo === 'inexistente' ? 'servidor' : tipo);
+      });
     return () => { vivo = false; };
     // `buscar` é fixo pela vida do componente: quem troca de gênero remonta pela `key`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tentativa]);
-  return { itens, falhou, repetir: () => { setFalhou(false); setTentativa(n => n + 1); } };
+  return { itens, falha, repetir: () => { setFalha(null); setTentativa(n => n + 1); } };
 }
 
 function CampoBusca({ rotulo, valor, onMudar }: { rotulo: string; valor: string; onMudar: (v: string) => void }) {
@@ -44,27 +51,15 @@ function CampoBusca({ rotulo, valor, onMudar }: { rotulo: string; valor: string;
   );
 }
 
-function Falha({ onRepetir }: { onRepetir: () => void }) {
-  const t = useT();
-  return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-[4px] bg-[#ffe9c9] p-3 text-sm">
-      <span className="font-bold text-[#a32900]">{t('explorador.erroDeRede')}</span>
-      <button type="button" onClick={onRepetir} className="min-h-[36px] cursor-pointer rounded-[4px] bg-[#316ac5] px-3 font-bold text-white">
-        {t('explorador.tentarDeNovo')}
-      </button>
-    </div>
-  );
-}
-
 /** Todos os gêneros, por família. */
 function GradeDeGeneros() {
   const t = useT();
-  const { itens, falhou, repetir } = useCarga(getGeneros);
+  const { itens, falha, repetir } = useCarga(getGeneros);
   const [busca, setBusca] = useState('');
   useListScrollRestoration(itens?.length ?? 0, itens !== null);
 
-  if (falhou) return <Falha onRepetir={repetir} />;
-  if (!itens) return <p className="py-8 text-center text-sm text-gray-600 vidro:text-[var(--va)]">{t('explorador.carregandoGeneros')}</p>;
+  if (falha) return <FalhaAoCarregar tipo={falha} titulo={t('falha.lista')} onRepetir={repetir} />;
+  if (!itens) return <Carregando texto={t('explorador.carregandoGeneros')} className="py-8 text-sm text-gray-600 vidro:text-[var(--va)]" />;
   if (itens.length === 0) return <p className="py-8 text-center text-sm text-gray-600 vidro:text-[var(--va)]">{t('explorador.nenhumGenero')}</p>;
 
   const termo = semAcento(busca.trim());
@@ -103,7 +98,7 @@ function GradeDeGeneros() {
 /** Os artistas de um gênero. */
 function ArtistasDoGenero({ genero }: { genero: string }) {
   const t = useT();
-  const { itens, falhou, repetir } = useCarga<Artist>(() => getArtistsByGenre(genero));
+  const { itens, falha, repetir } = useCarga<Artist>(() => getArtistsByGenre(genero));
   const { itens: generos } = useCarga(getGeneros);
   const [busca, setBusca] = useState('');
   const cor = corDoGenero(genero);
@@ -138,8 +133,8 @@ function ArtistasDoGenero({ genero }: { genero: string }) {
         </div>
       </section>
 
-      {falhou && <Falha onRepetir={repetir} />}
-      {!falhou && !itens && <p className="py-8 text-center text-sm text-gray-600 vidro:text-[var(--va)]">{t('explorador.carregandoArtistasDe', { genero })}</p>}
+      {falha && <FalhaAoCarregar tipo={falha} titulo={t('falha.lista')} onRepetir={repetir} />}
+      {!falha && !itens && <Carregando texto={t('explorador.carregandoArtistasDe', { genero })} className="py-8 text-sm text-gray-600 vidro:text-[var(--va)]" />}
       {itens && itens.length > 12 && (
         <CampoBusca rotulo={t('explorador.buscarArtistaPlaceholder')} valor={busca} onMudar={setBusca} />
       )}
