@@ -3,8 +3,9 @@ import { useVisualizationStore } from '../../stores/useVisualizationStore';
 import type { Tuning, Voicing } from '../../engine/types';
 
 const LARGURA = 116;
-const GRADE = 84;
-const ESQUERDA = (LARGURA - GRADE) / 2;
+const GRADE = 80;
+/** Folga maior à esquerda: ali cabe o número da casa, até com dois dígitos e um dedo na primeira corda. */
+const ESQUERDA = 27;
 const TOPO = 17;
 const ALTURA_GRADE = 88;
 const ALTURA = TOPO + ALTURA_GRADE + 4;
@@ -37,7 +38,7 @@ export function DiagramaDaFaixa({ voicing, tuning }: { voicing: Voicing; tuning:
     && i >= Math.min(barre.startString, barre.endString) && i <= Math.max(barre.startString, barre.endString);
 
   return (
-    <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} width={LARGURA} height={ALTURA} aria-hidden="true">
+    <svg viewBox={`0 0 ${LARGURA} ${ALTURA}`} width={LARGURA} height={ALTURA} overflow="visible" aria-hidden="true">
       {Array.from({ length: casas }, (_, k) => (
         <line key={k} x1={ESQUERDA} x2={ESQUERDA + GRADE} y1={TOPO + (k + 1) * casa} y2={TOPO + (k + 1) * casa} stroke={LINHA} strokeWidth={1} />
       ))}
@@ -48,7 +49,7 @@ export function DiagramaDaFaixa({ voicing, tuning }: { voicing: Voicing; tuning:
         ? <line x1={ESQUERDA} x2={ESQUERDA + GRADE} y1={TOPO} y2={TOPO} stroke={TINTA} strokeWidth={3.5} strokeLinecap="round" />
         : <>
             <line x1={ESQUERDA} x2={ESQUERDA + GRADE} y1={TOPO} y2={TOPO} stroke={LINHA} strokeWidth={1.2} />
-            <text x={ESQUERDA - raio - 1.5} y={TOPO + casa / 2} textAnchor="end" dominantBaseline="central" fontSize={primeira > 9 ? 9 : 12} fontWeight="bold" fill={TINTA}>{primeira}</text>
+            <text x={ESQUERDA - raio - 1.5} y={TOPO + casa / 2} textAnchor="end" dominantBaseline="central" fontSize={12} fontWeight="bold" fill={TINTA}>{primeira}</text>
           </>}
       {frets.map((fret, i) => {
         if (fret > 0) return null;
