@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, FolderOpen, Layers, Search } from 'lucide-react';
 import { getArtistaWiki, getSongs, getCifra, type Song } from '../../services/api';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import type { ArtistaWiki } from '../../services/artistaWiki';
 import { prettifySlug } from '../../services/cifraFavorites';
 import { useArtistSongFilter, type ArtistSongTab } from '../../hooks/useArtistSongFilter';
@@ -42,6 +45,8 @@ export const SongList: React.FC = () => {
   const { artistSlug } = useParams<{ artistSlug: string }>();
   const [songs, setSongs] = useState<Song[]>([]);
   const [loading, setLoading] = useState(true);
+  const [falha, setFalha] = useState<TipoDeFalha | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const navigate = useNavigate();
   const vidro = useTelefoneDeVidro();
   const cordel = useTema() === 'cordel';
@@ -78,15 +83,24 @@ export const SongList: React.FC = () => {
 
   useEffect(() => {
     if (artistSlug) {
+      let vivo = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setLoading(true);
+      setFalha(null);
       getSongs(artistSlug).then((data) => {
+        if (!vivo) return;
         setSongs(Array.isArray(data) ? data : []);
         setLoading(false);
-      }).catch(() => {
+      }).catch(err => {
+        if (!vivo) return;
         setSongs([]);
+        // Rede caída não é "artista sem cifras": era isso que a tela dizia.
+        setFalha(tipoDeFalha(err));
         setLoading(false);
       });
+      return () => { vivo = false; };
     }
-  }, [artistSlug]);
+  }, [artistSlug, tentativa]);
 
   // Nome com acento, gênero e wiki são enriquecimento: chegam depois, e se falharem a lista
   // fica igual. O nome vem da primeira cifra, que o prefetch abaixo já ia buscar: a busca de
@@ -211,8 +225,10 @@ export const SongList: React.FC = () => {
 
       <div className="flex-1 bevel-in bg-white overflow-y-auto flex flex-col retro-scrollbar vidro:rounded-[22px] vidro:border vidro:border-[var(--vc)] vidro:bg-[var(--vp)] vidro:text-[var(--vs)] vidro:overflow-hidden">
         {loading ? (
-          <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[var(--va)]">
-            {t('lista.carregandoMusicas')}
+          <Carregando texto={t('lista.carregandoMusicas')} className="h-full min-h-[40vh] p-4 text-sm text-gray-600 vidro:text-[var(--va)]" />
+        ) : falha && falha !== 'inexistente' ? (
+          <div className="p-4">
+            <FalhaAoCarregar tipo={falha} titulo={`${t('falha.artista')}: ${artistName}`} onRepetir={() => setTentativa(n => n + 1)} />
           </div>
         ) : (
           <div

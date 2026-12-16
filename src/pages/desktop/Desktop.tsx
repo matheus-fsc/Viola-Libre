@@ -31,7 +31,7 @@ import { InicioTelefone } from './InicioTelefone';
  */
 const SearchWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
   const t = useT();
-  const { q, setQ, modo, setModo, sugestoes, carregando, buscadas, mostrarBuscadas, submit, foco } = useBuscaInicial();
+  const { q, setQ, modo, setModo, sugestoes, carregando, falhou, buscadas, mostrarBuscadas, submit, foco } = useBuscaInicial();
 
   const tab = (value: 'artistas' | 'musicas', label: string) => (
     <button
@@ -112,8 +112,11 @@ const SearchWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
         {carregando && sugestoes.length === 0 && (
           <p className="px-2 py-1.5 text-xs text-gray-500 italic">{t('comum.buscando')}</p>
         )}
+        {falhou && !carregando && (
+          <p role="status" className="px-2 py-1.5 text-xs text-[#a32900]">{t('falha.busca')}. {t('falha.enterTenta')}</p>
+        )}
         {/* Busca sem resultado: a música pode não estar no acervo, mas existir no YouTube. */}
-        {modo === 'musicas' && !carregando && q.trim().length >= 2 && sugestoes.length === 0 && (
+        {modo === 'musicas' && !carregando && !falhou && q.trim().length >= 2 && sugestoes.length === 0 && (
           <Link to={`/cifras/gerar?q=${encodeURIComponent(q.trim())}`}
                 className="bevel-out bg-[#ffffe1] px-2 py-1.5 text-xs flex items-center gap-1 hover:bg-white text-inherit no-underline">
             <Sparkles size={12} className="shrink-0 text-[#0058e6]" />
@@ -195,13 +198,13 @@ const GerarWindow: React.FC<{ className?: string }> = ({ className = '' }) => {
 
 const EmAltaPanel: React.FC<{ className?: string }> = ({ className = '' }) => {
   const [mode, setMode] = useState<TopMode>('vistas');
-  const { songs, hasAny } = useTopSongs(mode);
+  const { songs, hasAny, falhou, tentar } = useTopSongs(mode);
   // A aba só existe quando há o que mostrar: nas primeiras semanas do contador a lista
   // vem vazia, e uma aba que abre em branco parece defeito.
   const temBuscadas = useMaisBuscadas().length > 0;
   const t = useT();
 
-  if (!hasAny) return null;
+  if (!hasAny && !falhou) return null;
 
   const tab = (value: TopMode, label: string, icon: React.ReactNode) => (
     <button
@@ -248,7 +251,14 @@ const EmAltaPanel: React.FC<{ className?: string }> = ({ className = '' }) => {
           </li>
         ))}
         {songs.length === 0 && (
-          <li className="px-2 py-3 text-xs text-gray-500">{t('comum.carregando')}</li>
+          <li role="status" className="flex flex-wrap items-center gap-2 px-2 py-3 text-xs text-gray-700">
+            {falhou ? (
+              <>
+                {t('desktop.emAltaFalhou')}
+                <button type="button" onClick={tentar} className="bevel-out cursor-pointer bg-[#316ac5] px-3 py-1.5 font-bold text-white">{t('explorador.tentarDeNovo')}</button>
+              </>
+            ) : t('comum.carregando')}
+          </li>
         )}
       </ol>
     </section>
