@@ -1,3 +1,5 @@
+import { cifraSeo } from '../../utils/seoRoutes';
+import { naoExiste } from '../../services/falhaDeRede';
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
 import { usePainelColante } from '../../hooks/usePainelColante';
@@ -243,6 +245,8 @@ export const CifraViewer: React.FC = () => {
   const { artistSlug, '*': songSlug } = useParams<{ artistSlug: string; '*': string }>();
   const [cifra, setCifra] = useState<CifraDetail | null>(null);
   const [loading, setLoading] = useState(true);
+  /** A API disse 404. Falha de rede ou limitador não conta: ver `falhaDeRede.ts`. */
+  const [inexistente, setInexistente] = useState(false);
   const [isFavoriting, setIsFavoriting] = useState(false);
   const navigate = useNavigate();
 
@@ -604,6 +608,7 @@ export const CifraViewer: React.FC = () => {
     if (artistSlug && songSlug) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(true);
+      setInexistente(false);
       setTransposeOffset(0);
       getCifra(artistSlug, songSlug).then((data) => {
         setCifra(data);
@@ -618,6 +623,7 @@ export const CifraViewer: React.FC = () => {
         incrementView(artistSlug, songSlug).catch(console.error);
       }).catch(err => {
         console.error(err);
+        setInexistente(naoExiste(err));
         setLoading(false);
       });
     }
@@ -2504,18 +2510,19 @@ export const CifraViewer: React.FC = () => {
 
   useSeo(
     cifra
-      ? {
-          title: `${cifra.title} — ${artistName} (Cifra)`,
-          description: `Cifra de ${cifra.title}, de ${artistName}, com os acordes desenhados no braço da viola caipira, violão e cavaquinho. Troque o tom e veja as variações de cada acorde.`,
-          path: cifraPath,
-        }
+      ? cifraSeo(cifra.title, artistName, cifraPath)
       : loading
         ? // Enquanto carrega não se escreve nada: gravar um título provisório deixaria
           // "Carregando…" como o título indexado se o rastreador tirasse a foto naquele
           // instante.
           null
+        : !inexistente
+          ? // A API falhou, mas não disse que a cifra não existe. Sem `noindex`, que
+              // tiraria do índice uma página boa, e com a canônica própria, senão ela
+              // ficaria com a da home que vem do `index.html`.
+            cifraSeo(prettifySlug(songSlug ?? ''), artistName, cifraPath)
         : {
-            // Acabou de carregar e não veio cifra: esta URL não existe. A rota é um
+            // A API respondeu 404: esta URL não existe. A rota é um
             // catch-all (`/cifras/:artistSlug/*`) e o Pages serve `index.html` com 200
             // para qualquer caminho, então o servidor NÃO tem como devolver 404 aqui —
             // o Google vê uma página bem-sucedida e a classifica como erro soft 404.
@@ -2586,7 +2593,7 @@ export const CifraViewer: React.FC = () => {
   if (!cifra) {
     return (
       <div className="flex flex-col items-center justify-center h-full bg-[var(--color-winxp-bg)]">
-        <h2 className="text-lg font-bold mb-2">{t('cifra.naoEncontrada')}</h2>
+        <h2 className="text-lg font-bold mb-2">{t(inexistente ? 'cifra.naoEncontrada' : 'cifra.falhaAoCarregar')}</h2>
         <button 
           onClick={() => navigate(-1)} 
           className="bevel-out bg-[var(--color-winxp-panel)] px-4 py-1 text-sm font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
