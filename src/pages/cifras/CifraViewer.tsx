@@ -38,6 +38,9 @@ import { useNotationStore } from '../../stores/useNotationStore';
 import { PRESET_INSTRUMENTS } from '../../engine/tunings';
 import { AudioEngine } from '../../engine/AudioEngine';
 import { FretboardDiagram } from '../../components/FretboardDiagram';
+import { AcordeMini, PainelDoAcorde } from './FaixaDeAcordes';
+import { TransporteTema } from './TransporteTema';
+import { useTelefoneDeVidro } from '../../stores/useTemaStore';
 import { ChordHoverCard, type ChordAnchor } from '../../components/ChordHoverCard';
 import { ChordEditorModal } from '../../components/ChordEditorModal';
 import { TabTransposerBlock } from '../../components/TabTransposerBlock';
@@ -116,6 +119,9 @@ import {
   VOICING_ORDER_MODES,
   type VoicingOrderMode,
 } from '../../services/voicingOrder';
+
+/** Faixa de diagramas recolhida no telefone. */
+const CHAVE_FAIXA_DE_ACORDES = 'viola_faixa_de_acordes';
 
 
 interface VoicingFilter {
@@ -304,6 +310,9 @@ export const CifraViewer: React.FC = () => {
   const [posicaoPadrao] = useState<PosicaoPainel>(() => getIsMobile() ? 'top' : 'left');
   const panelPosition = posicaoGuardada ?? posicaoPadrao;
   const isMobile = useIsMobile();
+  const comTema = useTelefoneDeVidro();
+  /** Acorde aberto na faixa do telefone com tema. */
+  const [acordeAberto, setAcordeAberto] = useState<string | null>(null);
   /** Folha aberta na barra do mobile (ver MobileCifraBar). */
   const [folhaAberta, setFolhaAberta] = useState<string | null>(null);
   const [tomPickerOpen, setTomPickerOpen] = useState(false);
@@ -374,6 +383,16 @@ export const CifraViewer: React.FC = () => {
   const [autoScroll, setAutoScroll] = useState(false);
   const showSyncedChords = useInterfaceStore(s => s.acordesSincronizados);
   const setAcordesSincronizados = useInterfaceStore(s => s.setAcordesSincronizados);
+  // No telefone os diagramas tomam um terço da tela; quem já sabe os acordes recolhe e fica assim.
+  const [faixaGuardada, setFaixaGuardada] = useState(() => {
+    try { return localStorage.getItem(CHAVE_FAIXA_DE_ACORDES) !== '0'; } catch { return true; }
+  });
+  const faixaDeAcordes = !isMobile || faixaGuardada;
+  const alternarFaixaDeAcordes = () => {
+    const aberta = !faixaGuardada;
+    setFaixaGuardada(aberta);
+    try { localStorage.setItem(CHAVE_FAIXA_DE_ACORDES, aberta ? '1' : '0'); } catch { /* vale só na sessão */ }
+  };
   const toggleSyncedChords = () => setAcordesSincronizados(!showSyncedChords);
   // Player fixo: encaixa embaixo do painel de acordes, na coluna da direita, em vez de flutuar.
   const playerFixo = useInterfaceStore(s => s.playerFixo);
@@ -406,6 +425,8 @@ export const CifraViewer: React.FC = () => {
   };
   const [scrollMult, setScrollMult] = useState(1);
   const [loopA, setLoopA] = useState<number | null>(null);
+  /** O mesmo loop em segundos: `loopA` e `loopB` são alturas na página. */
+  const [loopTempos, setLoopTempos] = useState<{ a?: number; b?: number }>({});
   const [loopB, setLoopB] = useState<number | null>(null);
   const [maxScroll, setMaxScroll] = useState(0);
   // A prévia vem do editor de timing pelo localStorage, e é de UMA música: o estado guarda
@@ -455,8 +476,8 @@ export const CifraViewer: React.FC = () => {
       lastLines[lane] = range.endLine;
       bracketLanes.set(range, lane);
     }
-    return { bracketLanes, bracketPadding: lastLines.length ? 12 + lastLines.length * 28 : undefined };
-  }, [repeatRanges]);
+    return { bracketLanes, bracketPadding: lastLines.length ? (isMobile ? 16 + lastLines.length * 8 : 12 + lastLines.length * 28) : undefined };
+  }, [repeatRanges, isMobile]);
   const [repeatBrackets, setRepeatBrackets] = useState<RepeatBracket[]>([]);
   const [lineRepeat, setLineRepeat] = useState<{ timing: TimingContribution } | null>(null);
   useEffect(() => {
@@ -1010,16 +1031,19 @@ export const CifraViewer: React.FC = () => {
   const markLoop = (point: 'a' | 'b') => {
     const lines = lineMapRef.current;
     let y = window.scrollY;
+    let time = elapsedRef.current;
     if (lines.length) {
-      const time = y === appliedYRef.current ? elapsedRef.current : stepTimeAtY(lines, y, elapsedRef.current);
+      time = y === appliedYRef.current ? elapsedRef.current : stepTimeAtY(lines, y, elapsedRef.current);
       lineLoopRef.current[point] = time;
       y = Math.max(0, stepYAtTime(lines, time));
     }
+    setLoopTempos(atual => ({ ...atual, [point]: time }));
     if (point === 'a') setLoopA(y);
     else setLoopB(y);
   };
 
   const clearLoop = () => {
+    setLoopTempos({});
     lineLoopRef.current = {};
     setLoopA(null);
     setLoopB(null);
@@ -2713,6 +2737,178 @@ export const CifraViewer: React.FC = () => {
     </>
   );
 
+  /** O que a faixa mostra e faz com um acorde: a forma em uso, as setas, favorito, trava e filtro. */
+  const dadosDoAcorde = (chordName: string, idx: number) => {
+    const isChordLocked = chordName in lockedVariations;
+
+    const { chordId, favoriteEntries, curatedList, voicings, rawIdx, effectiveIdx,
+      generatedVoicing, bestVoicing } = displayedChordVoicing(chordName, chordVoicingContext);
+
+    const clearCustom = () => setCustomVoicings(prev => {
+      if (!(chordName in prev)) return prev;
+      const next = { ...prev };
+      delete next[chordName];
+      return next;
+    });
+
+    const handleNextVar = (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      if (isChordLocked) return;
+      clearCustom(); // arrows return to the generated variations
+      setVariationIndices(prev => ({ ...prev, [chordName]: rawIdx + 1 }));
+    };
+
+    const handlePrevVar = (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      if (isChordLocked) return;
+      clearCustom();
+      setVariationIndices(prev => ({
+        ...prev,
+        [chordName]: rawIdx === 0 ? voicings.length - 1 : rawIdx - 1,
+      }));
+    };
+
+    // O favorito é da FORMA exibida, não do acorde: favoritar "Am" sem dizer qual
+    // das variações não ajuda ninguém a decidir qual delas deve vir primeiro.
+    const isFav = !!bestVoicing && isFavoritedIn(myFavorites, chordId, songSlug ?? null, bestVoicing.frets);
+    const favCount = bestVoicing ? countFor(favoriteEntries, bestVoicing.frets) : 0;
+    const toggleFav = async () => {
+      if (!bestVoicing) return;
+      setFavoritingChordId(chordId);
+      try {
+        const res = await toggleChordFavorite(chordId, bestVoicing.frets, songSlug ?? null);
+        setMyFavorites(res.mine);
+        // Sem confirmação do servidor a contagem fica como está: preferimos um
+        // número momentaneamente defasado a um número inventado no cliente.
+        if (res.count !== null) {
+          const shape = bestVoicing.frets;
+          setFavoritesById(prev => {
+            const list = prev[chordId] ?? [];
+            const key = fretsKey(shape);
+            const scoped = songSlug ?? null;
+            const hit = list.find(e => fretsKey(e.fretsArray) === key && e.songSlug === scoped);
+            const next = hit
+              ? list.map(e => (e === hit ? { ...e, count: res.count as number } : e))
+              : [...list, { fretsArray: shape, count: res.count as number, songSlug: scoped }];
+            return { ...prev, [chordId]: next };
+          });
+        }
+      } finally {
+        setFavoritingChordId(null);
+      }
+    };
+
+    const isChordExcluded = chordName in excludedFromFilter;
+
+    const toggleLock = () => {
+      setLockedVariations(prev => {
+        const next = { ...prev };
+        if (isChordLocked) {
+          delete next[chordName];
+        } else if (generatedVoicing) {
+          // effectiveIdx is an index in displayedVoicings (sorted/filtered).
+          // After locking the chord becomes a passthrough using allVoicings (original order).
+          // We must store the index in allVoicings, not in the sorted array.
+          const allIdx = allVoicings[idx].indexOf(generatedVoicing);
+          next[chordName] = allIdx >= 0 ? allIdx : 0;
+        }
+        return next;
+      });
+    };
+
+    const toggleExclude = () => {
+      setExcludedFromFilter(prev => {
+        const next = { ...prev } as Record<string, true>;
+        if (isChordExcluded) delete next[chordName];
+        else next[chordName] = true;
+        return next;
+      });
+    };
+
+    // Song-scoped curation: "cura" whichever variation is currently displayed
+    // (as picked via the < > arrows) — adiciona à lista curada desta música,
+    // sem substituir outras variações já curadas.
+    const isCuratedForSong = !!bestVoicing && curatedList.some(
+      c => c.scope === 'song' && c.fretsArray.join(',') === bestVoicing.frets.join(',')
+    );
+    const handleCurateChord = async (e?: React.MouseEvent) => {
+      e?.stopPropagation();
+      if (!editorSession || !bestVoicing || !songSlug) return;
+      setCuratingChordId(chordId);
+      try {
+        await rankChord(chordId, bestVoicing.frets, { songSlug });
+        const entries = await getChordRankings(chordId, { forceRefresh: true });
+        setChordRankingsById(prev => ({ ...prev, [chordId]: entries }));
+      } catch (err) {
+        console.error('Falha ao curar acorde na música:', err);
+      } finally {
+        setCuratingChordId(null);
+      }
+    };
+
+    const asRecorded = !!bestVoicing && !!recordingShapes?.[chordName]
+      && recordingShapes[chordName].join(',') === bestVoicing.frets.join(',');
+    return { isChordLocked, isFav, favCount, toggleFav, isChordExcluded, toggleLock, toggleExclude, isCuratedForSong, handleCurateChord, asRecorded, handleNextVar, handlePrevVar, chordId, voicings, effectiveIdx, bestVoicing };
+  };
+  const trocarOrdem = (mode: VoicingOrderMode) => {
+    setVoicingOrderMode(mode);
+    writeVoicingOrderMode(mode);
+    // A posição escolhida à mão é um índice na lista antiga; com outra ordem
+    // ela apontaria para outra forma. Zerar devolve todo mundo para o #1 do
+    // novo modo, que é justamente o que o músico pediu ao trocar.
+    setVariationIndices({});
+  };
+  const tocarForma = async (frets: number[]) => {
+    const engine = AudioEngine.getInstance();
+    await engine.ensureContext();
+    let atraso = 0;
+    frets.forEach((fret, corda) => {
+      if (fret < 0 || currentTuning.strings[corda] === undefined) return;
+      engine.playMidi(currentTuning.strings[corda] + fret, 2, atraso);
+      atraso += 0.035;
+    });
+  };
+  const indiceAberto = comTema && faixaDeAcordes && acordeAberto ? currentChords.indexOf(acordeAberto) : -1;
+  const aberto = indiceAberto >= 0 ? dadosDoAcorde(currentChords[indiceAberto], indiceAberto) : null;
+
+  // O que os dois rodapés da rolagem (clássico e com tema) recebem igual.
+  const doTransporte = {
+    pulsos: beats.length > 0 ? { ativo: showPulse, onToggle: togglePulse } : undefined,
+    extrasPulso: <>
+              {showPulse && beats.length > 0 && timingMedia && <PulseDisplay grid={timingMedia} timeRef={elapsedRef} playing={autoScroll && !userSeeking} />}
+              <CountInIndicator count={countIn} />
+            </>,
+    measuredBpm: measuredBpm,
+    userSeeking: userSeeking,
+    onToggle: handleToggleAutoScroll,
+    onRestart: handleRestart,
+    onSeek: seekBySeconds,
+    mult: scrollMult,
+    onMult: setScrollMult,
+    elapsed: elapsedDisplay,
+    total: totalTime,
+    fmtTime: fmtTime,
+    secao: currentSection,
+    syncLabel: syncLabel,
+    repeatLabel: repeatLabel,
+    onSwitchTiming: () => void openScrollChooser(true),
+    onReportTiming: abrirRelatoTiming,
+    loopA: loopA,
+    loopB: loopB,
+    onLoopA: () => markLoop('a'),
+    onLoopB: () => markLoop('b'),
+    onLoopLimpar: clearLoop,
+    showTabs: showTabs,
+    tabsForcedHidden: tabsForcedHidden,
+    onToggleTabs: toggleTabs,
+  };
+  const linhaDeSecoes = (
+    <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
+              label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
+  );
+  const contagemDaLetra = activeInstrumental ? instrumentalCountdown(scrollTimeline, elapsedDisplay) : null;
+  const letraEm = contagemDaLetra === null ? null : t('cifra.rolagemLetraEm', { tempo: fmtTime(contagemDaLetra) });
+
   // pb no mobile: a barra de transporte é fixa e ocupa a largura toda, então sem essa
   // folga ela cobriria as últimas linhas da cifra.
   return (
@@ -2720,7 +2916,7 @@ export const CifraViewer: React.FC = () => {
       if (navigationActive && !(event.target as HTMLElement).closest('button, a, input, textarea, select, [contenteditable]')) {
         pageRef.current?.focus({ preventScroll: true });
       }
-    }} className="flex flex-col bg-[var(--color-winxp-bg)] p-2 pb-24 md:pb-2 relative">
+    }} className="flex flex-col bg-[var(--color-winxp-bg)] p-2 pb-24 md:pb-2 relative pele:bg-transparent pele:p-0 pele:pb-20">
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {navigation.announcement && <span key={navigation.announcement.startTime}>
           {t('cifra.acordeNavegado', { acorde: navigation.announcement.name, tempo: fmtTime(navigation.announcement.startTime) })}
@@ -2729,7 +2925,7 @@ export const CifraViewer: React.FC = () => {
 
       {/* Info Popup Overlay */}
       {infoPopupChord && (
-        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div className="absolute pele:fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
            <div className="bg-[#ece9d8] border border-white border-r-[#808080] border-b-[#808080] shadow-xl max-w-sm w-full p-4 bevel-out">
               <div className="flex justify-between items-center mb-4 winxp-gradient-blue text-white px-2 py-1 rounded">
                  <h3 className="font-bold text-sm">{t('cifra.infoTitulo')}</h3>
@@ -2756,7 +2952,7 @@ export const CifraViewer: React.FC = () => {
 
       {/* Sequence Modal */}
       {seqModalOpen && (
-        <div className="absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div className="absolute pele:fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-[#ece9d8] bevel-out shadow-xl w-80 select-none">
             <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm">
               <div className="flex items-center gap-1.5">
@@ -2923,9 +3119,9 @@ export const CifraViewer: React.FC = () => {
       )}
 
       {/* Window Header */}
-      <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm mb-2 rounded-t select-none">
+      <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm mb-2 rounded-t select-none pele:mb-0 pele:bg-none! pele:px-5 pele:pb-3 pele:pt-1">
         <div className="flex items-center gap-2 truncate">
-          <FileText size={16} aria-hidden="true" />
+          <FileText size={16} aria-hidden="true" className="shrink-0 pele:hidden" />
           {/* O <h1> da página. Era um <span> com o slug cru ("tocando-em-frente"):
               o nome legível serve igualmente a quem lê e a quem indexa.
               O nome do artista dentro dele é link: quem chega pelo Google numa música
@@ -2936,15 +3132,15 @@ export const CifraViewer: React.FC = () => {
               caminho para o artista ilegível na largura de telefone. */}
           {/* O artista vira um chip de outra cor, com ícone de pessoa: antes era um sublinhado
               pontilhado no meio do título, e pouca gente percebia que levava ao perfil dele. */}
-          <h1 className="flex items-center gap-1.5 min-w-0 font-bold text-sm">
-            <span className="truncate min-w-0">{cifra.title}</span>
+          <h1 className="flex items-center gap-1.5 min-w-0 font-bold text-sm pele:flex-col pele:items-start pele:gap-0">
+            <span className="truncate min-w-0 pele:max-w-full pele:text-[26px] pele:leading-[1.15] pele:whitespace-normal pele:[text-shadow:0_1px_8px_rgb(0_0_0/55%)]">{cifra.title}</span>
             <span className="sr-only">, </span>
             <Link
               to={artistPath}
               title={t('cifra.verTodasDoArtista', { artista: artistName })}
-              className="inline-flex shrink-0 max-w-[55%] sm:max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105"
+              className="inline-flex shrink-0 max-w-[55%] sm:max-w-[70%] items-center gap-1 rounded-full border border-[#c99a1a] bg-[linear-gradient(to_bottom,#fff3c4,#ffd96a)] py-px pl-1 pr-2 text-xs font-bold text-[#4a3500] shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] hover:brightness-105 pele:max-w-full pele:min-h-10 pele:gap-1.5 pele:border-0 pele:bg-none pele:p-0 pele:text-base pele:text-white pele:underline pele:decoration-white/50 pele:underline-offset-4 pele:shadow-none pele:[text-shadow:0_1px_6px_rgb(0_0_0/60%)]"
             >
-              <UserRound size={12} strokeWidth={2.5} className="shrink-0" aria-hidden />
+              <UserRound size={12} strokeWidth={2.5} className="shrink-0 pele:hidden" aria-hidden />
               <span className="truncate">{artistName}</span>
             </Link>
           </h1>
@@ -2957,7 +3153,7 @@ export const CifraViewer: React.FC = () => {
             to={artistPath}
             title={t('cifra.todasAsMusicasDe', { artista: artistName })}
             aria-label={t('cifra.verArtista')}
-            className={`flex ${botaoBarra}`}
+            className={`flex pele:hidden ${botaoBarra}`}
           >
             <UserRound size={12} aria-hidden="true" />
             {/* No telefone o chip do artista já leva ao perfil; o botão vira só ícone para
@@ -3360,23 +3556,31 @@ export const CifraViewer: React.FC = () => {
         )}
 
         {/* Área de conteúdo: carousel + cifra */}
-        <div className="flex-1 flex flex-col gap-2 min-w-0 min-h-0">
+        <div className="flex-1 flex flex-col gap-2 min-w-0 min-h-0 pele:gap-0 pele:overflow-hidden pele:rounded-[26px] pele:bg-white">
 
         {/* Carousel de Acordes Superior */}
         {currentChords.length > 0 && (
-          <div className="bevel-out bg-[var(--color-winxp-panel)] p-1.5 sm:p-2 shrink-0 flex flex-col gap-1 transition-all">
-            <div className="flex flex-wrap justify-between items-center gap-1">
+          <div className="bevel-out bg-[var(--color-winxp-panel)] p-1.5 sm:p-2 shrink-0 flex flex-col gap-1 transition-all pele:rounded-none! pele:border-0! pele:bg-transparent pele:p-0 pele:pb-2 pele:pt-1">
+            <div className="flex flex-wrap justify-between items-center gap-1 pele:flex-nowrap pele:px-4">
               {/* A afinação some no telefone: "Cebolão em Ré (A D F# A D)" quebrava o título
                   em duas linhas e espremia os controles, e a barra de baixo já mostra o
                   instrumento — a afinação inteira está a um toque, na folha. */}
-              <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#002fa7]">
-                <Guitar size={13} strokeWidth={2.5} className="shrink-0 text-[#215dc6]" aria-hidden />
+              <button
+                type="button"
+                onClick={alternarFaixaDeAcordes}
+                disabled={!isMobile}
+                aria-expanded={faixaDeAcordes}
+                className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#002fa7] pele:min-h-12 pele:gap-2 pele:text-base pele:text-[#14326f]"
+              >
+                <Guitar size={13} strokeWidth={2.5} className="shrink-0 text-[#215dc6] pele:hidden" aria-hidden />
                 <span className="shrink-0">{t('cifra.acordesTitulo')}</span>
-                <span className="shrink-0 rounded-full bg-[#215dc6] px-1.5 text-[10px] leading-[16px] text-white tabular-nums" title={t('cifra.acordesContagem', { n: currentChords.length })}>{currentChords.length}</span>
+                <span className="shrink-0 rounded-full bg-[#215dc6] px-1.5 text-[10px] leading-[16px] text-white tabular-nums pele:bg-transparent pele:px-0 pele:text-sm pele:font-normal pele:text-[#55617a]" title={t('cifra.acordesContagem', { n: currentChords.length })}>{currentChords.length}</span>
                 <span className="hidden sm:inline truncate text-[10px] font-normal text-gray-600">{currentTuning.name}</span>
-              </span>
+                <ChevronDown size={16} strokeWidth={2.5} className={`md:hidden shrink-0 transition-transform ${faixaDeAcordes ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
               <div className="flex gap-1 items-center relative shrink-0">
                 {/* Diz o que o seletor decide sem precisar abrir: qual forma de cada acorde aparece primeiro. */}
+                {!comTema && <>
                 <label htmlFor="ordem-formas" className="inline-flex items-center gap-1 text-[10px] font-bold text-[#33415c]">
                   <ArrowDownUp size={12} strokeWidth={2.5} className="text-[#215dc6]" aria-hidden />
                   <span className="hidden sm:inline">{t('cifra.ordemRotulo')}</span>
@@ -3384,15 +3588,7 @@ export const CifraViewer: React.FC = () => {
                 <select
                   id="ordem-formas"
                   value={voicingOrderMode}
-                  onChange={e => {
-                    const mode = e.target.value as VoicingOrderMode;
-                    setVoicingOrderMode(mode);
-                    writeVoicingOrderMode(mode);
-                    // A posição escolhida à mão é um índice na lista antiga; com outra ordem
-                    // ela apontaria para outra forma. Zerar devolve todo mundo para o #1 do
-                    // novo modo, que é justamente o que o músico pediu ao trocar.
-                    setVariationIndices({});
-                  }}
+                  onChange={e => trocarOrdem(e.target.value as VoicingOrderMode)}
                   className="h-[22px] max-w-[110px] cursor-pointer border border-[#7f9db9] bg-white px-1 text-[10px] font-bold text-[#002fa7] hover:border-[#215dc6]"
                   title={t('cifra.ordemFonteDica')}
                   aria-label={t('cifra.ordemFonteDica')}
@@ -3401,10 +3597,11 @@ export const CifraViewer: React.FC = () => {
                     <option key={m.value} value={m.value} title={t(m.dica)}>{t(m.rotulo)}</option>
                   ))}
                 </select>
+                </>}
                 {isFilterActive && (
                   <button
                     onClick={() => { setVoicingFilter(DEFAULT_FILTER); setVariationIndices({}); setLockedVariations({}); setExcludedFromFilter({}); }}
-                    className="inline-flex h-[22px] items-center gap-1 border border-gray-400 bg-[#ece9d8] px-2 text-[10px] font-bold text-[#cc3300] hover:bg-white"
+                    className="inline-flex h-[22px] pele:h-10 pele:rounded-[10px] pele:text-xs items-center gap-1 border border-gray-400 bg-[#ece9d8] px-2 text-[10px] font-bold text-[#cc3300] hover:bg-white"
                     title={t('cifra.restaurarFiltrosDica')}
                   >
                     <RotateCcw size={11} strokeWidth={2.5} aria-hidden />
@@ -3414,7 +3611,7 @@ export const CifraViewer: React.FC = () => {
                 <button
                   onClick={() => setFilterPopupOpen(p => !p)}
                   aria-expanded={filterPopupOpen}
-                  className={`relative inline-flex h-[22px] items-center gap-1 border px-2 text-[10px] font-bold ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white'}`}
+                  className={`relative inline-flex h-[22px] pele:h-11 pele:rounded-full pele:border-0 pele:px-4 pele:gap-2 pele:text-sm items-center gap-1 border px-2 text-[10px] font-bold ${isFilterActive ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] text-black border-gray-400 hover:bg-white pele:text-[#14326f]'}`}
                   title={t('cifra.filtrarDica')}
                 >
                   <SlidersHorizontal size={11} strokeWidth={2.5} aria-hidden />
@@ -3422,11 +3619,11 @@ export const CifraViewer: React.FC = () => {
                   {isFilterActive && <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full border border-white bg-[#ffb000]" aria-hidden />}
                 </button>
                 {filterPopupOpen && (
-                  <div className="fixed inset-0 z-30" onClick={() => setFilterPopupOpen(false)} />
+                  <div className="fixed inset-0 z-30 pele:z-50 pele:bg-black/50" onClick={() => setFilterPopupOpen(false)} />
                 )}
                 {filterPopupOpen && (
-                  <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-xs sm:absolute sm:left-auto sm:top-full sm:right-0 sm:translate-x-0 sm:translate-y-0 sm:mt-1 sm:w-60 z-40 bg-[#ece9d8] bevel-out shadow-lg text-xs select-none max-h-[80vh] overflow-y-auto">
-                    <div className="winxp-gradient-blue text-white px-2 py-1 sm:py-0.5 flex items-center justify-between font-bold">
+                  <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[88vw] max-w-xs sm:absolute sm:left-auto sm:top-full sm:right-0 sm:translate-x-0 sm:translate-y-0 sm:mt-1 sm:w-60 z-40 bg-[#ece9d8] bevel-out shadow-lg pele:z-50 pele:rounded-[22px]! pele:bg-white! pele:shadow-2xl text-xs select-none max-h-[80vh] overflow-y-auto">
+                    <div className="winxp-gradient-blue text-white px-2 py-1 sm:py-0.5 flex items-center justify-between font-bold pele:px-4 pele:py-2 pele:text-base">
                       <span>{t('cifra.filtrarVariacoes')}</span>
                       <button
                         onClick={() => setFilterPopupOpen(false)}
@@ -3436,25 +3633,37 @@ export const CifraViewer: React.FC = () => {
                         <X size={11} strokeWidth={3} aria-hidden />
                       </button>
                     </div>
-                    <div className="p-2">
-                      <p className="font-bold text-gray-600 uppercase tracking-wider text-[9px] mb-1">{t('cifra.ordenacao')}</p>
-                      <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
+                    <div className="p-2 pele:p-4 pele:text-sm">
+                      {comTema && (
+                        <label className="mb-3 flex flex-col gap-1.5 font-bold text-[#14326f]">
+                          {t('cifra.ordemRotulo')}
+                          <select
+                            value={voicingOrderMode}
+                            onChange={e => trocarOrdem(e.target.value as VoicingOrderMode)}
+                            className="min-h-11 w-full border border-gray-400 bg-white px-3 text-base font-normal text-black"
+                          >
+                            {VOICING_ORDER_MODES.map(m => <option key={m.value} value={m.value}>{t(m.rotulo)}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      <p className="font-bold text-gray-600 uppercase tracking-wider text-[9px] pele:text-xs mb-1">{t('cifra.ordenacao')}</p>
+                      <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 pele:min-h-11 cursor-pointer hover:bg-white">
                         <input type="checkbox" checked={voicingFilter.proximity} className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                           onChange={e => { setVoicingFilter(f => ({ ...f, proximity: e.target.checked })); setVariationIndices({}); }} />
                         {t('cifra.acordesProximos')}
                       </label>
-                      <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
+                      <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 pele:min-h-11 cursor-pointer hover:bg-white">
                         <input type="checkbox" checked={voicingFilter.maxNotes} className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                           onChange={e => { setVoicingFilter(f => ({ ...f, maxNotes: e.target.checked })); setVariationIndices({}); }} />
                         {t('cifra.maisNotas')}
                       </label>
-                      <p className="font-bold text-gray-600 uppercase tracking-wider text-[9px] mt-2 mb-1">{t('cifra.abafamentoInterno')}</p>
+                      <p className="font-bold text-gray-600 uppercase tracking-wider text-[9px] pele:text-xs mt-2 mb-1">{t('cifra.abafamentoInterno')}</p>
                       {([
                         ['any',       'cifra.abafQualquer'],
                         ['with_mute', 'cifra.abafCom'],
                         ['no_mute',   'cifra.abafSem'],
                       ] as const).map(([val, label]) => (
-                        <label key={val} className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
+                        <label key={val} className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 pele:min-h-11 cursor-pointer hover:bg-white">
                           <input type="radio" name="muteFilter" className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                             checked={voicingFilter.muteFilter === val}
                             onChange={() => { setVoicingFilter(f => ({ ...f, muteFilter: val })); setVariationIndices({}); }} />
@@ -3462,17 +3671,17 @@ export const CifraViewer: React.FC = () => {
                         </label>
                       ))}
                       <div className="border-t border-gray-400 mt-2 pt-2">
-                        <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 cursor-pointer hover:bg-white">
+                        <label className="flex items-center gap-2 py-1.5 sm:py-0.5 px-1 pele:min-h-11 cursor-pointer hover:bg-white">
                           <input type="checkbox" checked={voicingFilter.prioritizeEasy} className="accent-[#316ac5] w-4 h-4 sm:w-auto sm:h-auto"
                             onChange={e => { setVoicingFilter(f => ({ ...f, prioritizeEasy: e.target.checked })); setVariationIndices({}); }} />
                           {t('cifra.priorizarFaceis')}
                         </label>
-                        <p className="text-gray-600 px-1 text-[9px] leading-tight mt-0.5">{t('cifra.priorizarFaceisNota')}</p>
+                        <p className="text-gray-600 px-1 text-[9px] pele:text-xs leading-tight mt-0.5">{t('cifra.priorizarFaceisNota')}</p>
                       </div>
                       <div className="border-t border-gray-400 mt-2 pt-2 flex justify-end">
                         <button
                           onClick={() => { setVoicingFilter(DEFAULT_FILTER); setVariationIndices({}); setLockedVariations({}); setExcludedFromFilter({}); }}
-                          className="bevel-out bg-[#ece9d8] border border-gray-400 px-2 py-1 sm:py-0.5 hover:bg-white font-bold text-[10px]"
+                          className="bevel-out bg-[#ece9d8] border border-gray-400 px-2 py-1 sm:py-0.5 hover:bg-white font-bold text-[10px] pele:min-h-11 pele:px-4 pele:text-sm"
                         >
                           {t('cifra.restaurarPadrao')}
                         </button>
@@ -3483,121 +3692,31 @@ export const CifraViewer: React.FC = () => {
               </div>
             </div>
             
-            <div className="flex gap-1 sm:gap-2 overflow-x-auto retro-scrollbar py-2 items-center">
+            <div className={`${faixaDeAcordes ? 'flex' : 'hidden'} gap-1 sm:gap-2 overflow-x-auto retro-scrollbar py-2 items-center pele:items-start pele:gap-2 pele:px-4 pele:pb-2 pele:pt-0 pele:no-scrollbar`}>
               {currentChords.map((chordName, idx) => {
-                const isChordLocked = chordName in lockedVariations;
-
-                const { chordId, favoriteEntries, curatedList, voicings, rawIdx, effectiveIdx,
-                  generatedVoicing, bestVoicing } = displayedChordVoicing(chordName, chordVoicingContext);
-
-                const clearCustom = () => setCustomVoicings(prev => {
-                  if (!(chordName in prev)) return prev;
-                  const next = { ...prev };
-                  delete next[chordName];
-                  return next;
-                });
-
-                const handleNextVar = (e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  if (isChordLocked) return;
-                  clearCustom(); // arrows return to the generated variations
-                  setVariationIndices(prev => ({ ...prev, [chordName]: rawIdx + 1 }));
-                };
-
-                const handlePrevVar = (e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  if (isChordLocked) return;
-                  clearCustom();
-                  setVariationIndices(prev => ({
-                    ...prev,
-                    [chordName]: rawIdx === 0 ? voicings.length - 1 : rawIdx - 1,
-                  }));
-                };
-
-                // O favorito é da FORMA exibida, não do acorde: favoritar "Am" sem dizer qual
-                // das variações não ajuda ninguém a decidir qual delas deve vir primeiro.
-                const isFav = !!bestVoicing && isFavoritedIn(myFavorites, chordId, songSlug ?? null, bestVoicing.frets);
-                const favCount = bestVoicing ? countFor(favoriteEntries, bestVoicing.frets) : 0;
-                const toggleFav = async () => {
-                  if (!bestVoicing) return;
-                  setFavoritingChordId(chordId);
-                  try {
-                    const res = await toggleChordFavorite(chordId, bestVoicing.frets, songSlug ?? null);
-                    setMyFavorites(res.mine);
-                    // Sem confirmação do servidor a contagem fica como está: preferimos um
-                    // número momentaneamente defasado a um número inventado no cliente.
-                    if (res.count !== null) {
-                      const shape = bestVoicing.frets;
-                      setFavoritesById(prev => {
-                        const list = prev[chordId] ?? [];
-                        const key = fretsKey(shape);
-                        const scoped = songSlug ?? null;
-                        const hit = list.find(e => fretsKey(e.fretsArray) === key && e.songSlug === scoped);
-                        const next = hit
-                          ? list.map(e => (e === hit ? { ...e, count: res.count as number } : e))
-                          : [...list, { fretsArray: shape, count: res.count as number, songSlug: scoped }];
-                        return { ...prev, [chordId]: next };
-                      });
-                    }
-                  } finally {
-                    setFavoritingChordId(null);
-                  }
-                };
-
-                const isChordExcluded = chordName in excludedFromFilter;
-
-                const toggleLock = () => {
-                  setLockedVariations(prev => {
-                    const next = { ...prev };
-                    if (isChordLocked) {
-                      delete next[chordName];
-                    } else if (generatedVoicing) {
-                      // effectiveIdx is an index in displayedVoicings (sorted/filtered).
-                      // After locking the chord becomes a passthrough using allVoicings (original order).
-                      // We must store the index in allVoicings, not in the sorted array.
-                      const allIdx = allVoicings[idx].indexOf(generatedVoicing);
-                      next[chordName] = allIdx >= 0 ? allIdx : 0;
-                    }
-                    return next;
-                  });
-                };
-
-                const toggleExclude = () => {
-                  setExcludedFromFilter(prev => {
-                    const next = { ...prev } as Record<string, true>;
-                    if (isChordExcluded) delete next[chordName];
-                    else next[chordName] = true;
-                    return next;
-                  });
-                };
-
-                // Song-scoped curation: "cura" whichever variation is currently displayed
-                // (as picked via the < > arrows) — adiciona à lista curada desta música,
-                // sem substituir outras variações já curadas.
-                const isCuratedForSong = !!bestVoicing && curatedList.some(
-                  c => c.scope === 'song' && c.fretsArray.join(',') === bestVoicing.frets.join(',')
-                );
-                const handleCurateChord = async (e: React.MouseEvent) => {
-                  e.stopPropagation();
-                  if (!editorSession || !bestVoicing || !songSlug) return;
-                  setCuratingChordId(chordId);
-                  try {
-                    await rankChord(chordId, bestVoicing.frets, { songSlug });
-                    const entries = await getChordRankings(chordId, { forceRefresh: true });
-                    setChordRankingsById(prev => ({ ...prev, [chordId]: entries }));
-                  } catch (err) {
-                    console.error('Falha ao curar acorde na música:', err);
-                  } finally {
-                    setCuratingChordId(null);
-                  }
-                };
-
-                const asRecorded = !!bestVoicing && !!recordingShapes?.[chordName]
-                  && recordingShapes[chordName].join(',') === bestVoicing.frets.join(',');
+                const { isChordLocked, isFav, favCount, toggleFav, isChordExcluded, toggleLock, toggleExclude, isCuratedForSong, handleCurateChord, asRecorded, handleNextVar, handlePrevVar, chordId, voicings, effectiveIdx, bestVoicing } = dadosDoAcorde(chordName, idx);
+                if (comTema) {
+                  return (
+                    <AcordeMini
+                      key={idx}
+                      nome={chordName}
+                      voicing={bestVoicing}
+                      tuning={currentTuning}
+                      selecionado={acordeAberto === chordName}
+                      favorito={isFav}
+                      fixado={isChordLocked}
+                      onClick={() => {
+                        if (acordeAberto === chordName) { setAcordeAberto(null); return; }
+                        setAcordeAberto(chordName);
+                        if (bestVoicing) void tocarForma(bestVoicing.frets);
+                      }}
+                    />
+                  );
+                }
                 return (
                   <div key={idx} className="bg-white bevel-in p-0.5 sm:p-1 flex flex-col items-center shrink-0 min-w-[56px] sm:min-w-[70px]">
                     {asRecorded && (
-                      <span className="text-[9px] leading-none font-bold text-[var(--color-winxp-green)] mb-0.5" title={t('cifra.comoNaGravacaoDica')}>
+                      <span className="text-[9px] pele:text-xs leading-none font-bold text-[var(--color-winxp-green)] mb-0.5" title={t('cifra.comoNaGravacaoDica')}>
                         {t('cifra.comoNaGravacao')}
                       </span>
                     )}
@@ -3633,7 +3752,7 @@ export const CifraViewer: React.FC = () => {
                     <div className="flex gap-0.5 mt-0.5">
                       <button
                         onClick={toggleLock}
-                        className={`flex items-center gap-0.5 text-[9px] font-bold px-1.5 py-0 border leading-tight ${
+                        className={`flex items-center gap-0.5 text-[9px] pele:text-xs font-bold px-1.5 py-0 border leading-tight pele:min-h-10 pele:px-4 pele:rounded-full pele:text-xs ${
                           isChordLocked
                             ? 'bg-[#316ac5] text-white border-[#316ac5]'
                             : 'bg-[#ece9d8] text-gray-500 border-gray-300 hover:bg-white'
@@ -3646,7 +3765,7 @@ export const CifraViewer: React.FC = () => {
                       {isFilterActive && (
                         <button
                           onClick={toggleExclude}
-                          className={`text-[9px] font-bold px-1.5 py-0 border leading-tight ${
+                          className={`text-[9px] pele:text-xs font-bold px-1.5 py-0 border leading-tight ${
                             isChordExcluded
                               ? 'bg-[#c06000] text-white border-[#c06000]'
                               : 'bg-[#ece9d8] text-gray-500 border-gray-300 hover:bg-white'
@@ -3661,6 +3780,27 @@ export const CifraViewer: React.FC = () => {
                 );
               })}
             </div>
+            {aberto && (
+              <PainelDoAcorde
+                nome={currentChords[indiceAberto]}
+                forma={aberto.effectiveIdx + 1}
+                total={aberto.voicings.length}
+                comoNaGravacao={aberto.asRecorded}
+                notas={[...new Set(aberto.bestVoicing?.notes.filter(n => n && n !== 'X'))].map(n => n.replace('#', '♯').replace('b', '♭')).join('  ')}
+                temForma={!!aberto.bestVoicing}
+                favorito={aberto.isFav}
+                ocupado={favoritingChordId === aberto.chordId}
+                fixado={aberto.isChordLocked}
+                onAnterior={() => aberto.handlePrevVar()}
+                onProxima={() => aberto.handleNextVar()}
+                onOuvir={() => { if (aberto.bestVoicing) void tocarForma(aberto.bestVoicing.frets); }}
+                onFavoritar={() => void aberto.toggleFav()}
+                onFixar={aberto.toggleLock}
+                onEditar={() => { if (aberto.bestVoicing) setEditorChord({ name: currentChords[indiceAberto], frets: aberto.bestVoicing.frets }); }}
+                filtro={isFilterActive ? { fora: aberto.isChordExcluded, onAlternar: aberto.toggleExclude } : undefined}
+                curadoria={editorSession ? { curada: aberto.isCuratedForSong, ocupada: curatingChordId === aberto.chordId, onCurar: () => void aberto.handleCurateChord() } : undefined}
+              />
+            )}
           </div>
         )}
 
@@ -3676,7 +3816,7 @@ export const CifraViewer: React.FC = () => {
 
         {/* Cifra Content - Notepad Style */}
         <div ref={layoutCifraRef} className="cifra-synced-layout flex-1 min-h-0 flex gap-2">
-          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className={`relative flex-1 min-w-0 min-h-0 bevel-in ${cifraGerada ? 'cifra-gerada' : 'bg-white'} p-2 sm:p-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto`} style={{ paddingLeft: bracketPadding }}>
+          <div ref={contentRef} onPointerDown={handleLyricsPointerDown} onClick={handleLyricsChordClick} onMouseOver={handleLyricsMouseOver} onMouseLeave={schedulePopupClose} className={`relative flex-1 min-w-0 min-h-0 bevel-in ${cifraGerada ? 'cifra-gerada' : 'bg-white'} p-2 sm:p-4 pele:rounded-none! pele:border-0! pele:border-t! pele:border-[#e3e8f1]! pele:px-4 pele:py-4 retro-scrollbar font-mono text-sm leading-relaxed text-black overflow-x-hidden overflow-y-auto`} style={{ paddingLeft: bracketPadding }}>
             {/* No telefone o aviso vai para a barra: aqui ele cobria os acordes da primeira linha. */}
             {!isMobile && activeInstrumental && sectionMarker?.line === activeInstrumental.lineIndex && (
               <div className="absolute right-2 z-10 pointer-events-none" style={{ top: sectionMarker.top }}>
@@ -3689,9 +3829,9 @@ export const CifraViewer: React.FC = () => {
                 role="img"
                 aria-label={t('cifra.rolagemRepeticaoTotalAria', { count: range.count })}
                 className="pointer-events-none absolute w-2 border-y border-l border-[#98acd0] text-[#385683]"
-                style={{ top, height, left: 8 + lane * 28 }}
+                style={{ top, height, left: isMobile ? 8 + lane * 8 : 8 + lane * 28 }}
               >
-                <span className="absolute left-1 top-1 rounded-sm bg-[#eef3fa] px-0.5 text-[10px] font-bold leading-tight">
+                <span className="absolute left-1 top-1 rounded-sm bg-[#eef3fa] px-0.5 text-[10px] font-bold leading-tight max-md:-left-1.5 max-md:-top-2.5 max-md:text-xs">
                   {t('cifra.rolagemRepeticaoTotal', { count: range.count })}
                 </span>
               </div>
@@ -3815,7 +3955,8 @@ export const CifraViewer: React.FC = () => {
           rolamento. Clique/arraste reposiciona; os traços são as seções da cifra.
           Mais larga no telefone (14px é alvo de mouse, não de polegar) e parando
           acima do transporte, que no mobile ocupa a largura toda. */}
-      {maxScroll > 0 && (autoScroll || loopA !== null || loopB !== null) && (
+      {/* Com tema, a linha de progresso do rodapé já faz isso, e a régua cobria o fim das frases. */}
+      {!comTema && maxScroll > 0 && (autoScroll || loopA !== null || loopB !== null) && (
         <div
           ref={railRef}
           onPointerDown={handleRailPointerDown}
@@ -3883,44 +4024,25 @@ export const CifraViewer: React.FC = () => {
           onAbrir={setFolhaAberta}
           rolando={autoScroll}
           timeline={autoScroll && lineMode && totalTime > 0 ? (<>
-            {instrumentalIndicator(true)}
+            {!comTema && instrumentalIndicator(true)}
             {melodyDock}
-            <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
-              label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
+            {!comTema && linhaDeSecoes}
           </>
           ) : null}
-          transporte={<TransporteMobile
+          transporte={comTema ? <TransporteTema
+            linha={lineMode && totalTime > 0 ? linhaDeSecoes : undefined}
+            onIrPara={seekToTime}
+            melodias={lineMode ? (['vocal', 'guitar'] as const).filter(parte => melodyParts[parte]).map(parte => ({
+              id: parte, rotulo: t(parte === 'vocal' ? 'melody.showVocal' : 'melody.showGuitar'), ativa: melodyView[parte], onToggle: () => toggleMelody(parte),
+            })) : []}
+            letraEm={letraEm}
+            loopTempos={loopTempos}
+            {...doTransporte}
+          /> : <TransporteMobile
             melodia={lineMode && (melodyParts.vocal || melodyParts.guitar)
               ? <MelodiaMenu partes={melodyParts} visao={melodyView} onAlternar={toggleMelody} cheio />
               : undefined}
-            pulsos={beats.length > 0 ? { ativo: showPulse, onToggle: togglePulse } : undefined}
-            extrasPulso={<>
-              {showPulse && beats.length > 0 && timingMedia && <PulseDisplay grid={timingMedia} timeRef={elapsedRef} playing={autoScroll && !userSeeking} />}
-              <CountInIndicator count={countIn} />
-            </>}
-            measuredBpm={measuredBpm}
-            userSeeking={userSeeking}
-            onToggle={handleToggleAutoScroll}
-            onRestart={handleRestart}
-            onSeek={seekBySeconds}
-            mult={scrollMult}
-            onMult={setScrollMult}
-            elapsed={elapsedDisplay}
-            total={totalTime}
-            fmtTime={fmtTime}
-            secao={currentSection}
-            syncLabel={syncLabel}
-            repeatLabel={repeatLabel}
-            onSwitchTiming={() => void openScrollChooser(true)}
-            onReportTiming={abrirRelatoTiming}
-            loopA={loopA}
-            loopB={loopB}
-            onLoopA={() => markLoop('a')}
-            onLoopB={() => markLoop('b')}
-            onLoopLimpar={clearLoop}
-            showTabs={showTabs}
-            tabsForcedHidden={tabsForcedHidden}
-            onToggleTabs={toggleTabs}
+            {...doTransporte}
           />}
           destinos={[
             {
@@ -4045,7 +4167,14 @@ export const CifraViewer: React.FC = () => {
                   <GrupoAjustes titulo={t('cifra.folhaAcoes')}>
                     <div className="grid grid-cols-2 gap-1.5 p-2">
                       <div className="col-span-2 grid">
-                        <BotaoFolha onClick={() => void handleTraining()} ativo>{t('cifra.treinar')}</BotaoFolha>
+                        <BotaoTreinar
+                          gerada={cifraGerada}
+                          onClick={() => void handleTraining()}
+                          estado={treinoEstado}
+                          subtitulo={treinoEstado === 'sincronizado' ? t('cifra.treinarSincronizado')
+                            : treinoEstado === 'carregando' ? t('cifra.treinarCarregando')
+                            : sourceVideoUrl ? t('cifra.treinarSoVideo') : t('cifra.treinarSemSync')}
+                        />
                       </div>
                       <div className="col-span-2 grid">
                         <BotaoFolha onClick={() => { setFolhaAberta(null); openScalePractice(); }} disabled={!deteccao}

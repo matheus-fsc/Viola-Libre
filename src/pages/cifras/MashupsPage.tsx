@@ -74,17 +74,17 @@ export function MashupsPage() {
   ];
 
   return (
-    <div className="flex w-full flex-col gap-2 p-2 text-black sm:p-4">
+    <div className="pele-toque flex w-full flex-col gap-2 p-2 text-black sm:p-4 pele:gap-3 pele:p-0">
       <div className="bevel-out flex flex-wrap items-center gap-x-2 gap-y-1 bg-[var(--color-winxp-panel)] px-2 py-1.5">
         <Blend size={15} />
-        <h1 className="text-sm font-bold">{t('mashups.titulo')}</h1>
-        {lista && lista.total > 0 && <span className="text-xs text-gray-700">{t('mashups.resumo', { pares: lista.total.toLocaleString(idioma) })}</span>}
-        <Link to="/cifras/mashup" className={`${BOTAO} ml-auto text-black no-underline`}>
+        <h1 className="text-sm font-bold pele:text-lg">{t('mashups.titulo')}</h1>
+        {lista && lista.total > 1 && <span className="text-xs text-gray-700">{t('mashups.resumo', { pares: lista.total.toLocaleString(idioma) })}</span>}
+        <Link to="/cifras/mashup" className={`${BOTAO} ml-auto text-black no-underline pele:w-full pele:justify-center pele:bg-[#316ac5] pele:font-bold pele:text-white`}>
           <Blend size={12} /> {t('mashups.montarUm')}
         </Link>
       </div>
 
-      <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashups.explicacao')}</p>
+      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashups.explicacao')}</p>
 
       <label className="bevel-in flex min-h-8 items-center gap-1.5 bg-white px-2">
         <Search size={13} className="text-gray-500" aria-hidden />
@@ -98,21 +98,21 @@ export function MashupsPage() {
         />
       </label>
 
-      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-400 px-1">
+      <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[#0d1f3f]/70 pele:p-1">
         {abas.map(aba => (
           <button
             key={aba.id}
             role="tab"
             aria-selected={ordem === aba.id}
             onClick={() => setOrdem(aba.id)}
-            className={`-mb-px shrink-0 cursor-pointer border border-gray-400 px-3 py-1 text-xs ${ordem === aba.id ? 'border-b-white bg-white font-bold' : 'bg-[var(--color-winxp-panel)] hover:bg-white'}`}
+            className={`-mb-px shrink-0 cursor-pointer border border-gray-400 px-3 py-1 text-xs pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 pele:px-1 ${ordem === aba.id ? 'border-b-white bg-white font-bold pele:text-[#14326f]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-white'}`}
           >
             {aba.rotulo}
           </button>
         ))}
       </div>
 
-      {lista === undefined && <p className="px-1 text-sm">{t('mashups.carregando')}</p>}
+      {lista === undefined && <p className="px-1 text-sm pele:text-white">{t('mashups.carregando')}</p>}
       {(lista === null || (lista && lista.pares.length === 0)) && (
         <div className="bevel-in flex flex-col items-start gap-2 bg-white p-3 text-sm">
           <p>{t('mashups.vazio')}</p>
@@ -122,7 +122,7 @@ export function MashupsPage() {
       {lista && lista.pares.length > 0 && visiveis.length === 0 && <p className="bevel-in bg-white p-3 text-sm">{t('mashups.nenhum')}</p>}
 
       {visiveis.length > 0 && (
-        <ul className="bevel-out m-0 grid list-none gap-0 bg-white p-0 lg:grid-cols-2 lg:gap-x-2">
+        <ul className="bevel-out m-0 grid list-none gap-0 overflow-hidden bg-white p-0 lg:grid-cols-2 lg:gap-x-2">
           {visiveis.map(par => <CartaoDePar key={`${par.a.cifra}|${par.b.cifra}`} par={par} />)}
         </ul>
       )}

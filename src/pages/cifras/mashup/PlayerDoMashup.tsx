@@ -27,7 +27,7 @@ interface Props {
   aoSeguir: (valor: boolean) => void;
 }
 
-const BOTAO = 'bevel-out flex h-8 w-9 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] text-black hover:bg-white disabled:cursor-default disabled:opacity-40 active:border-b-white active:border-l-gray-500 active:border-r-white active:border-t-gray-500';
+const BOTAO = 'bevel-out flex h-8 w-9 pele:w-11 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] text-black hover:bg-white disabled:cursor-default disabled:opacity-40 active:border-b-white active:border-l-gray-500 active:border-r-white active:border-t-gray-500';
 
 function Video({ nome, cor, ativo, temVideo, wrap }: {
   nome: string;
@@ -81,7 +81,7 @@ export function PlayerDoMashup(p: Props) {
           <SkipBack size={15} />
         </button>
         <button
-          className={`${BOTAO} w-11`}
+          className={`${BOTAO} w-11 pele:w-14 pele:bg-[#316ac5] pele:text-white`}
           onClick={p.tocando ? p.aoPausar : p.aoTocar}
           disabled={!p.prontos || !p.podeTocar}
           title={p.tocando ? t('mashup.pausar') : t('mashup.tocarMashup')}
@@ -101,8 +101,8 @@ export function PlayerDoMashup(p: Props) {
         <p className="text-[11px] text-gray-600">{t('mashup.velocidadeConvidada', { vel: p.velocidadeB })}</p>
       )}
 
-      <label className="flex items-center gap-1.5 text-[11px]">
-        <input type="checkbox" checked={p.seguir} onChange={e => p.aoSeguir(e.target.checked)} />
+      <label className="flex items-center gap-1.5 text-[11px] pele:min-h-10 pele:gap-2.5 pele:text-sm">
+        <input type="checkbox" className="pele:h-5 pele:w-5" checked={p.seguir} onChange={e => p.aoSeguir(e.target.checked)} />
         {t('mashup.seguirCifra')}
       </label>
       {p.avisos.map(aviso => <p key={aviso} className="text-[11px] leading-snug text-[#8a5a00]">{aviso}</p>)}

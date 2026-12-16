@@ -239,6 +239,7 @@ export const FretboardDiagram: React.FC<FretboardDiagramProps> = ({
   return (
     <div
       onClick={handlePlayChord}
+      data-diagrama={compact || undefined}
       className={(compact
       ? "bg-transparent text-black w-full flex flex-col items-center relative select-none p-0.5 sm:p-1 cursor-pointer hover:bg-gray-100 transition-colors rounded"
       : "bg-[#ece9d8] text-black border-2 border-white border-r-[#808080] border-bottom-[#808080] shadow-sm p-4 w-[200px] flex flex-col items-center relative select-none cursor-pointer hover:bg-[#e4dfc9] transition-colors"
@@ -249,7 +250,7 @@ export const FretboardDiagram: React.FC<FretboardDiagramProps> = ({
         </div>
       )}
       {/* Title bar of the chord card */}
-      <div className="w-full flex justify-between items-center mb-1 sm:mb-2 px-1 border-b border-[#d4d0c8] pb-1">
+      <div data-titulo className="w-full flex justify-between items-center mb-1 sm:mb-2 px-1 border-b border-[#d4d0c8] pb-1">
         <span className={compact ? "font-bold text-sm sm:text-base md:text-lg font-mono text-[#002fa7]" : "font-bold text-lg font-mono text-[#002fa7]"}>{chordName}</span>
         <div className="flex gap-2 items-center">
           {onInfoClick && (
@@ -538,7 +539,7 @@ export const FretboardDiagram: React.FC<FretboardDiagramProps> = ({
         </div>
 
         {variationTotal && variationTotal > 1 && variationCurrentIndex !== undefined && (variationLocked || (onNextVariation && onPrevVariation)) && (
-          <div className="flex items-center justify-between mt-1 sm:mt-2 pt-1 border-t border-[#ece9d8] bg-[#f5f5f5] px-1 rounded">
+          <div className="flex items-center justify-between mt-1 sm:mt-2 pt-1 border-t border-[#ece9d8] bg-[#f5f5f5] px-1 rounded pele:px-0">
             {variationLocked ? (
               <span className="w-6" />
             ) : (

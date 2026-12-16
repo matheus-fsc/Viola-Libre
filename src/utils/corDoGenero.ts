@@ -23,6 +23,9 @@ const TERRA: CorDoGenero = { base: '#a34a17', escura: '#5c2608', clara: '#faeadf
 const OURO: CorDoGenero = { base: '#8a6100', escura: '#4d3500', clara: '#faf0d4' };
 const GRAFITE: CorDoGenero = { base: '#4b5563', escura: '#20262f', clara: '#eaedf1' };
 
+/** As mesmas cores pelo nome, para quem não parte de um gênero (os ícones da tela inicial). */
+export const CORES = { verde: VERDE, turquesa: TURQUESA, azul: AZUL, rosa: ROSA, terra: TERRA, ouro: OURO, roxo: ROXO };
+
 export const PALETA = [VERDE, TURQUESA, AZUL, ANIL, ROXO, ROSA, VERMELHO, TERRA, OURO, GRAFITE];
 
 /** A primeira família que casar vence, então o específico vem antes do genérico. */

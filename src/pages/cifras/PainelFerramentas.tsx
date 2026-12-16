@@ -202,14 +202,14 @@ export function BotaoTreinar({ onClick, estado, subtitulo, gerada = false }: { o
       type="button"
       onClick={onClick}
       title={subtitulo}
-      className={`group flex w-full items-center gap-2 rounded-[4px] border px-2 py-1.5 text-left text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_2px_rgba(0,0,0,0.25)] transition-[filter] hover:brightness-110 active:brightness-95 active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)] ${gerada && estado === 'sincronizado' ? ESTILO_GERADA : ESTILO_TREINO[estado]}`}
+      className={`group flex w-full items-center gap-2 rounded-[4px] border px-2 py-1.5 text-left max-md:min-h-14 max-md:gap-3 max-md:px-3 pele:rounded-[14px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_2px_rgba(0,0,0,0.25)] transition-[filter] hover:brightness-110 active:brightness-95 active:shadow-[inset_0_1px_3px_rgba(0,0,0,0.35)] ${gerada && estado === 'sincronizado' ? ESTILO_GERADA : ESTILO_TREINO[estado]}`}
     >
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]">
-        <Target size={14} strokeWidth={2.5} aria-hidden />
+      <span className="flex h-6 w-6 max-md:h-9 max-md:w-9 shrink-0 items-center justify-center rounded-full bg-white/20 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.45)]">
+        <Target size={14} strokeWidth={2.5} className="max-md:h-5 max-md:w-5" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block text-[11px] font-bold [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t('cifra.treinar')}</span>
-        <span className="block truncate text-[9px] text-white/95 [text-shadow:0_1px_1px_rgba(0,0,0,0.25)]">{subtitulo}</span>
+        <span className="block text-[11px] max-md:text-base font-bold [text-shadow:0_1px_1px_rgba(0,0,0,0.35)]">{t('cifra.treinar')}</span>
+        <span className="block truncate text-[9px] max-md:text-[13px] text-white/95 [text-shadow:0_1px_1px_rgba(0,0,0,0.25)]">{subtitulo}</span>
       </span>
       <ChevronRight size={13} strokeWidth={3} aria-hidden className="shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
     </button>

@@ -174,15 +174,24 @@ export class SoundFontVoice implements InstrumentVoice {
   }
 
   play(ctx: AudioContext, frequency: number, durationSec: number, delaySec: number = 0): void {
-    const midi = Math.round(12 * Math.log2(frequency / 440) + 69);
+    const exata = 12 * Math.log2(frequency / 440) + 69;
+    const midi = Math.round(exata);
+    // As amostras são por semitom; o que sobra (Lá em 432, corda com ajuste) vai em cents.
+    const cents = Math.round((exata - midi) * 1000) / 10;
+    const opcoes = cents === 0 ? { duration: durationSec } : { duration: durationSec, cents };
 
     if (this.player) {
-      this.player.play(String(midi), ctx.currentTime + delaySec, { duration: durationSec });
+      this.player.play(String(midi), ctx.currentTime + delaySec, opcoes);
     } else {
       void this.load(ctx).then(() => {
-        this.player?.play(String(midi), ctx.currentTime + delaySec, { duration: durationSec });
+        this.player?.play(String(midi), ctx.currentTime + delaySec, opcoes);
       });
     }
+  }
+
+  /** As amostras já estão na memória? */
+  get pronta(): boolean {
+    return this.player !== null;
   }
 
   dispose() {
@@ -246,6 +255,14 @@ export class AudioEngine {
       await this.ctx.resume();
     }
     return this.ctx;
+  }
+
+  /** Abre o áudio e espera as amostras. Devolve false se elas não vieram (sem rede). */
+  async prepare(): Promise<boolean> {
+    const ctx = await this.ensureContext();
+    if (!(this.voice instanceof SoundFontVoice)) return true;
+    await this.voice.load(ctx);
+    return this.voice.pronta;
   }
 
   /** Get the current instrument voice */
