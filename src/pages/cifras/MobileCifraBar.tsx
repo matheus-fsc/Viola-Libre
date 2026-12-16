@@ -11,8 +11,9 @@
  * Este arquivo é só a moldura (barra, folha, backdrop). O conteúdo de cada destino vem
  * pronto da CifraViewer, que é quem tem o estado.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
+import { useToqueFora } from '../../hooks/useToqueFora';
 import { useDragSheet } from '../../hooks/useDragSheet';
 import { Activity, ArrowLeftRight, Check, ChevronDown, ChevronRight, CircleCheck, FastForward, Flag, Gauge, Hand, Pause, Repeat, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
 
@@ -98,11 +99,11 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
                     }`}
                   >
                     <span className="text-base leading-none">{d.icone}</span>
-                    <span className="text-[11px] pele:text-xs font-bold leading-none truncate max-w-full">
+                    <span className="text-[11px] pele:text-xs font-bold leading-none pele:leading-tight truncate max-w-full">
                       {(d.tipo === 'folha' && d.rotuloCurto) || d.rotulo}
                     </span>
                     {d.tipo === 'folha' && d.valor && (
-                      <span className="text-[10px] pele:text-xs font-bold leading-none text-[#002fa7] pele:text-[#ffd479] truncate max-w-full">{d.valor}</span>
+                      <span className="text-[10px] pele:text-xs font-bold leading-none pele:leading-tight text-[#002fa7] pele:text-[#ffd479] truncate max-w-full">{d.valor}</span>
                     )}
                   </button>
                 );
@@ -288,6 +289,8 @@ const NUDGE_SEC = 5;
 export function TransporteMobile(p: TransporteProps) {
   const t = useT();
   const [expandido, setExpandido] = useState(false);
+  const raiz = useRef<HTMLDivElement>(null);
+  useToqueFora(raiz, expandido, () => setExpandido(false));
   /** Float: 1.0000000001 nunca acontece com step 0.1, mas comparar por tolerância é barato. */
   const alterado = Math.abs(p.mult - 1) > 0.001;
   // Mesmas peças da barra do desktop: botões de transporte em bisel, chip verde do sync,
@@ -298,7 +301,7 @@ export function TransporteMobile(p: TransporteProps) {
   const chave = (ligado: boolean) => `inline-flex min-h-[36px] items-center justify-center gap-1 px-2.5 text-xs font-bold border leading-tight ${ligado ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#ece9d8] border-gray-400 text-black'}`;
 
   return (
-    <div className="flex flex-col">
+    <div ref={raiz} className="flex flex-col">
       {/* Os botões numa linha só, em células de largura igual: nenhum fica sobrando numa
           linha própria, e a divisão acompanha a largura de qualquer telefone. */}
       <div className="grid grid-flow-col auto-cols-fr gap-1 px-1.5 pt-1.5">
