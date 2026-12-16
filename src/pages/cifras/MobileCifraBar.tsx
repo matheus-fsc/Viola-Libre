@@ -80,7 +80,7 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
       {/* A barra some quando a folha está aberta: a folha já ocupa o alcance do polegar,
           e as duas juntas empilhariam dois níveis de controle no mesmo canto. */}
       {!folha && (
-        <div data-barra-fixa className="fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)]">
+        <div data-barra-fixa className={`fixed inset-x-2 bottom-2 z-50 md:hidden bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl mb-[env(safe-area-inset-bottom)] pele:inset-x-0 pele:bottom-0 pele:mb-0 pele:rounded-b-none! pele:rounded-t-[22px]! pele:border-0! pele:pb-[env(safe-area-inset-bottom)] pele:overflow-hidden pele:bg-[#0d1f3f] ${rolando ? '' : 'pele:px-2'}`}>
           {rolando && timeline}
           {rolando ? (
             transporte
@@ -93,16 +93,16 @@ export function MobileCifraBar({ destinos, aberto, onAbrir, rolando, transporte,
                     key={d.id}
                     onClick={() => (d.tipo === 'acao' ? d.onClick() : onAbrir(d.id))}
                     aria-expanded={d.tipo === 'folha' ? aberto === d.id : undefined}
-                    className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-2 min-h-[56px] border-r border-gray-400 last:border-r-0 cursor-pointer ${
-                      ativo ? 'bg-[#316ac5] text-white' : 'text-black hover:bg-white'
+                    className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 px-1 py-2 min-h-[56px] border-r border-gray-400 last:border-r-0 pele:border-r-0 pele:rounded-2xl pele:active:bg-white/15 cursor-pointer ${
+                      ativo ? 'bg-[#316ac5] text-white' : 'text-black hover:bg-white pele:text-white pele:hover:bg-white/10'
                     }`}
                   >
                     <span className="text-base leading-none">{d.icone}</span>
-                    <span className="text-[11px] font-bold leading-none truncate max-w-full">
+                    <span className="text-[11px] pele:text-xs font-bold leading-none truncate max-w-full">
                       {(d.tipo === 'folha' && d.rotuloCurto) || d.rotulo}
                     </span>
                     {d.tipo === 'folha' && d.valor && (
-                      <span className="text-[10px] font-bold leading-none text-[#002fa7] truncate max-w-full">{d.valor}</span>
+                      <span className="text-[10px] pele:text-xs font-bold leading-none text-[#002fa7] pele:text-[#ffd479] truncate max-w-full">{d.valor}</span>
                     )}
                   </button>
                 );
@@ -142,6 +142,7 @@ function Folha({ folha, aberta, onFechar, onSaiu }: {
       />
       <div
         ref={folhaRef}
+        data-folha
         role="dialog"
         aria-modal="true"
         aria-label={folha.rotulo}
@@ -158,14 +159,14 @@ function Folha({ folha, aberta, onFechar, onSaiu }: {
           <span className="block w-10 h-1 bg-[#808080] rounded-full" />
         </button>
 
-        <div {...alca} className="shrink-0 winxp-gradient-blue text-white px-3 py-1.5 flex items-center justify-between select-none touch-none">
-          <span className="font-bold text-xs">{folha.rotulo}</span>
+        <div {...alca} className="shrink-0 winxp-gradient-blue text-white px-3 py-1.5 flex items-center justify-between select-none touch-none pele:bg-none pele:text-[#14326f] pele:pt-0">
+          <span className="font-bold text-xs pele:text-lg">{folha.rotulo}</span>
           <button
             onClick={onFechar}
-            className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 text-white"
+            className="inline-flex items-center justify-center bg-red-600 border border-white border-r-gray-600 border-b-gray-600 px-1.5 py-0.5 text-white pele:w-10 pele:h-10 pele:rounded-full pele:border-0 pele:bg-[#14326f]/10 pele:text-[#14326f]"
             aria-label={t('comum.fechar')}
           >
-            <X size={12} strokeWidth={3} aria-hidden />
+            <X size={14} strokeWidth={3} aria-hidden />
           </button>
         </div>
 
@@ -243,7 +244,7 @@ export function Stepper({ onMenos, onMais, children, rotuloMenos = '−', rotulo
 // Transporte — o que a barra vira enquanto a rolagem está ligada.
 // ---------------------------------------------------------------------------
 
-interface TransporteProps {
+export interface TransporteProps {
   /** Menu da melodia (já no modo `cheio`), quando a música tem melodia. */
   melodia?: ReactNode;
   /** Botão de pulsos, quando há batidas usáveis. */

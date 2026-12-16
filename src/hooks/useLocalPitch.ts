@@ -151,5 +151,8 @@ export function useLocalPitch(onSample: (frequency: number | null, time: number)
     }
   };
 
-  return { status, start, stop, playReference };
+  /** Ignora o microfone por um tempo: o som que sai do próprio aparelho não é a corda da pessoa. */
+  const silenciar = (ms: number) => { suppressUntil.current = performance.now() + ms; };
+
+  return { status, start, stop, playReference, silenciar };
 }

@@ -453,7 +453,7 @@ export function MashupPage() {
   ];
 
   return (
-    <div className="flex w-full flex-col gap-2 p-2 text-black sm:p-4">
+    <div className="pele-toque flex w-full flex-col gap-2 p-2 text-black sm:p-4 pele:gap-3 pele:p-0">
       <div className="bevel-out flex flex-wrap items-center gap-x-2 gap-y-1 bg-[var(--color-winxp-panel)] px-2 py-1.5">
         <Blend size={15} />
         <h1 className="text-sm font-bold">{t('mashup.titulo')}</h1>
@@ -465,11 +465,11 @@ export function MashupPage() {
             {analise && <span className="ml-2 text-xs font-bold text-gray-700">{Math.round(analise.nota * 100)}%</span>}
           </span>
         )}
-        <Link to="/cifras/mashup/todos" className={`${BOTAO} ml-auto text-black no-underline`}>
+        <Link to="/cifras/mashup/todos" className={`${BOTAO} ml-auto text-black no-underline pele:ml-0 pele:flex-1 pele:justify-center`}>
           <List size={12} /> {t('mashup.verTodos')}
         </Link>
         {a && b && (
-          <button onClick={() => setEditando(v => !v)} className={BOTAO} aria-expanded={editando}>
+          <button onClick={() => setEditando(v => !v)} className={`${BOTAO} pele:flex-1 pele:justify-center`} aria-expanded={editando}>
             <Settings2 size={12} /> {t('mashup.trocarMusicas')}
           </button>
         )}
@@ -477,7 +477,7 @@ export function MashupPage() {
 
       {mostrarSeletores && (
         <>
-          <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashup.explicacao')}</p>
+          <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashup.explicacao')}</p>
           <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
             <SeletorDeMusica rotulo={t('mashup.musicaA')} estado={estadoA} aoEscolher={v => definir('a', v)} aoLimpar={() => definir('a', null)} />
             <button onClick={inverter} className={`${BOTAO} self-center`} title={t('mashup.inverter')} aria-label={t('mashup.inverter')}>
@@ -491,14 +491,14 @@ export function MashupPage() {
       {a && b ? (
         analise ? (
           <>
-            <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1">
+            <div role="tablist" className="flex gap-1 border-b border-gray-400 px-1 pele:rounded-[14px] pele:border-0 pele:bg-[#0d1f3f]/70 pele:p-1">
               {abas.map(x => (
                 <button
                   key={x.id}
                   role="tab"
                   aria-selected={aba === x.id}
                   onClick={() => setAba(x.id)}
-                  className={`-mb-px cursor-pointer border border-gray-400 px-4 py-1.5 text-xs font-bold ${aba === x.id ? 'border-b-white bg-white' : 'bg-[var(--color-winxp-panel)] hover:bg-white'}`}
+                  className={`-mb-px cursor-pointer border border-gray-400 px-4 py-1.5 text-xs font-bold pele:mb-0 pele:flex-1 pele:rounded-[10px] pele:border-0 ${aba === x.id ? 'border-b-white bg-white pele:text-[#14326f]' : 'bg-[var(--color-winxp-panel)] hover:bg-white pele:bg-transparent pele:text-white'}`}
                 >
                   {t(x.rotulo)}
                 </button>
@@ -508,7 +508,7 @@ export function MashupPage() {
             <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_340px]">
               {/* O player vem primeiro no DOM para ficar no topo do celular; no computador o
                   grid o manda para a coluna da direita. É o mesmo nó nos dois layouts. */}
-              <aside className="sticky top-0 z-10 flex flex-col gap-2 shadow-md lg:col-start-2 lg:row-start-1 lg:top-2 lg:shadow-none">
+              <aside className={`${permitido ? 'sticky' : 'lg:sticky'} top-0 z-10 flex flex-col gap-2 shadow-md pele:rounded-[12px] lg:col-start-2 lg:row-start-1 lg:top-2 lg:shadow-none`}>
                 <PlayerDoMashup
                   nomeA={a.cifra.title}
                   nomeB={b.cifra.title}
@@ -563,10 +563,10 @@ export function MashupPage() {
           <p className="px-1 text-sm">{t('mashup.semAnalise')}</p>
         )
       ) : estadoA.tipo === 'carregando' || estadoB.tipo === 'carregando' ? (
-        <p className="px-1 text-sm text-gray-600">{t('mashup.carregando')}</p>
+        <p className="px-1 text-sm text-gray-600 pele:text-white">{t('mashup.carregando')}</p>
       ) : (
         <>
-          <p className="px-1 text-sm text-gray-600">{t('mashup.escolhaDuas')}</p>
+          <p className="px-1 text-sm text-gray-600 pele:text-white">{t('mashup.escolhaDuas')}</p>
           <SugestoesDeMashup refA={refA} refB={refB} tituloDaEscolhida={(a ?? b)?.cifra.title} />
         </>
       )}

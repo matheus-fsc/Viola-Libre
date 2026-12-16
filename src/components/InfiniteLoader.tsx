@@ -49,7 +49,7 @@ export const InfiniteLoader: React.FC<Props> = ({
 
   return (
     <div ref={sentinelRef} className="flex justify-center py-4">
-      <span className="text-xs text-gray-600 animate-pulse">{rotulo}</span>
+      <span className="text-xs text-gray-600 vidro:text-white animate-pulse">{rotulo}</span>
     </div>
   );
 };

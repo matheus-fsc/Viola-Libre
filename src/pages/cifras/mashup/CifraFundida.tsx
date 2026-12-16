@@ -125,16 +125,16 @@ export function CifraFundida(p: Props) {
     <div ref={raiz} className="flex flex-col gap-2">
       <div className="bevel-out flex flex-wrap items-center gap-2 bg-[var(--color-winxp-panel)] px-2 py-1 text-xs">
         <span>{t('mashup.tomDoMashup')}</span>
-        <button className="bevel-out flex h-7 w-7 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white" onClick={() => p.aoDeslocar(-1)} aria-label={t('mashup.descerTom')} title={t('mashup.descerTom')}>
+        <button className="bevel-out flex h-7 w-7 pele:w-11 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white" onClick={() => p.aoDeslocar(-1)} aria-label={t('mashup.descerTom')} title={t('mashup.descerTom')}>
           <Minus size={13} />
         </button>
         <strong className="min-w-8 text-center text-sm text-[#002fa7]">{tomDoMashup}</strong>
-        <button className="bevel-out flex h-7 w-7 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white" onClick={() => p.aoDeslocar(1)} aria-label={t('mashup.subirTom')} title={t('mashup.subirTom')}>
+        <button className="bevel-out flex h-7 w-7 pele:w-11 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white" onClick={() => p.aoDeslocar(1)} aria-label={t('mashup.subirTom')} title={t('mashup.subirTom')}>
           <Plus size={13} />
         </button>
       </div>
 
-      <p className="px-1 text-[11px] leading-snug text-gray-600">{t('mashup.roteiroDica')}</p>
+      <p className="px-1 text-[11px] leading-snug text-gray-600 pele:text-[13px] pele:text-white">{t('mashup.roteiroDica')}</p>
 
       <ol className="flex flex-col gap-2">
         {blocos.map(({ bloco, secaoA, secaoB, htmlA, htmlB }, i) => {
@@ -148,13 +148,13 @@ export function CifraFundida(p: Props) {
               key={i}
               data-mashup-bloco={i}
               // Preso no topo no celular está o player; a margem impede o cabeçalho de sumir atrás dele.
-              className="scroll-mt-56 border-l-4 bg-white lg:scroll-mt-2"
+              className="scroll-mt-56 border-l-4 bg-white pele:overflow-hidden pele:rounded-[14px] lg:scroll-mt-2"
               style={{ borderColor: cor.borda, boxShadow: ativo ? `0 0 0 2px ${cor.borda}` : undefined }}
               data-soando={ativo ? p.musicaAtual ?? undefined : undefined}
             >
               <header className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-2 py-1 text-xs" style={{ background: cor.fundo }}>
                 <button
-                  className="bevel-out flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white disabled:cursor-default disabled:opacity-40"
+                  className="bevel-out flex h-7 w-7 pele:w-11 shrink-0 cursor-pointer items-center justify-center bg-[var(--color-winxp-panel)] hover:bg-white disabled:cursor-default disabled:opacity-40"
                   onClick={() => p.aoTocar(i)}
                   disabled={!p.tocavel(i)}
                   aria-label={t('mashup.tocarDaqui')}

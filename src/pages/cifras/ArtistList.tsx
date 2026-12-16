@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { tSeo, useT } from '../../i18n';
 import { InfiniteLoader } from '../../components/InfiniteLoader';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Flame, Heart, FileText, Music, Guitar, TrendingUp, Sparkles } from 'lucide-react';
+import { ChevronDown, Flame, Heart, FileText, Music, Guitar, Search, TrendingUp, Sparkles } from 'lucide-react';
 import { useListScrollRestoration, useRestoredItemCount } from '../../hooks/useListScrollRestoration';
 import { useSeo } from '../../hooks/useSeo';
 import { AbaGeneros } from './AbaGeneros';
@@ -37,6 +37,16 @@ const MAX_RESTAURACAO = 2000;
 /** Pausa antes de tentar de novo quando a rolagem falha: sem ela o fim da lista, que continua
  *  à vista, dispara pedido atrás de pedido. */
 const PAUSA_APOS_FALHA_MS = 2000;
+
+/** `null` é "todas". Vinte e oito: fecham quatro fileiras de sete no celular. */
+const LETRAS = [null, ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'];
+
+const botaoDeModo = (ativo: boolean) =>
+  `min-h-10 md:min-h-0 min-w-0 flex items-center justify-center gap-1 px-1 md:px-3 py-1 text-[13px] md:text-sm font-bold border transition-colors cursor-pointer vidro:border-0 vidro:rounded-[10px] ${
+    ativo
+      ? 'bg-[#316ac5] text-white border-[#316ac5] vidro:bg-white vidro:text-[#14326f]'
+      : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300 vidro:bg-transparent vidro:text-white'
+  }`;
 
 type SearchMode = 'artistas' | 'musicas' | 'top_views' | 'top_likes' | 'generos';
 
@@ -87,6 +97,7 @@ export const ArtistList: React.FC = () => {
   // Sinalizador, não frase pronta: guardar o texto congelaria o idioma em que a falha
   // aconteceu, e trocar de idioma deixaria o aviso antigo em português na tela.
   const t = useT();
+  const [letrasAbertas, setLetrasAbertas] = useState(false);
   const [searchError, setSearchError] = useState(false);
   // Incrementar isto reexecuta a busca sem exigir que o usuário mexa no que digitou.
   const [retryTick, setRetryTick] = useState(0);
@@ -303,7 +314,7 @@ export const ArtistList: React.FC = () => {
 
 
   return (
-    <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2">
+    <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2 vidro:bg-transparent vidro:p-0">
       {/* O <h1> vive à parte da barra de título porque a barra é `hidden` no celular, e
           um cabeçalho em display:none não existe para leitor de tela nenhum. Aqui ele
           está sempre no DOM, em qualquer largura. */}
@@ -321,117 +332,104 @@ export const ArtistList: React.FC = () => {
 
       {/* p-2 no celular: largura de leitura é o recurso escasso ali, e 16px de cada lado
           saem caros num aparelho de 360px. */}
-      <div className="flex-1 bevel-in bg-white p-2 md:p-4 overflow-y-auto flex flex-col retro-scrollbar">
+      <div className="flex-1 bevel-in bg-white p-2 md:p-4 overflow-y-auto flex flex-col retro-scrollbar vidro:border-0 vidro:bg-transparent vidro:p-0 vidro:gap-3 vidro:text-white vidro:overflow-visible">
         {/* Porta de entrada do "gerar de um vídeo": para a música que o acervo não tem. */}
-        <Link to="/cifras/gerar" className="self-start mb-2 inline-flex items-center gap-1 text-[11px] text-[var(--color-winxp-blue)] underline">
+        <Link to="/cifras/gerar" className="self-start mb-2 min-h-8 vidro:hidden inline-flex items-center gap-1 text-xs text-[var(--color-winxp-blue)] underline">
           <Sparkles size={12} aria-hidden="true" />{t('gerar.entrada')}
         </Link>
-        {/* Filtros e Tabs Rápidas */}
-        {/* Artistas <-> Músicas preservam a consulta digitada: digitar um nome e querer vê-lo
-            como música é o gesto natural, e limpar o campo ali obrigava a redigitar.
-
-            No celular os cinco modos quebravam em três linhas (86px) antes de qualquer
-            conteúdo. Viram uma faixa que rola na horizontal — mesma solução da barra de abas,
-            com `touch-pan-x` pra travar o gesto no eixo X. Do `md` pra cima volta a quebrar,
-            que lá sobra largura e ver tudo de uma vez é melhor. */}
-        <div className="flex flex-nowrap md:flex-wrap gap-2 mb-4 p-2 bg-[var(--color-winxp-panel)] bevel-out overflow-x-auto md:overflow-x-visible touch-pan-x overscroll-x-contain no-scrollbar [&>button]:shrink-0">
-          <button
-            onClick={() => setSearchMode('musicas')}
-            className={`px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'musicas' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
-          >
+        {/* Controles. Artistas <-> Músicas preservam a consulta digitada: digitar um nome e querer
+            vê-lo como música é o gesto natural, e limpar o campo ali obrigava a redigitar.
+            No celular os modos dividem a largura em quatro, em vez de rolar para o lado: a faixa
+            que rolava escondia Populares e Gêneros. */}
+        <div className="flex flex-col gap-3 mb-4 vidro:mb-0 vidro:gap-2 vidro:rounded-[22px] vidro:border vidro:border-white/20 vidro:bg-[#0d1f3f]/70 vidro:p-2.5">
+        <div className="grid grid-cols-4 md:flex md:flex-wrap gap-1 md:gap-2 p-1 md:p-2 bg-[var(--color-winxp-panel)] bevel-out vidro:gap-0 vidro:border-0 vidro:rounded-xl vidro:bg-black/25 vidro:p-[3px]">
+          <button onClick={() => setSearchMode('musicas')} aria-pressed={searchMode === 'musicas'} className={botaoDeModo(searchMode === 'musicas')}>
             {t('explorador.modoMusicas')}
           </button>
-          <button
-            onClick={() => setSearchMode('artistas')}
-            className={`px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'artistas' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
-          >
+          <button onClick={() => setSearchMode('artistas')} aria-pressed={searchMode === 'artistas'} className={botaoDeModo(searchMode === 'artistas')}>
             {t('explorador.modoArtistas')}
           </button>
-          {/* "+ Views" e "+ Likes" eram dois modos irmãos disputando espaço com os outros
-              três. Viram um só: Populares abre o ranking (visualizações por padrão) e a
-              escolha entre os dois desce pra uma segunda fileira, que só existe quando é
-              relevante. O estado continua sendo top_views/top_likes — nada muda na URL nem
-              nos deep links. */}
-          <button
-            onClick={() => setSearchMode('top_views')}
-            aria-expanded={isPopulares}
-            className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${isPopulares ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
-          >
-            <TrendingUp size={16} className={isPopulares ? 'text-orange-300' : 'text-orange-500'} /> {t('explorador.modoPopulares')}
+          {/* Visualizações e curtidas são um modo só; a escolha entre as duas desce para uma
+              segunda fileira. O estado continua sendo top_views/top_likes, que é o que a URL usa. */}
+          <button onClick={() => setSearchMode('top_views')} aria-pressed={isPopulares} className={botaoDeModo(isPopulares)}>
+            <TrendingUp size={16} aria-hidden className={`hidden md:block ${isPopulares ? 'text-orange-300' : 'text-orange-500'}`} /> {t('explorador.modoPopulares')}
           </button>
           <button
             onClick={() => { setSearchMode('generos'); if (generoAberto) setSearchParams({ modo: 'generos' }); }}
-            className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'generos' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
+            aria-pressed={searchMode === 'generos'}
+            className={botaoDeModo(searchMode === 'generos')}
           >
-            <Guitar size={16} /> {t('explorador.modoGeneros')}
+            <Guitar size={16} aria-hidden className="hidden md:block" /> {t('explorador.modoGeneros')}
           </button>
         </div>
 
-        {/* Segunda fileira de Populares: qual ranking. Só existe dentro do modo, então não
-            cobra espaço de quem está navegando artistas. */}
         {isPopulares && (
-          <div className="flex flex-wrap gap-2 mb-4 px-1">
-            <button
-              onClick={() => setSearchMode('top_views')}
-              aria-pressed={searchMode === 'top_views'}
-              className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'top_views' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
-            >
-              <Flame size={16} className={searchMode === 'top_views' ? 'text-orange-300' : 'text-orange-500'} /> {t('explorador.rankingViews')}
+          <div className="grid grid-cols-2 md:flex md:flex-wrap gap-1 md:gap-2 md:px-1">
+            <button onClick={() => setSearchMode('top_views')} aria-pressed={searchMode === 'top_views'} className={botaoDeModo(searchMode === 'top_views')}>
+              <Flame size={16} aria-hidden className={searchMode === 'top_views' ? 'text-orange-400' : 'text-orange-500'} /> {t('explorador.rankingViews')}
             </button>
-            <button
-              onClick={() => setSearchMode('top_likes')}
-              aria-pressed={searchMode === 'top_likes'}
-              className={`flex items-center gap-1 px-3 py-1 text-sm font-bold border transition-colors ${searchMode === 'top_likes' ? 'bg-[#316ac5] text-white border-[#316ac5]' : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'}`}
-            >
-              <Heart size={16} className={searchMode === 'top_likes' ? 'text-red-300' : 'text-red-500'} /> {t('explorador.rankingLikes')}
+            <button onClick={() => setSearchMode('top_likes')} aria-pressed={searchMode === 'top_likes'} className={botaoDeModo(searchMode === 'top_likes')}>
+              <Heart size={16} aria-hidden className={searchMode === 'top_likes' ? 'text-red-400' : 'text-red-500'} /> {t('explorador.rankingLikes')}
             </button>
           </div>
         )}
 
-        {/* Search Input (Apenas visivel em Artistas ou Musicas) */}
         {(searchMode === 'artistas' || searchMode === 'musicas') && (
-          <div className="flex items-center w-full mb-4">
+          <div className="flex items-center gap-2 w-full min-h-11 md:min-h-0 bevel-in bg-white text-black px-3 vidro:min-h-12 vidro:rounded-[14px] vidro:border-0 vidro:focus-within:ring-2 vidro:focus-within:ring-[#ffd479]">
+            <Search size={18} aria-hidden className="shrink-0 text-[#55606e]" />
+            {/* 16px no celular: abaixo disso o Safari do iPhone dá zoom na página ao focar. */}
             <input
-              type="text"
+              type="search"
               aria-label={searchMode === 'artistas' ? t('explorador.buscarArtistaAria') : t('explorador.buscarMusicaAria')}
-              placeholder={searchMode === 'artistas' ? t('explorador.buscarArtistaPlaceholder') : t('explorador.buscarMusicaPlaceholder')}
+              placeholder={searchMode === 'artistas' ? t('desktop.placeholderArtista') : t('desktop.placeholderMusica')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="bevel-in px-3 py-2 text-sm w-full outline-none"
+              className="flex-1 min-w-0 bg-transparent py-2 text-base md:text-sm placeholder:text-[#55606e] outline-none"
             />
           </div>
         )}
 
-        {/* Alphabet Filter (Apenas visível em Artistas) */}
+        {/* Alfabeto. No celular fica atrás de um botão e abre em quatro fileiras de sete: as 28
+            opções cabem inteiras, com alvo que o dedo acerta, e fechadas custam uma linha só. */}
         {searchMode === 'artistas' && !search && (
-          /* Mesma ideia dos modos: 28 letras quebravam em três ou quatro linhas no celular.
-             Uma faixa que rola alcança qualquer letra com um arraste do polegar, e devolve
-             ~90px de altura antes do primeiro artista. */
-          <div className="flex flex-nowrap md:flex-wrap gap-1 mb-4 md:justify-center overflow-x-auto md:overflow-x-visible touch-pan-x overscroll-x-contain no-scrollbar [&>button]:shrink-0">
-            {['ALL', 'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#'].map(letter => (
-              <button
-                key={letter}
-                onClick={() => setSelectedLetter(letter === 'ALL' ? null : letter)}
-                className={`w-7 h-7 text-xs font-bold flex items-center justify-center border bevel-out transition-colors ${
-                  (letter === 'ALL' && !selectedLetter) || letter === selectedLetter
-                    ? 'bg-[#316ac5] text-white border-[#316ac5]'
-                    : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300'
-                }`}
-              >
-                {letter}
-              </button>
-            ))}
+          <div>
+            <button
+              type="button"
+              onClick={() => setLetrasAbertas(v => !v)}
+              aria-expanded={letrasAbertas}
+              className="md:hidden w-full min-h-11 flex items-center justify-between px-3 text-sm font-bold border border-gray-400 bg-[#e0dfd6] text-black cursor-pointer vidro:rounded-xl vidro:border-white/25 vidro:bg-white/10 vidro:text-white"
+            >
+              <span>{t('explorador.comecaCom', { letra: selectedLetter ?? t('explorador.todasAsLetras') })}</span>
+              <ChevronDown size={18} aria-hidden className={`transition-transform ${letrasAbertas ? 'rotate-180' : ''}`} />
+            </button>
+            <div className={`${letrasAbertas ? 'grid' : 'hidden'} mt-2 md:mt-0 grid-cols-7 gap-1.5 md:flex md:flex-wrap md:gap-1 md:justify-center`}>
+              {LETRAS.map(letra => (
+                <button
+                  key={letra ?? 'todas'}
+                  onClick={() => { setSelectedLetter(letra); setLetrasAbertas(false); }}
+                  aria-pressed={letra === selectedLetter}
+                  className={`min-h-11 md:min-h-0 md:min-w-7 md:h-7 md:px-1 text-sm md:text-xs font-bold flex items-center justify-center border bevel-out cursor-pointer vidro:rounded-[10px] vidro:border-0 ${
+                    letra === selectedLetter
+                      ? 'bg-[#316ac5] text-white border-[#316ac5] vidro:bg-white vidro:text-[#14326f]'
+                      : 'bg-[#e0dfd6] text-black border-gray-400 hover:bg-gray-300 vidro:bg-white/15 vidro:text-white'
+                  }`}
+                >
+                  {letra ?? <span className="text-xs">{t('explorador.todas')}</span>}
+                </button>
+              ))}
+            </div>
           </div>
         )}
+        </div>
 
         {/* Falha de rede tem lugar próprio na tela. Antes ela caía no mesmo texto de
             "nenhum resultado", e o usuário concluía que o artista não existe. */}
         {searchError && (
-          <div className="mb-4 p-3 bevel-out bg-[#ffe9c9] border border-[#cc3300] flex flex-wrap items-center gap-2 text-xs sm:text-sm">
+          <div className="mb-4 vidro:mb-0 vidro:rounded-[14px] text-black p-3 bevel-out bg-[#ffe9c9] border border-[#cc3300] flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <span className="font-bold text-[#cc3300]">{t('explorador.erroDeRede')}</span>
             <button
               onClick={() => setRetryTick(t => t + 1)}
-              className="px-3 py-1 bevel-out bg-[var(--color-winxp-panel)] font-bold text-xs hover:bg-white active:border-t-[#808080] active:border-l-[#808080] active:border-b-white active:border-r-white cursor-pointer"
+              className="min-h-10 vidro:rounded-xl vidro:bg-[#316ac5] vidro:text-white px-3 py-1 bevel-out bg-[var(--color-winxp-panel)] font-bold text-xs hover:bg-white active:border-t-[#808080] active:border-l-[#808080] active:border-b-white active:border-r-white cursor-pointer"
             >
               {t('explorador.tentarDeNovo')}
             </button>
@@ -439,10 +437,10 @@ export const ArtistList: React.FC = () => {
         )}
 
         {/* Content Area */}
-        <div className="flex-1 pb-10">
+        <div className="flex-1 pb-10 empty:hidden vidro:flex-none vidro:rounded-[22px] vidro:border vidro:border-white/20 vidro:bg-[#0d1f3f]/70 vidro:p-2.5">
           {searchMode === 'artistas' && (
             (isLoadingPage && pagedArtists.length === 0) ? (
-              <div className="flex items-center justify-center h-full text-sm text-gray-600">
+              <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[#e3e9f3]">
                 {t('explorador.carregandoArtistas')}
               </div>
             ) : (
@@ -451,8 +449,8 @@ export const ArtistList: React.FC = () => {
                   {pagedArtists.map((artist, i) => (
                     <CartaoArtista key={artist.id} artista={artist} indice={i} />
                   ))}
-                  {pagedArtists.length === 0 && !isLoadingPage && search === debouncedSearch && (
-                    <div className="col-span-full text-center text-sm text-gray-500 py-8">
+                  {pagedArtists.length === 0 && !searchError && !isLoadingPage && search === debouncedSearch && (
+                    <div className="col-span-full text-center text-sm text-gray-600 vidro:text-[#e3e9f3] py-8">
                       {t('explorador.nenhumArtista', { termo: debouncedSearch })}
                     </div>
                   )}
@@ -471,7 +469,7 @@ export const ArtistList: React.FC = () => {
           {searchMode === 'musicas' && (
             <div className="flex flex-col h-full">
               {loadingSongs ? (
-                <div className="flex items-center justify-center h-full text-sm text-gray-600">
+                <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[#e3e9f3]">
                   {t('explorador.buscandoMusicas')}
                 </div>
               ) : !hasSearchedSongs ? (
@@ -479,8 +477,8 @@ export const ArtistList: React.FC = () => {
                   // Antes de digitar, as mais escolhidas na busca: um ponto de partida em
                   // vez de um aviso sozinho no meio da tela.
                   <div className="flex flex-col gap-2">
-                    <p className="text-sm text-gray-500">{t('explorador.digiteDoisCaracteres')}</p>
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 select-none">
+                    <p className="text-sm text-gray-600 vidro:text-[#e3e9f3]">{t('explorador.digiteDoisCaracteres')}</p>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-gray-600 vidro:text-[#e3e9f3] select-none">
                       {t('explorador.maisBuscadas')}
                     </h3>
                     {maisBuscadas.slice(0, 10).map((song, i) => (
@@ -488,20 +486,20 @@ export const ArtistList: React.FC = () => {
                         key={song.id}
                         data-item-lista={i}
                         to={`/cifras/${song.artist_slug}/${song.slug}`}
-                        className="flex items-center p-2 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
+                        className="flex items-center p-2 min-h-[52px] vidro:rounded-xl vidro:active:bg-white/15 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
                       >
-                        <div className="w-6 font-bold text-gray-600 group-hover:text-white">
+                        <div className="w-9 shrink-0 font-bold text-gray-600 vidro:text-[#e3e9f3] group-hover:text-white">
                           {t('comum.ordinal', { n: i + 1 })}
                         </div>
-                        <div className="flex flex-col">
+                        <div className="flex flex-col min-w-0">
                           <span className="text-sm font-bold">{song.title}</span>
-                          <span className="text-xs text-gray-500 group-hover:text-gray-200">{song.artist_name}</span>
+                          <span className="text-xs text-gray-600 vidro:text-[#e3e9f3] group-hover:text-gray-200">{song.artist_name}</span>
                         </div>
                       </Link>
                     ))}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-center h-full text-sm text-gray-500">
+                  <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[#e3e9f3]">
                     {t('explorador.digiteDoisCaracteres')}
                   </div>
                 )
@@ -514,37 +512,37 @@ export const ArtistList: React.FC = () => {
                       to={`/cifras/${song.artist_slug}/${song.slug}`}
                       onClick={() => registrarEscolhaNaBusca(search, song.id)}
                       onAuxClick={() => registrarEscolhaNaBusca(search, song.id)}
-                      className="flex items-center p-2 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
+                      className="flex items-center p-2 min-h-[52px] vidro:rounded-xl vidro:active:bg-white/15 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
                     >
-                      <div className="mr-3 text-gray-500 group-hover:text-white">
+                      <div className="mr-3 text-gray-600 vidro:text-[#e3e9f3] group-hover:text-white">
                         <FileText size={18} />
                       </div>
-                      <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between">
-                        <div className="flex flex-col">
+                      <div className="flex-1 min-w-0 flex items-center gap-2 justify-between">
+                        <div className="flex flex-col min-w-0">
                           <span className="text-sm font-bold">{song.title}</span>
-                          <span className="text-xs text-gray-500 group-hover:text-gray-200">{song.artist_name}</span>
+                          <span className="text-xs text-gray-600 vidro:text-[#e3e9f3] group-hover:text-gray-200">{song.artist_name}</span>
                         </div>
                         {song.version_name && (
-                          <span className="mt-1 md:mt-0 text-xs bg-gray-200 text-gray-700 px-1 border border-gray-400 group-hover:bg-[#1a3b6e] group-hover:text-white group-hover:border-transparent w-fit">
+                          <span className={`${song.version_name === 'Principal' ? 'hidden md:block' : ''} shrink-0 text-xs bg-gray-200 text-gray-700 px-1 border border-gray-400 group-hover:bg-[#1a3b6e] group-hover:text-white group-hover:border-transparent vidro:bg-white/15 vidro:text-white vidro:border-0 vidro:rounded-md vidro:px-1.5 vidro:py-0.5`}>
                             {song.version_name}
                           </span>
                         )}
                       </div>
                     </Link>
                   ))}
-                  {songResults.length === 0 && search.length >= 2 && (
-                    <div className="text-center text-sm text-gray-500 py-8 flex flex-col items-center gap-3">
+                  {songResults.length === 0 && !searchError && search.length >= 2 && (
+                    <div className="text-center text-sm text-gray-600 vidro:text-[#e3e9f3] py-8 flex flex-col items-center gap-3">
                       {t('explorador.nenhumaMusica', { termo: search })}
                       {/* Reserva: a música pode existir no YouTube e virar uma versão (Automático). */}
                       <Link to={`/cifras/gerar?q=${encodeURIComponent(search.trim())}`}
-                            className="bevel-out bg-[#316ac5] text-white px-3 py-1.5 font-bold text-xs inline-flex items-center gap-1 no-underline hover:brightness-110">
+                            className="bevel-out min-h-11 vidro:rounded-xl bg-[#316ac5] text-white px-3 py-1.5 font-bold text-xs inline-flex items-center gap-1 no-underline hover:brightness-110">
                         <Sparkles size={14} aria-hidden="true" />{t('gerar.foraDoAcervo', { termo: search.trim() })}
                       </Link>
                     </div>
                   )}
                   {songResults.length > 0 && search.length >= 2 && (
                     <Link to={`/cifras/gerar?q=${encodeURIComponent(search.trim())}`}
-                          className="self-start mt-2 text-[11px] text-[var(--color-winxp-blue)] underline inline-flex items-center gap-1">
+                          className="self-start mt-2 min-h-11 text-xs text-[var(--color-winxp-blue)] vidro:text-white underline inline-flex items-center gap-1">
                       <Sparkles size={12} aria-hidden="true" />{t('gerar.outraGravacao')}
                     </Link>
                   )}
@@ -562,12 +560,12 @@ export const ArtistList: React.FC = () => {
           {(searchMode === 'top_views' || searchMode === 'top_likes') && (
             <div className="flex flex-col h-full">
               {loadingSongs ? (
-                <div className="flex items-center justify-center h-full text-sm text-gray-600">
+                <div className="flex items-center justify-center h-full text-sm text-gray-600 vidro:text-[#e3e9f3]">
                   {t('explorador.carregandoRanking')}
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
-                  <h3 className="flex items-center gap-2 font-bold text-[#316ac5] mb-2 border-b border-gray-300 pb-1">
+                  <h3 className="flex items-center gap-2 font-bold text-[#316ac5] vidro:text-white mb-2 border-b border-gray-300 vidro:border-white/20 pb-1">
                     {searchMode === 'top_views' ? (
                       <><Flame size={18} className="text-orange-500" /> {t('explorador.top50Views')}</>
                     ) : (
@@ -579,24 +577,24 @@ export const ArtistList: React.FC = () => {
                       key={song.id}
                       data-item-lista={index}
                       to={`/cifras/${song.artist_slug}/${song.slug}`}
-                      className="flex items-center p-2 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
+                      className="flex items-center p-2 min-h-[52px] vidro:rounded-xl vidro:active:bg-white/15 hover:bg-[#316ac5] hover:text-white cursor-pointer select-none group border border-transparent hover:border-dotted hover:border-white transition-none text-inherit no-underline"
                     >
-                      <div className="w-6 font-bold text-gray-600 group-hover:text-white">
+                      <div className="w-9 shrink-0 font-bold text-gray-600 vidro:text-[#e3e9f3] group-hover:text-white">
                         {t('comum.ordinal', { n: index + 1 })}
                       </div>
-                      <div className="mr-3 text-gray-500 group-hover:text-white">
+                      <div className="hidden md:block mr-3 text-gray-600 vidro:text-[#e3e9f3] group-hover:text-white">
                         {searchMode === 'top_views' ? <Flame size={18} className="text-orange-500 group-hover:text-white" /> : <Heart size={18} className="text-red-500 group-hover:text-white" />}
                       </div>
-                      <div className="flex-1 flex flex-col md:flex-row md:items-center justify-between">
-                        <div className="flex flex-col">
+                      <div className="flex-1 min-w-0 flex items-center gap-2 justify-between">
+                        <div className="flex flex-col min-w-0">
                           <span className="text-sm font-bold">{song.title}</span>
-                          <span className="text-xs text-gray-500 group-hover:text-gray-200">{song.artist_name}</span>
+                          <span className="text-xs text-gray-600 vidro:text-[#e3e9f3] group-hover:text-gray-200">{song.artist_name}</span>
                         </div>
                       </div>
                     </Link>
                   ))}
                   {songResults.length === 0 && (
-                    <div className="text-center text-sm text-gray-500 py-8">
+                    <div className="text-center text-sm text-gray-600 vidro:text-[#e3e9f3] py-8">
                       {t('explorador.nenhumaNoRanking')}
                     </div>
                   )}

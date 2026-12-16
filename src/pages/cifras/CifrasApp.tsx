@@ -13,7 +13,7 @@ import { GerarProgressoPage } from './GerarProgressoPage';
 
 export const CifrasApp: React.FC = () => {
   return (
-    <div className="w-full h-full bg-[var(--color-winxp-bg)] flex flex-col font-sans text-black relative">
+    <div className="w-full h-full bg-[var(--color-winxp-bg)] pele:bg-transparent flex flex-col font-sans text-black relative">
       <Routes>
         <Route path="/cifras" element={<ArtistList />} />
         {/* Segmento fixo vence o parâmetro: sem esta linha "mashup" seria lido como artista. */}
