@@ -41,7 +41,7 @@
  *      — remove o registro e apaga os caches sem depender de deploy.
  */
 
-const VERSAO = 'v1';
+const VERSAO = 'v2';
 const CACHE = `viola-libre-casca-${VERSAO}`;
 
 /**
@@ -76,16 +76,20 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((nomes) => Promise.all(
-        nomes.filter((n) => n.startsWith('viola-libre-casca-') && n !== CACHE)
-          .map((n) => caches.delete(n))
-      ))
-      // `claim` para a versão nova valer nas abas já abertas em vez de esperar todas
-      // fecharem — sem isso, corrigir um defeito exigiria que a pessoa fechasse o site.
-      .then(() => self.clients.claim())
-  );
+  event.waitUntil((async () => {
+    const antigos = (await caches.keys()).filter((n) => n.startsWith('viola-libre-casca-') && n !== CACHE);
+    const preso = (await Promise.all(antigos.map(temPaginaNoLugarDeAsset))).some(Boolean);
+    await Promise.all(antigos.map((n) => caches.delete(n)));
+    // `claim` para a versão nova valer nas abas já abertas em vez de esperar todas
+    // fecharem — sem isso, corrigir um defeito exigiria que a pessoa fechasse o site.
+    await self.clients.claim();
+    // Aba em branco não tem o app rodando para ouvir `controllerchange`: recarrega daqui.
+    if (preso) {
+      const abas = await self.clients.matchAll({ type: 'window' });
+      // Sem esperar: a navegação passa por este worker, que só atende depois de ativado.
+      for (const aba of abas) aba.navigate(aba.url).catch(() => {});
+    }
+  })());
 });
 
 /** A saída de emergência descrita no cabeçalho. */
@@ -99,6 +103,27 @@ self.addEventListener('message', (event) => {
 });
 
 const prazo = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * O host responde index.html com status 200 para arquivo que não existe (ver `_redirects`).
+ * Nos segundos de uma publicação a página nova pode chegar antes do bundle dela, e essa
+ * resposta, guardada como se fosse o JavaScript, deixava o site em branco até limpar os dados.
+ */
+const ehPagina = (res) => (res.headers.get('content-type') || '').includes('text/html');
+
+/** O cache da v1 pode ter guardado a página no lugar de um asset. */
+async function temPaginaNoLugarDeAsset(nome) {
+  const cache = await caches.open(nome);
+  for (const pedido of await cache.keys()) {
+    if (!temHashNoNome(new URL(pedido.url))) continue;
+    const res = await cache.match(pedido);
+    if (res && ehPagina(res)) return true;
+  }
+  return false;
+}
+
+/** Esperas antes de pedir de novo um asset que veio como página. */
+const ESPERAS_ASSET_MS = [500, 1500, 3000, 5000];
 
 /** Vale guardar? Só o que veio inteiro, da nossa origem, e não está na lista de exclusão. */
 function podeGuardar(res, url) {
@@ -138,7 +163,14 @@ async function doCacheOuRede(request, url) {
   const guardado = await cache.match(request);
   if (guardado) return guardado;
 
-  const res = await fetch(request);
+  let res = await fetch(request);
+  for (const espera of ESPERAS_ASSET_MS) {
+    if (!ehPagina(res)) break;
+    await prazo(espera);
+    // `reload` porque o cache HTTP do navegador também pode ter guardado a página.
+    res = await fetch(request.url, { cache: 'reload' });
+  }
+  if (ehPagina(res)) return new Response('', { status: 404 });
   if (podeGuardar(res, url)) void cache.put(request, res.clone());
   return res;
 }
