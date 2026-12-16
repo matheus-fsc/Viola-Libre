@@ -7,7 +7,7 @@ import { extractYouTubeId } from '../services/timingApi';
 import { loadYouTubeApi, type YTPlayer } from '../services/youtubeApi';
 import { YouTubeJsGate } from './YouTubeJsGate';
 import { useYouTubeJsAllowed } from '../hooks/useYouTubeJsAllowed';
-import { useFloatingWindow } from '../hooks/useFloatingWindow';
+import { NO_PE, useFloatingWindow } from '../hooks/useFloatingWindow';
 import { useSpringValue } from '../hooks/useSpringValue';
 import { getIsMobile } from '../hooks/useIsMobile';
 import { useLatest } from '../hooks/useLatest';
@@ -78,13 +78,14 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   // O que mora no pé da tela: no desktop a barra de tarefas (h-10 do App), no celular a
   // barra de destinos da cifra (56px de altura mais 8px de folga, mais a margem).
   const baseOcupada = mobile ? 72 : 40;
-  const { janelaRef, barra, canto, reassentar } = useFloatingWindow({
-    chave: `viola_video_janela_${compact ? 'treino' : mobile ? 'mobile' : 'desktop'}`,
+  const { janelaRef, barra, canto, reassentar, acompanharAltura } = useFloatingWindow({
+    // No treino ela sempre abre no mesmo lugar: recolhida, logo acima dos controles da rolagem.
+    chave: compact ? null : `viola_video_janela_${mobile ? 'mobile' : 'desktop'}`,
     baseOcupada,
     desligado: !!encaixe,
     inicial: (alturaDe) => {
       const vw = window.innerWidth;
-      if (mobile) return { x: 8, y: 8, w: vw - 16 };
+      if (mobile) return { x: 8, y: compact ? NO_PE : 8, w: vw - 16 };
       const w = Math.min(352, vw * 0.45);
       return { x: 16, y: window.innerHeight - baseOcupada - alturaDe(w) - 16, w };
     },
@@ -244,6 +245,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     const el = videoRef.current;
     if (!el) return;
     el.style.height = p >= 1 ? '' : `${Math.max(0, p) * el.offsetWidth * 9 / 16}px`;
+    acompanharAltura();
   }, startCollapsed ? 0 : 1);
   useLayoutEffect(() => {
     if (startCollapsed && videoRef.current) videoRef.current.style.height = '0px';
@@ -252,13 +254,20 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     setCollapsed(recolher);
     recolhimento.ir(recolher ? 0 : 1, recolher ? undefined : reassentar);
   }, [recolhimento, reassentar]);
-  const alternarRecolhido = () => recolherPara(!collapsed);
+  /** Aberta pelo site, à espera do primeiro toque no vídeo, e não pela pessoa. */
+  const abriuSozinhaRef = useRef(false);
+  const alternarRecolhido = () => { abriuSozinhaRef.current = false; recolherPara(!collapsed); };
   // Celulares costumam barrar o play automático; o primeiro toque precisa ser no próprio vídeo.
   const startedRef = useRef(false);
-  useEffect(() => { if (playing) startedRef.current = true; }, [playing]);
+  useEffect(() => {
+    if (!playing) return;
+    startedRef.current = true;
+    // O toque que faltava já veio: o vídeo sai de cima da letra.
+    if (abriuSozinhaRef.current) { abriuSozinhaRef.current = false; recolherPara(true); }
+  }, [playing, recolherPara]);
   useEffect(() => {
     if (!startCollapsed) return;
-    const timer = setTimeout(() => { if (!startedRef.current) recolherPara(false); }, 5000);
+    const timer = setTimeout(() => { if (!startedRef.current) { abriuSozinhaRef.current = true; recolherPara(false); } }, 5000);
     return () => clearTimeout(timer);
   }, [startCollapsed, recolherPara]);
   const saltar = (segundos: number) => seekCutTime(Math.max(0, sampleTime() + segundos));
@@ -320,7 +329,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     >
       <div
         ref={aparicaoRef}
-        className="bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl opacity-0"
+        className="bevel-out bg-[var(--color-winxp-panel)] border border-gray-500 shadow-xl opacity-0 overflow-hidden"
       >
         {/* Barra de título */}
         <div
@@ -357,7 +366,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
             </TrainingButton>
             <TrainingButton onClick={() => saltar(5)} label={t('cifra.barraAvancarSegundosAria', { s: 5 })}><FastForward size={18} /></TrainingButton>
             <TrainingButton onClick={alternarRecolhido} label={collapsed ? t('cifra.videoMostrar') : t('cifra.videoRecolher')}>
-              {collapsed ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+              {collapsed ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </TrainingButton>
             <TrainingButton onClick={fechar} label={t('cifra.videoFechar')} className="flex-1 text-[#cc3300]"><X size={18} /></TrainingButton>
           </div>

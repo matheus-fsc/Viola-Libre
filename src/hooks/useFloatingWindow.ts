@@ -36,6 +36,8 @@ const DESACELERACAO = 0.99;
 const SELETOR_BARRAS = '[data-barra-fixa]';
 /** Mola da expulsão: a exceção com quique, para a janela parecer empurrada pela barra. */
 const MOLA_ELASTICA = mola(260, 0.5);
+/** `y` de quem mora encostado no pé: `dentro` sempre o prende logo acima da barra. */
+export const NO_PE = 1e6;
 
 interface Geometria {
   x: number;
@@ -44,7 +46,8 @@ interface Geometria {
 }
 
 
-function ler(chave: string): Geometria | null {
+function ler(chave: string | null): Geometria | null {
+  if (!chave) return null;
   try {
     const g = JSON.parse(localStorage.getItem(chave) ?? 'null');
     if (g && [g.x, g.y, g.w].every(n => typeof n === 'number' && Number.isFinite(n))) return g;
@@ -52,13 +55,14 @@ function ler(chave: string): Geometria | null {
   return null;
 }
 
-function gravar(chave: string, g: Geometria) {
+function gravar(chave: string | null, g: Geometria) {
+  if (!chave) return;
   try { localStorage.setItem(chave, JSON.stringify(g)); } catch { /* sem storage, sem memória */ }
 }
 
 interface Opcoes {
-  /** Onde lembrar posição e tamanho. Mobile e desktop usam chaves diferentes. */
-  chave: string;
+  /** Onde lembrar posição e tamanho. Mobile e desktop usam chaves diferentes; `null` não lembra. */
+  chave: string | null;
   /** Geometria da primeira vez, recebendo a altura medida da janela já na largura dada. */
   inicial(alturaDe: (w: number) => number): Geometria;
   /**
@@ -91,6 +95,8 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
   const desligadoRef = useRef(desligado);
   const janelaRef = useRef<HTMLDivElement>(null);
   const geo = useRef<Geometria>({ x: MARGEM, y: MARGEM, w: 320 });
+  // Onde a pessoa deixou a janela. Uma barra que cresce só empurra `geo`: ao encolher, ela volta.
+  const desejada = useRef<Geometria>({ x: MARGEM, y: MARGEM, w: 320 });
   const vel = useRef({ x: 0, y: 0, w: 0 });
   const quadro = useRef<number | null>(null);
   const gesto = useRef<{
@@ -142,7 +148,6 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
       geo.current = { ...alvo };
       vel.current = { x: 0, y: 0, w: 0 };
       pintar();
-      gravar(chave, geo.current);
     };
     if (animacoesDesligadas()) { fim(); return; }
     let anterior: number | null = null;
@@ -162,7 +167,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
       quadro.current = requestAnimationFrame(passo);
     };
     quadro.current = requestAnimationFrame(passo);
-  }, [chave, parar, pintar]);
+  }, [parar, pintar]);
 
   /** Prende a geometria aos limites da tela atual. */
   const dentro = useCallback((g: Geometria): Geometria => {
@@ -185,6 +190,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
       return altura();
     };
     const g = ler(chave) ?? inicialRef.current(alturaDe);
+    desejada.current = g;
     geo.current = g;
     pintar();
     geo.current = dentro(g);
@@ -193,7 +199,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
 
   // Girar o aparelho ou estreitar a janela não pode deixar o vídeo fora da tela.
   useEffect(() => {
-    const onResize = () => { if (!gesto.current && !desligadoRef.current) assentar(dentro(geo.current)); };
+    const onResize = () => { if (!gesto.current && !desligadoRef.current) assentar(dentro(desejada.current)); };
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, [assentar, dentro]);
@@ -202,7 +208,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
   useEffect(() => {
     const timer = setInterval(() => {
       if (gesto.current || quadro.current !== null || desligadoRef.current) return;
-      const alvo = dentro(geo.current);
+      const alvo = dentro(desejada.current);
       if (Math.abs(alvo.y - geo.current.y) > 1) assentar(alvo, MOLA_ELASTICA);
     }, 300);
     return () => clearInterval(timer);
@@ -214,7 +220,7 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
   useLayoutEffect(() => {
     desligadoRef.current = desligado;
     if (desligado) { parar(); return; }
-    geo.current = dentro(geo.current);
+    geo.current = dentro(desejada.current);
     pintar();
   }, [desligado, dentro, parar, pintar]);
 
@@ -295,6 +301,10 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
       if (projetado.x + projetado.w > window.innerWidth - MARGEM) projetado.x = window.innerWidth - MARGEM - projetado.w;
     }
     const alvo = dentro(projetado);
+    // Solta contra o pé da tela, passa a morar nele e a acompanhar a barra.
+    const noPe = g.tipo === 'mover' ? alvo.y < projetado.y : desejada.current.y === NO_PE;
+    desejada.current = noPe ? { ...alvo, y: NO_PE } : alvo;
+    gravar(chave, desejada.current);
     assentar(alvo, alvo.y < projetado.y - 1 ? MOLA_ELASTICA : MOLA_FOLHA);
   };
 
@@ -302,8 +312,17 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
 
   /** Leva a janela de volta para dentro da tela, depois de ela mudar de altura sozinha. */
   const reassentar = useCallback(() => {
-    if (!gesto.current && !desligadoRef.current) assentar(dentro(geo.current));
+    if (!gesto.current && !desligadoRef.current) assentar(dentro(desejada.current));
   }, [assentar, dentro]);
+
+  /** No quadro em que a janela muda de altura: quem mora no pé cresce para cima, sem cobrir a barra. */
+  const acompanharAltura = useCallback(() => {
+    if (gesto.current || desligadoRef.current || desejada.current.y !== NO_PE) return;
+    parar();
+    vel.current = { x: 0, y: 0, w: 0 };
+    geo.current = dentro(desejada.current);
+    pintar();
+  }, [dentro, parar, pintar]);
 
   return {
     janelaRef,
@@ -312,5 +331,6 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
     /** Espalhe na alça do canto. */
     canto: { onPointerDown: (e: React.PointerEvent<HTMLElement>) => comecar('redimensionar', e), ...ponteiro },
     reassentar,
+    acompanharAltura,
   };
 }
