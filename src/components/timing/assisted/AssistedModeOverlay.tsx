@@ -64,7 +64,7 @@ const RecordingBar: React.FC<{
       bg-[#cc0000] text-white text-[10px] font-bold select-none border-b-2 border-[#990000]">
       <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
       <span>{mode === 'structural' ? 'Estrutura' : 'Letras'}</span>
-      {lineContext && <span className="opacity-70">— {lineContext}</span>}
+      {lineContext && <span className="opacity-70">· {lineContext}</span>}
       <span className="font-mono ml-1 tabular-nums">{formatSeconds(elapsed)}</span>
 
       <span className="ml-auto opacity-70 font-normal">{t('timing.guiadoMarcar')}</span>

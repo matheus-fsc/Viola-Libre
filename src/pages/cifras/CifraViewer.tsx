@@ -3391,7 +3391,7 @@ export const CifraViewer: React.FC = () => {
                     rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
                     onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                     onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
-                    valor={effectiveBpm ?? '—'}
+                    valor={effectiveBpm ?? '-'}
                     corValor={bpmModified ? '#cc3300' : '#005500'}
                   />
                   {(bpmModified || durationStr) && (
@@ -3542,7 +3542,7 @@ export const CifraViewer: React.FC = () => {
                     rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
                     onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                     onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
-                    valor={effectiveBpm ?? '—'}
+                    valor={effectiveBpm ?? '-'}
                     corValor={bpmModified ? '#cc3300' : '#005500'}
                   />
                 </CampoPainel>
@@ -3869,7 +3869,7 @@ export const CifraViewer: React.FC = () => {
                     key={i}
                     originalText={seg.content}
                     targetStrings={currentTuning.strings}
-                    targetLabel={`${currentInst.name} — ${currentTuning.name.split(' (')[0]}`}
+                    targetLabel={`${currentInst.name} · ${currentTuning.name.split(' (')[0]}`}
                     extraSemitones={transposeOffset}
                     posIdx={tabPosIdx}
                     timingLines={seg}
@@ -4187,7 +4187,7 @@ export const CifraViewer: React.FC = () => {
                         onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                         onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
                       >
-                        <span className={bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}>{effectiveBpm ?? '—'}{bpmModified ? '*' : ''}</span>
+                        <span className={bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}>{effectiveBpm ?? '-'}{bpmModified ? '*' : ''}</span>
                       </Stepper>
                     </LinhaAjuste>
                     {bpmModified && (

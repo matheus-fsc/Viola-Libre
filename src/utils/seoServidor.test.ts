@@ -34,3 +34,14 @@ describe('seoDoCaminho', () => {
     }
   });
 });
+
+describe('títulos sem travessão', () => {
+  it('nenhuma página injeta travessão no título ou na descrição', () => {
+    for (const p of ['/cifras/almir-sater/tocando-em-frente', '/cifras/almir-sater', '/cifras/a/b/print',
+      '/chords', '/treinos', '/afinador', '/ouvido', '/cifras', '/cifras/gerar', '/cifras/mashup']) {
+      const seo = seoDoCaminho(p);
+      expect(seo?.title, p).not.toMatch(/[—–]/);
+      expect(seo?.description, p).not.toMatch(/[—–]/);
+    }
+  });
+});
