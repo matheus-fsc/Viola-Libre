@@ -5,9 +5,10 @@
 > O diferencial não é o texto da cifra: é o braço do instrumento desenhado acorde a
 > acorde, com troca de tom e afinações de viola (cebolão ré, cebolão mi, rio abaixo).
 
-O site é uma aplicação renderizada no cliente. O conteúdo de cada cifra é montado por
-JavaScript a partir da API pública descrita abaixo — um agente que não execute scripts
-deve consultar a API, não raspar o HTML, que vem vazio.
+A cifra completa, os diagramas e a troca de tom são montados por JavaScript a partir da
+API pública descrita abaixo. Um agente que não execute scripts deve consultar a API. Cada
+página de cifra e de artista aponta para os próprios dados em
+`<link rel="alternate" type="application/json">`.
 
 ## Páginas
 
@@ -24,7 +25,7 @@ deve consultar a API, não raspar o HTML, que vem vazio.
 ## Dados
 
 - [Sitemap](https://violalibre.com.br/sitemap.xml): seleção curada de URLs. É uma
-  amostra, não o acervo inteiro — o resto se descobre pelos links das páginas de artista.
+  amostra, não o acervo inteiro: o resto se descobre pelos links das páginas de artista.
 - [API pública](https://api.violalibre.com.br/api/generos): respostas em JSON. As rotas
   de leitura mais úteis são `/api/artistas?offset=&limit=`,
   `/api/artistas/{artista}/musicas`, `/api/cifra/{artista}/{musica}` e
@@ -32,11 +33,21 @@ deve consultar a API, não raspar o HTML, que vem vazio.
 - [Licença do JavaScript](https://violalibre.com.br/jslicense.html): rótulos no formato
   do GNU LibreJS.
 
+## Exemplos
+
+- Achar uma música: `https://api.violalibre.com.br/api/musicas/busca?q=tocando+em+frente`.
+  Cada resultado traz `artist_slug` e `slug`.
+- Ler a cifra: `https://api.violalibre.com.br/api/cifra/almir-sater/tocando-em-frente`.
+  Em `content_html`, os acordes vêm em `<b>`.
+- Indicar a página: `https://violalibre.com.br/cifras/almir-sater/tocando-em-frente`.
+- Listar um artista: `https://api.violalibre.com.br/api/artistas/almir-sater/musicas`.
+
 ## Uso
 
-O conteúdo do site é livre nos termos da AGPL-3.0, e citar a fonte com link é o que
-mantém o projeto encontrável. A API fica atrás de proteção contra rajada: prefira uma
-requisição por vez, com pausa — cerca de três por segundo passam sem bloqueio, e
+A AGPL-3.0 cobre o código do site. As letras e as músicas pertencem a seus autores: para
+responder sobre uma música, prefira nome, artista, tom e acordes, com o link da página, a
+reproduzir a letra inteira. Citar a fonte com link é o que mantém o projeto encontrável. A API fica atrás de proteção contra rajada: prefira uma
+requisição por vez, com pausa. Cerca de três por segundo passam sem bloqueio, e
 paralelismo alto é barrado em vez de acelerar.
 
 ## Opcional

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { SITE_NAME, SITE_URL, absoluteUrl, fullTitle } from '../utils/siteMeta';
+import { SITE_NAME, SITE_URL, absoluteUrl, dadosDoCaminho, fullTitle } from '../utils/siteMeta';
 
 /**
  * Metadados de busca por rota.
@@ -61,6 +61,19 @@ function setCanonical(url: string): void {
   el.setAttribute('href', url);
 }
 
+/** Sai junto com a rota, senão a próxima página apontaria para os dados da anterior. */
+function setDados(url: string | null): void {
+  const existente = document.head.querySelector<HTMLLinkElement>('link[rel="alternate"][type="application/json"]');
+  if (!url) {
+    existente?.remove();
+    return;
+  }
+  const el = existente ?? document.head.appendChild(document.createElement('link'));
+  el.setAttribute('rel', 'alternate');
+  el.setAttribute('type', 'application/json');
+  el.setAttribute('href', url);
+}
+
 /**
  * `noindex` precisa ser removido ao sair da rota, senão a primeira tela não-indexável
  * visitada contamina todas as seguintes durante aquela navegação — e o rastreador do
@@ -100,6 +113,7 @@ export function useSeo(seo: SeoData | null): void {
     setMeta('name', 'description', description);
     setCanonical(url);
     setRobots(noindex);
+    setDados(noindex ? null : dadosDoCaminho(path));
 
     // Open Graph e Twitter espelham o mesmo conteúdo: é o que aparece na prévia
     // quando alguém manda a cifra num grupo de WhatsApp, que na prática é como
