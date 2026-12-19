@@ -25,7 +25,7 @@ página de cifra e de artista aponta para os próprios dados em
 ## Dados
 
 - [Sitemap](https://violalibre.com.br/sitemap.xml): seleção curada de URLs. É uma
-  amostra, não o acervo inteiro — o resto se descobre pelos links das páginas de artista.
+  amostra, não o acervo inteiro: o resto se descobre pelos links das páginas de artista.
 - [API pública](https://api.violalibre.com.br/api/generos): respostas em JSON. As rotas
   de leitura mais úteis são `/api/artistas?offset=&limit=`,
   `/api/artistas/{artista}/musicas`, `/api/cifra/{artista}/{musica}` e
@@ -47,7 +47,7 @@ página de cifra e de artista aponta para os próprios dados em
 A AGPL-3.0 cobre o código do site. As letras e as músicas pertencem a seus autores: para
 responder sobre uma música, prefira nome, artista, tom e acordes, com o link da página, a
 reproduzir a letra inteira. Citar a fonte com link é o que mantém o projeto encontrável. A API fica atrás de proteção contra rajada: prefira uma
-requisição por vez, com pausa — cerca de três por segundo passam sem bloqueio, e
+requisição por vez, com pausa. Cerca de três por segundo passam sem bloqueio, e
 paralelismo alto é barrado em vez de acelerar.
 
 ## Opcional
