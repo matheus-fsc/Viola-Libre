@@ -548,7 +548,7 @@ export const TimingTimeline: React.FC<TimingTimelineProps> = ({
                 const hasLink = !!mk.targetMarkerId;
                 return (
                   <div key={mk.id}
-                    title={`${m.name} — ${m.description} (${formatSeconds(mk.time)})${isLinkable && !hasLink ? ' · sem destino vinculado (clique para vincular)' : ''}`}
+                    title={`${m.name} · ${m.description} (${formatSeconds(mk.time)})${isLinkable && !hasLink ? ' · sem destino vinculado (clique para vincular)' : ''}`}
                     onClick={() => isLinkable && onMarkerClick?.(mk.id)}
                     className={`absolute top-0 bottom-0 z-20 pointer-events-auto ${isLinkable ? 'cursor-pointer' : 'cursor-help'}`}
                     style={{ left: `${left}%` }}

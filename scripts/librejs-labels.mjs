@@ -66,7 +66,7 @@ function buildSourceArchive() {
   try {
     sha = git(['rev-parse', 'HEAD']);
   } catch {
-    console.warn('[librejs] sem repositório git — a coluna de fonte vai apontar para o branch principal');
+    console.warn('[librejs] sem repositório git: a coluna de fonte vai apontar para o branch principal');
     const slug = repoSlug() ?? 'matheus-fsc/Viola-Libre';
     return { href: `https://github.com/${slug}/archive/refs/heads/main.tar.gz`, label: 'main.tar.gz' };
   }
@@ -89,7 +89,7 @@ function buildSourceArchive() {
     git(['archive', '--format=tar.gz', `--prefix=viola-libre-${short}/`, '-o', join(outDir, name), sha]);
     return { href: `/${SOURCE_DIR_NAME}/${name}`, label: name };
   } catch (err) {
-    console.warn(`[librejs] git archive falhou (${err.message}) — usando o arquivo do GitHub no commit ${short}`);
+    console.warn(`[librejs] git archive falhou (${err.message}): usando o arquivo do GitHub no commit ${short}`);
     const slug = repoSlug() ?? 'matheus-fsc/Viola-Libre';
     return { href: `https://github.com/${slug}/archive/${sha}.tar.gz`, label: `${short}.tar.gz` };
   }
@@ -114,7 +114,7 @@ function renderLabelsPage(scripts, source, deps) {
       </tr>`).join('\n');
 
   const depItems = deps.map(dep =>
-    `      <li><code>${escapeHtml(dep.name)}</code> ${escapeHtml(dep.version)} — ${escapeHtml(dep.license)}</li>`
+    `      <li><code>${escapeHtml(dep.name)}</code> ${escapeHtml(dep.version)} · ${escapeHtml(dep.license)}</li>`
   ).join('\n');
 
   // Página deliberadamente sem JavaScript e sem recurso externo: ela precisa ser
@@ -124,7 +124,7 @@ function renderLabelsPage(scripts, source, deps) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Licenças do JavaScript — Viola Libre</title>
+    <title>Licenças do JavaScript | Viola Libre</title>
     <meta name="robots" content="noindex" />
     <style>
       body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 2rem 1rem; line-height: 1.6; color: #1a1a1a; background: #fff; }
@@ -159,7 +159,7 @@ ${rows}
       envolvidas são compatíveis com a AGPL, então a obra combinada é distribuída sob a
       <a href="${escapeHtml(LICENSE.humanUrl)}">GNU AGPL versão 3</a>; os termos originais de cada
       biblioteca continuam valendo para ela isoladamente. O tarball da terceira coluna é a árvore
-      do repositório no commit exato que gerou este build — <code>npm ci &amp;&amp; npm run build</code>
+      do repositório no commit exato que gerou este build: <code>npm ci &amp;&amp; npm run build</code>
       reconstrói o arquivo minificado a partir dele.
     </p>
 
@@ -172,8 +172,8 @@ ${depItems}
     <p>
       O player de vídeo do YouTube (<code>https://www.youtube.com/iframe_api</code>) é JavaScript
       não-livre e por isso <strong>nunca</strong> é carregado automaticamente: ele só entra em cena
-      depois de um clique explícito, num botão que avisa disso. Todo o resto do site — cifras,
-      dicionário de acordes, transposição, auto-rolagem e o editor de timing — funciona sem ele.
+      depois de um clique explícito, num botão que avisa disso. Todo o resto do site (cifras,
+      dicionário de acordes, transposição, auto-rolagem e o editor de timing) funciona sem ele.
     </p>
     <p>
       Os timbres de instrumento vêm de
@@ -197,13 +197,13 @@ ${depItems}
 
 function main() {
   if (!existsSync(DIST_DIR)) {
-    console.error('[librejs] dist/ não existe — rode o build antes deste script.');
+    console.error('[librejs] dist/ não existe: rode o build antes deste script.');
     process.exit(1);
   }
 
   const scripts = listDistScripts();
   if (scripts.length === 0) {
-    console.error('[librejs] nenhum .js encontrado no dist — build incompleto?');
+    console.error('[librejs] nenhum .js encontrado no dist: build incompleto?');
     process.exit(1);
   }
 

@@ -99,7 +99,7 @@ export function PainelOffline({ cache, total, onAviso }: {
     const r = await cache.baixarTudo();
     if (!r) return;
     if (r.cancelado) {
-      onAviso('ok', `Interrompido — ${r.baixadas} cifra(s) já ficaram guardadas.`);
+      onAviso('ok', `Interrompido: ${r.baixadas} cifra(s) já ficaram guardadas.`);
       return;
     }
     // A falha é informada, não escondida: numa estante de quarenta, saber que duas não
@@ -108,7 +108,7 @@ export function PainelOffline({ cache, total, onAviso }: {
       r.falhas > 0 ? 'erro' : 'ok',
       r.falhas > 0
         ? `${r.baixadas} guardada(s), ${r.falhas} não encontrada(s) no acervo.`
-        : `${r.baixadas} cifra(s) guardadas — ${formatarBytes(r.bytes)} no aparelho.`
+        : `${r.baixadas} cifra(s) guardadas, ${formatarBytes(r.bytes)} no aparelho.`
     );
   };
 
