@@ -50,7 +50,7 @@ export const LineLinkWizardOverlay: React.FC = () => {
   const lineInfo = hasLines
     ? `Linhas ${Math.min(selectionStart!, selectionEnd!) + 1}–${Math.max(selectionStart!, selectionEnd!) + 1} selecionadas`
     : selectionStart !== null
-      ? `Linha inicial ${selectionStart + 1} — clique na linha final`
+      ? `Linha inicial ${selectionStart + 1}: clique na linha final`
       : 'Clique na linha inicial do trecho na cifra abaixo';
 
   return (

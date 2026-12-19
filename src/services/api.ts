@@ -112,7 +112,7 @@ const CHAVE_PUBLICA: string = import.meta.env.VITE_VIOLA_PUBLIC_KEY || '';
 
 if (import.meta.env.DEV && !CHAVE_PUBLICA) {
   console.warn(
-    '[api] VITE_VIOLA_PUBLIC_KEY ausente — as rotas de escrita vão responder 403. ' +
+    '[api] VITE_VIOLA_PUBLIC_KEY ausente: as rotas de escrita vão responder 403. ' +
       'Confira o .env: a variável PRECISA do prefixo VITE_ para chegar ao cliente.',
   );
 }

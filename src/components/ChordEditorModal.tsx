@@ -248,7 +248,7 @@ export const ChordEditorModal: React.FC<ChordEditorModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="bg-white border border-[#808080] p-2 font-mono">
               <span className="text-[9px] text-gray-500 font-bold block">{t('acordes.resultaEm')}</span>
-              <span className="text-sm font-bold text-[#002fa7]">{detected[0]?.chordName ?? '—'}</span>
+              <span className="text-sm font-bold text-[#002fa7]">{detected[0]?.chordName ?? '-'}</span>
               {detected.length > 1 && (
                 <span className="text-[9px] text-gray-600 block truncate">{t('acordes.tambem', { acordes: detected.slice(1).map(d => d.chordName).join(', ') })}</span>
               )}
@@ -260,7 +260,7 @@ export const ChordEditorModal: React.FC<ChordEditorModalProps> = ({
             <div className="bg-white border border-[#808080] p-2 font-mono">
               <span className="text-[9px] text-gray-500 font-bold block">{t('acordes.notas')}</span>
               <span className="text-xs font-bold text-[#228b22] truncate block">
-                {frets.map((f, i) => (f === -1 ? null : noteAt(i, f))).filter(Boolean).join(', ') || '—'}
+                {frets.map((f, i) => (f === -1 ? null : noteAt(i, f))).filter(Boolean).join(', ') || '-'}
               </span>
             </div>
           </div>

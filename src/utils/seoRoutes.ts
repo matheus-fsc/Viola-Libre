@@ -55,7 +55,7 @@ export function tabSeo(t: Traduzir, tab: Exclude<TabId, 'cifras'>): SeoData {
 /** Página de uma cifra. Serve ao `CifraViewer` e ao HTML do servidor (`seoServidor`). */
 export function cifraSeo(musica: string, artista: string, path: string): SeoData {
   return {
-    title: `${musica} — ${artista} (Cifra)`,
+    title: `${musica}, de ${artista} (Cifra)`,
     description: `Cifra de ${musica}, de ${artista}, com os acordes desenhados no braço da viola caipira, violão e cavaquinho. Troque o tom e veja as variações de cada acorde.`,
     path,
   };
