@@ -53,7 +53,7 @@ export const TimingEditorPage: React.FC = () => {
     <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2 gap-2 overflow-hidden">
       <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm shrink-0">
         <span className="truncate">
-          ✏️ Contribuir Timing{cifra ? ` — ${cifra.title}` : ''}
+          ✏️ Contribuir Timing{cifra ? ` · ${cifra.title}` : ''}
         </span>
         <button
           onClick={() => navigate(`/cifras/${artistSlug}/${songSlug}`)}

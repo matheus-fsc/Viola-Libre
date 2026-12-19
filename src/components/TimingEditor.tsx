@@ -54,16 +54,16 @@ const MARKER_META: Record<MarkerType, {
   description: string;
   pinColor: string;
 }> = {
-  segno:          { symbol: '𝄋', name: 'Segno',          pinColor: '#7c3aed', description: 'Ponto de referência — a música volta para cá quando indicado por "D.S."' },
-  coda:           { symbol: '𝄉', name: 'Coda',            pinColor: '#0f766e', description: 'Início do trecho final alternativo — a música pula para cá quando indicado "al Coda"' },
-  fine:           { symbol: 'Fine', name: 'Fine',         pinColor: '#b91c1c', description: 'Fim real da música — a música termina aqui quando retorna via D.C. ou D.S.' },
-  fermata:        { symbol: '𝄐', name: 'Fermata',         pinColor: '#1d4ed8', description: 'Nota sustentada — o músico segura essa nota mais tempo do que o ritmo indicaria' },
-  d_c_al_coda:   { symbol: 'D.C.', name: 'D.C. al Coda', pinColor: '#c2410c', description: 'Da Capo al Coda — volta ao início da música, toca até encontrar "al Coda" e então pula para 𝄉' },
-  d_s_al_coda:   { symbol: 'D.S.', name: 'D.S. al Coda', pinColor: '#c2410c', description: 'Dal Segno al Coda — volta ao 𝄋, toca até encontrar "al Coda" e então pula para 𝄉' },
-  d_c_al_fine:   { symbol: 'D.C.', name: 'D.C. al Fine', pinColor: '#a16207', description: 'Da Capo al Fine — volta ao início da música e toca até o marcador "Fine"' },
-  d_s_al_fine:   { symbol: 'D.S.', name: 'D.S. al Fine', pinColor: '#a16207', description: 'Dal Segno al Fine — volta ao 𝄋 e toca até o marcador "Fine"' },
-  first_ending:  { symbol: '[1.', name: '1ª Casa',        pinColor: '#065f46', description: '1ª Casa (1st ending) — trecho tocado apenas na primeira passagem; na repetição é substituído pela 2ª Casa' },
-  second_ending: { symbol: '[2.', name: '2ª Casa',        pinColor: '#065f46', description: '2ª Casa (2nd ending) — trecho alternativo tocado a partir da segunda passagem, substituindo a 1ª Casa' },
+  segno:          { symbol: '𝄋', name: 'Segno',          pinColor: '#7c3aed', description: 'Ponto de referência: a música volta para cá quando indicado por "D.S."' },
+  coda:           { symbol: '𝄉', name: 'Coda',            pinColor: '#0f766e', description: 'Início do trecho final alternativo: a música pula para cá quando indicado "al Coda"' },
+  fine:           { symbol: 'Fine', name: 'Fine',         pinColor: '#b91c1c', description: 'Fim real da música: a música termina aqui quando retorna via D.C. ou D.S.' },
+  fermata:        { symbol: '𝄐', name: 'Fermata',         pinColor: '#1d4ed8', description: 'Nota sustentada: o músico segura essa nota mais tempo do que o ritmo indicaria' },
+  d_c_al_coda:   { symbol: 'D.C.', name: 'D.C. al Coda', pinColor: '#c2410c', description: 'Da Capo al Coda: volta ao início da música, toca até encontrar "al Coda" e então pula para 𝄉' },
+  d_s_al_coda:   { symbol: 'D.S.', name: 'D.S. al Coda', pinColor: '#c2410c', description: 'Dal Segno al Coda: volta ao 𝄋, toca até encontrar "al Coda" e então pula para 𝄉' },
+  d_c_al_fine:   { symbol: 'D.C.', name: 'D.C. al Fine', pinColor: '#a16207', description: 'Da Capo al Fine: volta ao início da música e toca até o marcador "Fine"' },
+  d_s_al_fine:   { symbol: 'D.S.', name: 'D.S. al Fine', pinColor: '#a16207', description: 'Dal Segno al Fine: volta ao 𝄋 e toca até o marcador "Fine"' },
+  first_ending:  { symbol: '[1.', name: '1ª Casa',        pinColor: '#065f46', description: '1ª Casa (1st ending): trecho tocado apenas na primeira passagem; na repetição é substituído pela 2ª Casa' },
+  second_ending: { symbol: '[2.', name: '2ª Casa',        pinColor: '#065f46', description: '2ª Casa (2nd ending): trecho alternativo tocado a partir da segunda passagem, substituindo a 1ª Casa' },
   to_coda:       { symbol: 'al 𝄉', name: 'To Coda',       pinColor: '#0f766e', description: 'Ponto exato de onde a música salta para a Coda (𝄉) após o retorno' },
 };
 
@@ -585,7 +585,7 @@ export const TimingEditor: React.FC<TimingEditorProps> = ({ slug, artistSlug, vi
               {selectionStart !== null && selectionEnd !== null
                 ? `Linhas ${Math.min(selectionStart, selectionEnd) + 1}–${Math.max(selectionStart, selectionEnd) + 1} selecionadas`
                 : selectionStart !== null
-                  ? `Linha inicial ${selectionStart + 1} — clique na linha final`
+                  ? `Linha inicial ${selectionStart + 1}: clique na linha final`
                   : 'Clique na nova linha inicial do trecho na cifra abaixo'}
             </span>
           </div>
@@ -723,7 +723,7 @@ export const TimingEditor: React.FC<TimingEditorProps> = ({ slug, artistSlug, vi
                         type="number"
                         value={bpm ?? ''}
                         min={20} max={300} step={1}
-                        placeholder="—"
+                        placeholder="-"
                         onChange={e => setBpm(e.target.value ? Math.round(parseFloat(e.target.value)) : null)}
                         className="bevel-in bg-white px-1.5 py-0.5 text-xs w-12 outline-none font-mono"
                       />

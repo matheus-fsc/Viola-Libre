@@ -401,7 +401,7 @@ export const CifraPrintPage: React.FC = () => {
   useSeo(
     cifra
       ? {
-          title: `Imprimir ${cifra.title} — ${nomeArtista}`,
+          title: `Imprimir ${cifra.title}, de ${nomeArtista}`,
           description: `Versão para impressão da cifra de ${cifra.title}, de ${nomeArtista}.`,
           path: `${rotaCifra}/print`,
           noindex: true,
@@ -480,7 +480,7 @@ export const CifraPrintPage: React.FC = () => {
           html: tabComoHtml(
             seg.content,
             afinacao.strings,
-            `${instrumento.name} — ${afinacao.name.split(' (')[0]}`,
+            `${instrumento.name} · ${afinacao.name.split(' (')[0]}`,
             // Texto editado já vem com a tab convertida; transpor de novo a estragaria.
             textoEditado !== null ? 0 : transpose,
             posIdx,
@@ -715,7 +715,7 @@ export const CifraPrintPage: React.FC = () => {
     const cabecalho = [
       cifra.title,
       ...(nomeArtista ? [nomeArtista] : []),
-      `Tom: ${tomTexto} · ${instrumento.name} — ${afinacao.name.split(' (')[0]}`,
+      `Tom: ${tomTexto} · ${instrumento.name} · ${afinacao.name.split(' (')[0]}`,
       '='.repeat(60),
       '',
     ];
@@ -805,7 +805,7 @@ export const CifraPrintPage: React.FC = () => {
           {nomeArtista && <p className="folha-artista">{nomeArtista}</p>}
           <div className="folha-meta">
             <span>Tom: {tomTexto}</span>
-            <span>{instrumento.name} — {afinacao.name.split(' (')[0]}</span>
+            <span>{instrumento.name} · {afinacao.name.split(' (')[0]}</span>
             {cifra.bpm != null && <span>BPM: {cifra.bpm}</span>}
             {cifra.version_name && <span>{cifra.version_name}</span>}
           </div>

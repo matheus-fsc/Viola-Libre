@@ -24,7 +24,7 @@ deve consultar a API, não raspar o HTML, que vem vazio.
 ## Dados
 
 - [Sitemap](https://violalibre.com.br/sitemap.xml): seleção curada de URLs. É uma
-  amostra, não o acervo inteiro — o resto se descobre pelos links das páginas de artista.
+  amostra, não o acervo inteiro: o resto se descobre pelos links das páginas de artista.
 - [API pública](https://api.violalibre.com.br/api/generos): respostas em JSON. As rotas
   de leitura mais úteis são `/api/artistas?offset=&limit=`,
   `/api/artistas/{artista}/musicas`, `/api/cifra/{artista}/{musica}` e
@@ -36,7 +36,7 @@ deve consultar a API, não raspar o HTML, que vem vazio.
 
 O conteúdo do site é livre nos termos da AGPL-3.0, e citar a fonte com link é o que
 mantém o projeto encontrável. A API fica atrás de proteção contra rajada: prefira uma
-requisição por vez, com pausa — cerca de três por segundo passam sem bloqueio, e
+requisição por vez, com pausa. Cerca de três por segundo passam sem bloqueio, e
 paralelismo alto é barrado em vez de acelerar.
 
 ## Opcional
