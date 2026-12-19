@@ -36,19 +36,19 @@ const phrases = [
     section: "📜 Verso 1",
     lyrics: "Na bruma leve das paixões Que vêm de dentro",
     theory: [
-      "Sol (Tônica) — Ponto de partida estável na tônica de G Maior.",
-      "Lá (2º grau) — Nota de passagem ascendente.",
-      "Si (3ª maior) — Traz o brilho característico do modo maior.",
-      "Dó (4ª justa) — Subdominante. Ápice da frase, cria tensão suave.",
-      "Si — Retorno descendente na escala por graus conjuntos.",
-      "Lá — Nota de passagem que conduz à tônica.",
-      "Sol — Breve retorno ao centro de repouso.",
-      "Mi (6ª de G) — Repouso suave e incompleto na relativa menor.",
-      "Sol — Reinício da subfrase.",
-      "Lá — Nota de passagem.",
-      "Sol — Nota de passagem.",
-      "Lá — Tensão suspensa no segundo grau.",
-      "Lá — Sustentação em Lá (9ª do acorde de G)."
+      "Sol (Tônica): Ponto de partida estável na tônica de G Maior.",
+      "Lá (2º grau): Nota de passagem ascendente.",
+      "Si (3ª maior): Traz o brilho característico do modo maior.",
+      "Dó (4ª justa): Subdominante. Ápice da frase, cria tensão suave.",
+      "Si: Retorno descendente na escala por graus conjuntos.",
+      "Lá: Nota de passagem que conduz à tônica.",
+      "Sol: Breve retorno ao centro de repouso.",
+      "Mi (6ª de G): Repouso suave e incompleto na relativa menor.",
+      "Sol: Reinício da subfrase.",
+      "Lá: Nota de passagem.",
+      "Sol: Nota de passagem.",
+      "Lá: Tensão suspensa no segundo grau.",
+      "Lá: Sustentação em Lá (9ª do acorde de G)."
     ]
   },
   {
@@ -57,18 +57,18 @@ const phrases = [
     section: "📜 Verso 1",
     lyrics: "Tu vens chegando Pra brincar no meu quintal",
     theory: [
-      "Sol (7ª menor de Am) — Abre a frase com uma cor de 7ª sobre Lá menor.",
-      "Lá (Tônica de Am) — Repouso no segundo grau menor do tom de G.",
-      "Si (9ª de Am) — Tensão suave de nona.",
-      "Dó (3ª menor de Am) — Caráter menor bem definido.",
-      "Si (9ª) — Descida na escala.",
-      "Lá (Tônica de Am) — Nota de apoio.",
-      "Sol (7ª) — Passagem.",
-      "Mi (5ª de Am) — Nota estável do acorde.",
-      "Si (9ª de Am) — Início da resolução.",
-      "Lá (Tônica de Am) — Nota de apoio.",
-      "Sol (7ª) — Conexão.",
-      "Sol (7ª) — Sustentação da tensão preparando o Dó Maior."
+      "Sol (7ª menor de Am): Abre a frase com uma cor de 7ª sobre Lá menor.",
+      "Lá (Tônica de Am): Repouso no segundo grau menor do tom de G.",
+      "Si (9ª de Am): Tensão suave de nona.",
+      "Dó (3ª menor de Am): Caráter menor bem definido.",
+      "Si (9ª): Descida na escala.",
+      "Lá (Tônica de Am): Nota de apoio.",
+      "Sol (7ª): Passagem.",
+      "Mi (5ª de Am): Nota estável do acorde.",
+      "Si (9ª de Am): Início da resolução.",
+      "Lá (Tônica de Am): Nota de apoio.",
+      "Sol (7ª): Conexão.",
+      "Sol (7ª): Sustentação da tensão preparando o Dó Maior."
     ]
   },
   {
@@ -77,19 +77,19 @@ const phrases = [
     section: "📜 Verso 1",
     lyrics: "No teu cavalo Peito nu, cabelo ao vento",
     theory: [
-      "Sol (5ª de C) — Abertura da frase sobre o acorde subdominante.",
-      "Lá (6ª de C) — Nota de passagem.",
-      "Si (7ª maior de C) — Sonoridade lírica e moderna de 7ª maior.",
-      "Dó (Tônica de C) — Repouso no quarto grau do tom.",
-      "Si (7ª maior) — Passagem descendente.",
-      "Lá (6ª) — Nota de passagem.",
-      "Sol (5ª) — Nota de apoio.",
-      "Mi (3ª de C) — Terça maior do acorde, muito estável.",
-      "Sol — Nota de passagem.",
-      "Lá — Nota de passagem.",
-      "Sol — Passagem.",
-      "Lá — Passagem.",
-      "Mi (3ª de C) — Longo repouso na terça de C Maior."
+      "Sol (5ª de C): Abertura da frase sobre o acorde subdominante.",
+      "Lá (6ª de C): Nota de passagem.",
+      "Si (7ª maior de C): Sonoridade lírica e moderna de 7ª maior.",
+      "Dó (Tônica de C): Repouso no quarto grau do tom.",
+      "Si (7ª maior): Passagem descendente.",
+      "Lá (6ª): Nota de passagem.",
+      "Sol (5ª): Nota de apoio.",
+      "Mi (3ª de C): Terça maior do acorde, muito estável.",
+      "Sol: Nota de passagem.",
+      "Lá: Nota de passagem.",
+      "Sol: Passagem.",
+      "Lá: Passagem.",
+      "Mi (3ª de C): Longo repouso na terça de C Maior."
     ]
   },
   {
@@ -98,18 +98,18 @@ const phrases = [
     section: "📜 Verso 1",
     lyrics: "E o sol quarando Nossas roupas no varal",
     theory: [
-      "Sol (Tônica) — Retorno ao acorde inicial estável (G).",
-      "Lá (2º grau) — Passagem.",
-      "Si (3ª maior) — Brilho maior do tom principal.",
-      "Dó (4ª) — Tensão passageira.",
-      "Si (3ª) — Resolução.",
-      "Lá — Passagem.",
-      "Sol — Tônica.",
-      "Mi — Grau de passagem.",
-      "Si — Terça de G.",
-      "Lá — Segunda de G.",
-      "Sol — Tônica.",
-      "Sol — Resolução perfeita na tônica de Sol Maior!"
+      "Sol (Tônica): Retorno ao acorde inicial estável (G).",
+      "Lá (2º grau): Passagem.",
+      "Si (3ª maior): Brilho maior do tom principal.",
+      "Dó (4ª): Tensão passageira.",
+      "Si (3ª): Resolução.",
+      "Lá: Passagem.",
+      "Sol: Tônica.",
+      "Mi: Grau de passagem.",
+      "Si: Terça de G.",
+      "Lá: Segunda de G.",
+      "Sol: Tônica.",
+      "Sol: Resolução perfeita na tônica de Sol Maior!"
     ]
   },
 
@@ -120,19 +120,19 @@ const phrases = [
     section: "📜 Verso 2",
     lyrics: "Na bruma leve das paixões Que vêm de dentro",
     theory: [
-      "Sol (Tônica) — Reinício do ciclo melódico do verso.",
+      "Sol (Tônica): Reinício do ciclo melódico do verso.",
       "Lá (2º grau).",
       "Si (3ª maior).",
       "Dó (4ª justa).",
-      "Si — Descida.",
+      "Si: Descida.",
       "Lá.",
-      "Sol — Tônica.",
-      "Mi — 6º grau.",
+      "Sol: Tônica.",
+      "Mi: 6º grau.",
       "Sol.",
       "Lá.",
       "Sol.",
       "Lá.",
-      "Lá — Suspensão em Lá."
+      "Lá: Suspensão em Lá."
     ]
   },
   {
@@ -152,7 +152,7 @@ const phrases = [
       "Si.",
       "Lá.",
       "Sol.",
-      "Sol — Tensão estendida."
+      "Sol: Tensão estendida."
     ]
   },
   {
@@ -173,7 +173,7 @@ const phrases = [
       "Lá.",
       "Sol.",
       "Lá.",
-      "Mi — Repouso na terça de C."
+      "Mi: Repouso na terça de C."
     ]
   },
   {
@@ -188,13 +188,13 @@ const phrases = [
       "Dó (4ª).",
       "Si.",
       "Lá.",
-      "Sol — Tônica.",
+      "Sol: Tônica.",
       "Mi.",
-      "Si — Terça.",
-      "Lá — Segunda.",
-      "Sol — Tônica.",
-      "Lá (2º grau) — Variação melódica de conexão com a subida do refrão.",
-      "Sol — Resolução."
+      "Si: Terça.",
+      "Lá: Segunda.",
+      "Sol: Tônica.",
+      "Lá (2º grau): Variação melódica de conexão com a subida do refrão.",
+      "Sol: Resolução."
     ]
   },
 
@@ -206,10 +206,10 @@ const phrases = [
     lyrics: "Tu vens, tu vens",
     durations: [0.5, 1.5, 0.5, 1.5],
     theory: [
-      "Sol — Refrão abre em Mi menor (relativa menor), cor vibrante.",
-      "Ré (7ª de Em) — Salto ascendente dramático de quinta justa.",
-      "Mi (Tônica de Em) — Oitava alta! O clímax melódico.",
-      "Si (5ª de Em) — Queda de quarta, repousando na quinta de Em."
+      "Sol: Refrão abre em Mi menor (relativa menor), cor vibrante.",
+      "Ré (7ª de Em): Salto ascendente dramático de quinta justa.",
+      "Mi (Tônica de Em): Oitava alta! O clímax melódico.",
+      "Si (5ª de Em): Queda de quarta, repousando na quinta de Em."
     ]
   },
   {
@@ -218,14 +218,14 @@ const phrases = [
     section: "🔥 Refrão 1",
     lyrics: "Eu já escuto os teus sinais",
     theory: [
-      "Lá (3ª de F) — Sobre Fá Maior (bVII), um empréstimo modal do Mixolídio rústico nordestino.",
-      "Dó (5ª de F) — Caráter brilhante do acorde de Fá.",
-      "Si (7ª maior de C) — Transição para Dó Maior (IV).",
-      "Mi (3ª de C) — Apoio na terça de C.",
-      "Sol (Tônica de G) — Retorno triunfante à tônica G (I).",
-      "Lá (2º grau) — Passagem.",
-      "Sol — Tônica.",
-      "Sol — Repouso e finalização da cadência."
+      "Lá (3ª de F): Sobre Fá Maior (bVII), um empréstimo modal do Mixolídio rústico nordestino.",
+      "Dó (5ª de F): Caráter brilhante do acorde de Fá.",
+      "Si (7ª maior de C): Transição para Dó Maior (IV).",
+      "Mi (3ª de C): Apoio na terça de C.",
+      "Sol (Tônica de G): Retorno triunfante à tônica G (I).",
+      "Lá (2º grau): Passagem.",
+      "Sol: Tônica.",
+      "Sol: Repouso e finalização da cadência."
     ]
   },
   {
@@ -235,10 +235,10 @@ const phrases = [
     lyrics: "Tu vens, tu vens",
     durations: [0.5, 1.5, 0.5, 1.5],
     theory: [
-      "Sol — Tônica de G / 3ª de Em.",
-      "Ré — Salto para a nota aguda.",
-      "Mi — Oitava alta.",
-      "Si — Estabilização."
+      "Sol: Tônica de G / 3ª de Em.",
+      "Ré: Salto para a nota aguda.",
+      "Mi: Oitava alta.",
+      "Si: Estabilização."
     ]
   },
   {
@@ -247,14 +247,14 @@ const phrases = [
     section: "🔥 Refrão 1",
     lyrics: "Eu já escuto os teus sinais",
     theory: [
-      "Lá — Acorde Fá Maior.",
-      "Dó — Acorde Fá Maior.",
-      "Si — Acorde Dó Maior.",
-      "Mi — Acorde Dó Maior.",
-      "Sol — Acorde Sol Maior.",
-      "Lá — Passagem.",
-      "Sol — Tônica.",
-      "Sol — Resolução."
+      "Lá: Acorde Fá Maior.",
+      "Dó: Acorde Fá Maior.",
+      "Si: Acorde Dó Maior.",
+      "Mi: Acorde Dó Maior.",
+      "Sol: Acorde Sol Maior.",
+      "Lá: Passagem.",
+      "Sol: Tônica.",
+      "Sol: Resolução."
     ]
   },
 
@@ -265,7 +265,7 @@ const phrases = [
     section: "📜 Verso 3",
     lyrics: "A voz do anjo sussurrou no meu ouvido",
     theory: [
-      "Sol (7ª menor de Am) — Verso abre em Lá menor (IIm), tom melancólico e reflexivo.",
+      "Sol (7ª menor de Am): Verso abre em Lá menor (IIm), tom melancólico e reflexivo.",
       "Lá (Tônica de Am).",
       "Si (9ª).",
       "Dó (3ª menor).",
@@ -277,7 +277,7 @@ const phrases = [
       "Lá.",
       "Sol.",
       "Lá.",
-      "Lá — Repouso suspenso em Lá."
+      "Lá: Repouso suspenso em Lá."
     ]
   },
   {
@@ -286,7 +286,7 @@ const phrases = [
     section: "📜 Verso 3",
     lyrics: "Eu não duvido, já escuto os teus sinais",
     theory: [
-      "Sol (5ª de C) — Transição para Dó Maior (IV).",
+      "Sol (5ª de C): Transição para Dó Maior (IV).",
       "Lá (6ª).",
       "Si (7ª maior).",
       "Dó (Tônica).",
@@ -294,10 +294,10 @@ const phrases = [
       "Lá.",
       "Sol.",
       "Mi (3ª de C).",
-      "Si (3ª de G) — Transição para Sol Maior (I).",
+      "Si (3ª de G): Transição para Sol Maior (I).",
       "Lá (2º grau).",
       "Sol (Tônica).",
-      "Sol — Resolução perfeita."
+      "Sol: Resolução perfeita."
     ]
   },
   {
@@ -318,7 +318,7 @@ const phrases = [
       "Lá.",
       "Sol.",
       "Lá.",
-      "Mi — Repouso na terça de C / quinta de Am."
+      "Mi: Repouso na terça de C / quinta de Am."
     ]
   },
   {
@@ -335,10 +335,10 @@ const phrases = [
       "Lá.",
       "Sol.",
       "Mi (3ª de C).",
-      "Si (3ª de G) — Resolução final para G.",
+      "Si (3ª de G): Resolução final para G.",
       "Lá.",
       "Sol.",
-      "Sol — Finalização."
+      "Sol: Finalização."
     ]
   },
 
@@ -350,10 +350,10 @@ const phrases = [
     lyrics: "Tu vens, tu vens",
     durations: [0.5, 1.5, 0.5, 1.5],
     theory: [
-      "Sol — Abertura em Em.",
-      "Ré — Salto agudo.",
-      "Mi — Pico agudo.",
-      "Si — Apoio."
+      "Sol: Abertura em Em.",
+      "Ré: Salto agudo.",
+      "Mi: Pico agudo.",
+      "Si: Apoio."
     ]
   },
   {
@@ -362,14 +362,14 @@ const phrases = [
     section: "🔥 Refrão 2",
     lyrics: "Eu já escuto os teus sinais",
     theory: [
-      "Lá — Acorde Fá Maior (Mixolídio).",
-      "Dó — Acorde Fá Maior.",
-      "Si — Acorde Dó Maior.",
-      "Mi — Acorde Dó Maior.",
-      "Sol — Acorde Sol Maior.",
+      "Lá: Acorde Fá Maior (Mixolídio).",
+      "Dó: Acorde Fá Maior.",
+      "Si: Acorde Dó Maior.",
+      "Mi: Acorde Dó Maior.",
+      "Sol: Acorde Sol Maior.",
       "Lá.",
       "Sol.",
-      "Sol — Resolução."
+      "Sol: Resolução."
     ]
   },
   {
@@ -391,14 +391,14 @@ const phrases = [
     section: "🔥 Refrão 2",
     lyrics: "Eu já escuto os teus sinais",
     theory: [
-      "Lá — Acorde Fá Maior.",
-      "Dó — Acorde Fá Maior.",
-      "Si — Acorde Dó Maior.",
-      "Mi — Acorde Dó Maior.",
-      "Sol — Acorde Sol Maior.",
+      "Lá: Acorde Fá Maior.",
+      "Dó: Acorde Fá Maior.",
+      "Si: Acorde Dó Maior.",
+      "Mi: Acorde Dó Maior.",
+      "Sol: Acorde Sol Maior.",
       "Lá.",
       "Sol.",
-      "Sol — Resolução final!"
+      "Sol: Resolução final!"
     ]
   }
 ];
@@ -428,7 +428,7 @@ const buildAnunciacaoPreset = (): PresetNote[] => {
         else chord = "G";
       }
       
-      const theory = phrase.theory[idx] || `${nName.toUpperCase()} — Nota da melodia.`;
+      const theory = phrase.theory[idx] || `${nName.toUpperCase()}: Nota da melodia.`;
       
       list.push({
         midi,
@@ -1079,7 +1079,7 @@ export const EarTranscription: React.FC<EarTranscriptionProps> = ({
             >
               <span className="font-bold text-gray-700 flex items-center gap-1.5">
                 📻 Áudio de Referência / Sample
-                {sampleName && <span className="font-normal text-[10px] text-[#002fa7] truncate max-w-[160px]">— {sampleName}</span>}
+                {sampleName && <span className="font-normal text-[10px] text-[#002fa7] truncate max-w-[160px]">· {sampleName}</span>}
               </span>
               <span className="text-gray-600 text-[10px]">{showSamplePlayer ? '▲ Fechar' : '▼ Abrir'}</span>
             </button>

@@ -67,7 +67,7 @@ export const LoopSaltoWizardOverlay: React.FC = () => {
       <div className="fixed top-0 left-0 right-0 z-[9997] flex items-center gap-2 px-3 py-1.5
         bg-[#0058e6] text-white text-[10px] font-bold select-none border-b-2 border-[#0040b0]">
         <span className="w-2 h-2 rounded-full bg-white animate-pulse shrink-0" />
-        <span>Repetição — {repeatLabel}</span>
+        <span>Repetição: {repeatLabel}</span>
         <span className="font-mono ml-1 tabular-nums">{formatSeconds(elapsed)}</span>
         <span className="ml-auto opacity-70 font-normal">{t('timing.loopMarcarFim')}</span>
         <button onClick={undoLast}

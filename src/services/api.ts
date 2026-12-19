@@ -10,7 +10,7 @@ import {
   mensagemDaApi,
   saiuDaManutencao,
 } from './manutencao';
-import { comRepeticao } from './falhaDeRede';
+import { BUSCA, comRepeticao } from './falhaDeRede';
 
 /**
  * Um pedido abortado não é uma falha: é o resultado esperado de o usuário ter digitado mais
@@ -26,6 +26,25 @@ const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+/**
+ * Nenhuma leitura espera para sempre: sem isto, uma conexão presa deixava a tela em
+ * "Carregando" até o Cloudflare desistir, quase dois minutos depois. Escrita fica de fora:
+ * desistir dela não desfaz o que o servidor já pode ter gravado.
+ */
+const LIMITE_DE_LEITURA_MS = 20_000;
+api.interceptors.request.use(config => {
+  if ((config.method ?? 'get').toLowerCase() === 'get' && !config.timeout) config.timeout = LIMITE_DE_LEITURA_MS;
+  return config;
+});
+
+/** Leitura que insiste: cada tentativa tem o próprio limite de tempo. */
+const ler = async <T>(url: string): Promise<T> =>
+  (await comRepeticao(timeout => api.get<T>(url, { timeout }))).data;
+
+/** O mesmo para as buscas, que são mais lentas e podem ser abortadas. */
+const lerBusca = async <T>(url: string, signal?: AbortSignal): Promise<T> =>
+  (await comRepeticao(timeout => api.get<T>(url, { signal, timeout }), BUSCA.esperas, BUSCA.limites)).data;
 
 /**
  * Janela de manutenção da API: repetir em silêncio em vez de mostrar erro.
@@ -93,7 +112,7 @@ const CHAVE_PUBLICA: string = import.meta.env.VITE_VIOLA_PUBLIC_KEY || '';
 
 if (import.meta.env.DEV && !CHAVE_PUBLICA) {
   console.warn(
-    '[api] VITE_VIOLA_PUBLIC_KEY ausente — as rotas de escrita vão responder 403. ' +
+    '[api] VITE_VIOLA_PUBLIC_KEY ausente: as rotas de escrita vão responder 403. ' +
       'Confira o .env: a variável PRECISA do prefixo VITE_ para chegar ao cliente.',
   );
 }
@@ -203,8 +222,7 @@ export const getArtistsPaginated = async (
   const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
   if (letra) params.set('letra', letra);
   if (q) params.set('q', q);
-  const { data } = await api.get<ArtistPage>(`/api/artistas?${params}`, { signal });
-  return data;
+  return lerBusca<ArtistPage>(`/api/artistas?${params}`, signal);
 };
 
 export const getInitialArtists = async (): Promise<Artist[]> => {
@@ -221,7 +239,7 @@ export const getArtists = async (): Promise<Artist[]> => {
 
 export const getSongs = async (artistSlug: string): Promise<Song[]> => {
   if (cache.songs[artistSlug]) return cache.songs[artistSlug];
-  const { data } = await comRepeticao(() => api.get<Song[]>(`/api/artistas/${artistSlug}/musicas`));
+  const data = await ler<Song[]>(`/api/artistas/${artistSlug}/musicas`);
   cache.songs[artistSlug] = data;
   return data;
 };
@@ -248,8 +266,7 @@ export interface GlobalSearchResult {
 
 export const searchSongsGlobal = async (query: string, signal?: AbortSignal): Promise<GlobalSearchResult[]> => {
   if (query.length < 2) return [];
-  const { data } = await api.get<GlobalSearchResult[]>(`/api/musicas/busca?q=${encodeURIComponent(query)}`, { signal });
-  return data;
+  return lerBusca<GlobalSearchResult[]>(`/api/musicas/busca?q=${encodeURIComponent(query)}`, signal);
 };
 
 /**
@@ -269,7 +286,7 @@ export const registrarEscolhaNaBusca = (termo: string, songId: number): void => 
 
 export const getTopSongs = async (): Promise<GlobalSearchResult[]> => {
   if (cache.songs['top']) return cache.songs['top'] as unknown as GlobalSearchResult[];
-  const { data } = await api.get<GlobalSearchResult[]>('/api/rankings/top-musicas');
+  const data = await ler<GlobalSearchResult[]>('/api/rankings/top-musicas');
   cache.songs['top'] = data as unknown as Song[];
   return data;
 };
@@ -284,8 +301,8 @@ export const getTopSongs = async (): Promise<GlobalSearchResult[]> => {
 let maisBuscadasEmVoo: Promise<GlobalSearchResult[]> | null = null;
 export const getMaisBuscadas = (): Promise<GlobalSearchResult[]> => {
   if (!maisBuscadasEmVoo) {
-    maisBuscadasEmVoo = api.get<GlobalSearchResult[]>('/api/rankings/mais-buscadas')
-      .then(({ data }) => (Array.isArray(data) ? data : []))
+    maisBuscadasEmVoo = ler<GlobalSearchResult[]>('/api/rankings/mais-buscadas')
+      .then(data => (Array.isArray(data) ? data : []))
       .catch(err => {
         maisBuscadasEmVoo = null;
         throw err;
@@ -296,14 +313,14 @@ export const getMaisBuscadas = (): Promise<GlobalSearchResult[]> => {
 
 export const getTopLikes = async (): Promise<GlobalSearchResult[]> => {
   if (cache.topLikes) return cache.topLikes;
-  const { data } = await api.get<GlobalSearchResult[]>('/api/rankings/top-likes');
+  const data = await ler<GlobalSearchResult[]>('/api/rankings/top-likes');
   cache.topLikes = data;
   return data;
 };
 
 export const getGeneros = async (): Promise<string[]> => {
   if (cache.generos) return cache.generos;
-  const { data } = await api.get<string[]>('/api/generos');
+  const data = await ler<string[]>('/api/generos');
   cache.generos = data;
   return data;
 };
@@ -319,7 +336,7 @@ export const getGeneros = async (): Promise<string[]> => {
  */
 export const getArtistsByGenre = async (genre: string): Promise<Artist[]> => {
   if (cache.artistasPorGenero[genre]) return cache.artistasPorGenero[genre];
-  const { data } = await api.get<Artist[]>(`/api/generos/top?genero=${encodeURIComponent(genre)}`);
+  const data = await ler<Artist[]>(`/api/generos/top?genero=${encodeURIComponent(genre)}`);
   cache.artistasPorGenero[genre] = data;
   return data;
 };
@@ -347,7 +364,7 @@ export const getCifra = async (artistSlug: string, songSlug: string): Promise<Ci
   if (cache.cifras[cacheKey]) return cache.cifras[cacheKey];
 
   const daRede = async (): Promise<CifraDetail> => {
-    const { data } = await comRepeticao(() => api.get<CifraDetail>(`/api/cifra/${artistSlug}/${safeSongSlug}`));
+    const data = await ler<CifraDetail>(`/api/cifra/${artistSlug}/${safeSongSlug}`);
     cache.cifras[cacheKey] = data;
     // Só REFRESCA o que já estava guardado. Visitar uma cifra não é pedir para guardá-la:
     // o disco enche com o que o usuário escolheu salvar, não com o que passou por ele.
