@@ -45,3 +45,21 @@ describe('títulos sem travessão', () => {
     }
   });
 });
+
+describe('versões no índice', () => {
+  it('ficam a principal, as de viola e a simplificada', () => {
+    for (const p of ['/cifras/tom-jobim/chega-de-saudade', '/cifras/almir-sater/a-saudade-cifrasdeviola',
+      '/cifras/tom-jobim/chega-de-saudade/simplificada.html', '/cifras/t/amargurado/viola.html',
+      '/cifras/t/azulao/viola-caipira.html', '/cifras/t/rolinha/viola-em-re.html']) {
+      expect(seoDoCaminho(p)?.noindex, p).toBeFalsy();
+    }
+  });
+
+  it('as outras versões saem do índice', () => {
+    for (const p of ['/cifras/tom-jobim/chega-de-saudade/ggtwph.html', '/cifras/d/transe/indefinida-1.html',
+      '/cifras/d/lilas/ao-vivo.html', '/cifras/d/samurai/simplificada-2.html', '/cifras/t/x/versao-2.html',
+      '/cifras/t/garota/ukulele.html', '/cifras/t/a/completa.html']) {
+      expect(seoDoCaminho(p)?.noindex, p).toBe(true);
+    }
+  });
+});
