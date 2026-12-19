@@ -1,11 +1,14 @@
 import { cifraSeo } from '../../utils/seoRoutes';
-import { naoExiste } from '../../services/falhaDeRede';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import { RecordingTransposeNotice } from '../../components/timing/RecordingTransposeNotice';
 import { useChordNavigation } from '../../hooks/useChordNavigation';
 import { usePainelColante } from '../../hooks/usePainelColante';
 import { useLarguraMinima } from '../../hooks/useLarguraMinima';
 import { useInterfaceStore, type PosicaoPainel } from '../../stores/useInterfaceStore';
 import { SyncedMelody } from './SyncedMelody';
+import { Desdobra } from '../../components/Desdobra';
 import { MelodiaMenu } from './MelodiaMenu';
 import { SeloGerado } from './SeloGerado';
 import { BotaoTreinar, type EstadoTreino, type Ferramenta, CampoPainel, CartaoTarefa, ListaTarefas, PainelTarefa, PassoPainel, RotuloPainel } from './PainelFerramentas';
@@ -247,7 +250,8 @@ export const CifraViewer: React.FC = () => {
   const [cifra, setCifra] = useState<CifraDetail | null>(null);
   const [loading, setLoading] = useState(true);
   /** A API disse 404. Falha de rede ou limitador não conta: ver `falhaDeRede.ts`. */
-  const [inexistente, setInexistente] = useState(false);
+  const [falha, setFalha] = useState<TipoDeFalha | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [isFavoriting, setIsFavoriting] = useState(false);
   const navigate = useNavigate();
 
@@ -609,9 +613,13 @@ export const CifraViewer: React.FC = () => {
     if (artistSlug && songSlug) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setLoading(true);
-      setInexistente(false);
+      setFalha(null);
+      // Sem isto, se a próxima música falhasse, a anterior continuava na tela sob o endereço novo.
+      setCifra(null);
       setTransposeOffset(0);
+      let vivo = true;
       getCifra(artistSlug, songSlug).then((data) => {
+        if (!vivo) return;
         setCifra(data);
         
         // A sequência completa (com repetições, na ordem) alimenta a detecção de tom, que
@@ -623,12 +631,14 @@ export const CifraViewer: React.FC = () => {
         setLoading(false);
         incrementView(artistSlug, songSlug).catch(console.error);
       }).catch(err => {
+        if (!vivo) return;
         console.error(err);
-        setInexistente(naoExiste(err));
+        setFalha(tipoDeFalha(err));
         setLoading(false);
       });
+      return () => { vivo = false; };
     }
-  }, [artistSlug, songSlug]);
+  }, [artistSlug, songSlug, tentativa]);
 
   // Carrega as versões da música (mesmo título) para o seletor de versão
   useEffect(() => {
@@ -2517,7 +2527,7 @@ export const CifraViewer: React.FC = () => {
           // "Carregando…" como o título indexado se o rastreador tirasse a foto naquele
           // instante.
           null
-        : !inexistente
+        : falha !== 'inexistente'
           ? // A API falhou, mas não disse que a cifra não existe. Sem `noindex`, que
               // tiraria do índice uma página boa, e com a canônica própria, senão ela
               // ficaria com a da home que vem do `index.html`.
@@ -2585,22 +2595,35 @@ export const CifraViewer: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full bg-[var(--color-winxp-bg)] text-sm text-gray-600">
-        {t('cifra.carregando')}
-      </div>
+      <Carregando texto={t('cifra.carregando')} className="h-full min-h-[40vh] bg-[var(--color-winxp-bg)] p-4 text-sm text-gray-600 pele:bg-transparent pele:text-[var(--vs)]" />
     );
   }
 
   if (!cifra) {
+    const nomeDaMusica = prettifySlug(songSlug ?? '');
+    const linkDoArtista = (
+      <Link to={artistPath} className="inline-flex min-h-11 items-center font-bold text-[#14326f] underline">
+        {t('cifra.verTodasDoArtista', { artista: artistName })}
+      </Link>
+    );
     return (
-      <div className="flex flex-col items-center justify-center h-full bg-[var(--color-winxp-bg)]">
-        <h2 className="text-lg font-bold mb-2">{t(inexistente ? 'cifra.naoEncontrada' : 'cifra.falhaAoCarregar')}</h2>
-        <button 
-          onClick={() => navigate(-1)} 
-          className="bevel-out bg-[var(--color-winxp-panel)] px-4 py-1 text-sm font-bold active:border-t-gray-500 active:border-l-gray-500 active:border-b-white active:border-r-white"
-        >
-          {t('comum.voltar')}
-        </button>
+      <div className="flex h-full min-h-[40vh] flex-col items-center justify-center bg-[var(--color-winxp-bg)] p-4 pele:bg-transparent">
+        {falha && falha !== 'inexistente' ? (
+          <FalhaAoCarregar tipo={falha} titulo={`${t('cifra.falhaAoCarregar')}: ${nomeDaMusica}`} onRepetir={() => setTentativa(n => n + 1)}>
+            {linkDoArtista}
+          </FalhaAoCarregar>
+        ) : (
+          <div className="flex w-full max-w-xl flex-col gap-2 rounded-[4px] border border-gray-400 bg-white p-4 text-sm text-black vidro:rounded-[14px]">
+            <h2 className="m-0 text-lg font-bold">{t('cifra.naoEncontrada')}</h2>
+            <p className="m-0">{t('falha.cifraInexistente')}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link to={`/cifras?modo=musicas&busca=${encodeURIComponent(nomeDaMusica)}`} className="inline-flex min-h-11 items-center rounded-[4px] bg-[#316ac5] px-4 font-bold text-white no-underline vidro:rounded-xl">
+                {t('falha.buscarMusica')}
+              </Link>
+              {linkDoArtista}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -2611,7 +2634,7 @@ export const CifraViewer: React.FC = () => {
   const videoEncaixado = !isMobile && videoFixo && colunaDireitaCabe && showVideo && !!sourceVideoUrl;
   const conteudoPlayer = (
     <>
-      {melodyDock}
+      <Desdobra>{melodyDock}</Desdobra>
       {autoScroll && lineMode && totalTime > 0 && (
         <ScrollTimelineBar beats={showPulse ? beats : []} downbeats={showPulse && beats.length ? timingMedia?.downbeats : undefined} timeline={scrollTimeline} total={totalTime} elapsed={elapsedDisplay} repeats={repeatRanges}
           label={activeSegment?.label ?? currentSection} onSeek={seekToTime} />
@@ -3368,7 +3391,7 @@ export const CifraViewer: React.FC = () => {
                     rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
                     onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                     onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
-                    valor={effectiveBpm ?? '—'}
+                    valor={effectiveBpm ?? '-'}
                     corValor={bpmModified ? '#cc3300' : '#005500'}
                   />
                   {(bpmModified || durationStr) && (
@@ -3519,7 +3542,7 @@ export const CifraViewer: React.FC = () => {
                     rotuloMenos={t('cifra.bpmMenos')} rotuloMais={t('cifra.bpmMais')}
                     onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                     onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
-                    valor={effectiveBpm ?? '—'}
+                    valor={effectiveBpm ?? '-'}
                     corValor={bpmModified ? '#cc3300' : '#005500'}
                   />
                 </CampoPainel>
@@ -3846,7 +3869,7 @@ export const CifraViewer: React.FC = () => {
                     key={i}
                     originalText={seg.content}
                     targetStrings={currentTuning.strings}
-                    targetLabel={`${currentInst.name} — ${currentTuning.name.split(' (')[0]}`}
+                    targetLabel={`${currentInst.name} · ${currentTuning.name.split(' (')[0]}`}
                     extraSemitones={transposeOffset}
                     posIdx={tabPosIdx}
                     timingLines={seg}
@@ -4026,7 +4049,7 @@ export const CifraViewer: React.FC = () => {
           rolando={autoScroll}
           timeline={autoScroll && lineMode && totalTime > 0 ? (<>
             {!comTema && instrumentalIndicator(true)}
-            {melodyDock}
+            <Desdobra>{melodyDock}</Desdobra>
             {!comTema && linhaDeSecoes}
           </>
           ) : null}
@@ -4164,7 +4187,7 @@ export const CifraViewer: React.FC = () => {
                         onMenos={() => setLocalBpm(p => Math.max(20, (p ?? effectiveBpm ?? 100) - 1))}
                         onMais={() => setLocalBpm(p => Math.min(300, (p ?? effectiveBpm ?? 100) + 1))}
                       >
-                        <span className={bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}>{effectiveBpm ?? '—'}{bpmModified ? '*' : ''}</span>
+                        <span className={bpmModified ? 'text-[#cc3300]' : 'text-[#005500]'}>{effectiveBpm ?? '-'}{bpmModified ? '*' : ''}</span>
                       </Stepper>
                     </LinhaAjuste>
                     {bpmModified && (

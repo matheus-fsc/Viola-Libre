@@ -2,6 +2,9 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useT } from '../../i18n';
 import { useParams, useNavigate } from 'react-router-dom';
 import { getCifra, type CifraDetail } from '../../services/api';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import { TimingEditor } from '../../components/TimingEditor';
 import type { TimingContribution } from '../../services/timingApi';
 import { cifraTimingLines } from '../../services/cifraUtils';
@@ -16,9 +19,11 @@ export const TimingEditorPage: React.FC = () => {
   // O resultado guarda de qual música ele é: `loading` sai da comparação com a rota atual,
   // em vez de um setLoading(true) no começo do efeito, que custava um render em cascata.
   const chave = `${artistSlug}/${songSlug}`;
-  const [resultado, setResultado] = useState<{ chave: string; cifra: CifraDetail | null } | null>(null);
+  const [resultado, setResultado] = useState<{ chave: string; cifra: CifraDetail | null; falha?: TipoDeFalha } | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const loading = resultado?.chave !== chave;
   const cifra = loading ? null : resultado.cifra;
+  const falha = loading ? undefined : resultado.falha;
 
   useEffect(() => {
     if (!artistSlug || !songSlug) return;
@@ -27,10 +32,10 @@ export const TimingEditorPage: React.FC = () => {
       .then(c => { if (!cancelado) setResultado({ chave: `${artistSlug}/${songSlug}`, cifra: c }); })
       .catch(err => {
         console.error(err);
-        if (!cancelado) setResultado({ chave: `${artistSlug}/${songSlug}`, cifra: null });
+        if (!cancelado) setResultado({ chave: `${artistSlug}/${songSlug}`, cifra: null, falha: tipoDeFalha(err) });
       });
     return () => { cancelado = true; };
-  }, [artistSlug, songSlug]);
+  }, [artistSlug, songSlug, tentativa]);
 
   const lines = useMemo(() => cifra ? cifraTimingLines(cifra.content_html) : [], [cifra]);
 
@@ -48,7 +53,7 @@ export const TimingEditorPage: React.FC = () => {
     <div className="flex flex-col h-full bg-[var(--color-winxp-bg)] p-2 gap-2 overflow-hidden">
       <div className="winxp-gradient-blue text-white px-2 py-1 flex items-center justify-between font-bold text-sm shrink-0">
         <span className="truncate">
-          ✏️ Contribuir Timing{cifra ? ` — ${cifra.title}` : ''}
+          ✏️ Contribuir Timing{cifra ? ` · ${cifra.title}` : ''}
         </span>
         <button
           onClick={() => navigate(`/cifras/${artistSlug}/${songSlug}`)}
@@ -59,10 +64,18 @@ export const TimingEditorPage: React.FC = () => {
       </div>
 
       {loading && (
-        <p className="text-xs text-gray-500 text-center py-10">{t('cifra.carregando')}</p>
+        <Carregando texto={t('cifra.carregando')} className="py-10 text-sm text-gray-600" />
       )}
 
-      {!loading && !cifra && (
+      {falha && falha !== 'inexistente' && (
+        <FalhaAoCarregar
+          tipo={falha}
+          titulo={t('cifra.falhaAoCarregar')}
+          onRepetir={() => { setResultado(null); setTentativa(n => n + 1); }}
+        />
+      )}
+
+      {falha === 'inexistente' && (
         <p className="text-xs text-[#cc3300] text-center py-10">{t('cifra.timingNaoEncontrada')}</p>
       )}
 

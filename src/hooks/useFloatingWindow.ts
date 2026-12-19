@@ -205,14 +205,27 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
   }, [assentar, dentro]);
 
   // A barra cresce ao ligar a melodia e some ao parar: se ela alcançar a janela, empurra.
+  // Enquanto a própria barra se anima, a janela vai colada nela, no mesmo quadro.
   useEffect(() => {
+    const colar = new ResizeObserver(entradas => {
+      if (gesto.current || desligadoRef.current) return;
+      if (!animacoesDesligadas() && !entradas.some(e => e.target.hasAttribute('data-animando'))) return;
+      parar();
+      vel.current = { x: 0, y: 0, w: 0 };
+      geo.current = dentro(desejada.current);
+      pintar();
+    });
+    const observarBarras = () => document.querySelectorAll(SELETOR_BARRAS).forEach(el => colar.observe(el));
+    observarBarras();
     const timer = setInterval(() => {
+      observarBarras();
+      if (document.querySelector(`${SELETOR_BARRAS}[data-animando]`)) return;
       if (gesto.current || quadro.current !== null || desligadoRef.current) return;
       const alvo = dentro(desejada.current);
       if (Math.abs(alvo.y - geo.current.y) > 1) assentar(alvo, MOLA_ELASTICA);
     }, 300);
-    return () => clearInterval(timer);
-  }, [assentar, dentro]);
+    return () => { clearInterval(timer); colar.disconnect(); };
+  }, [assentar, dentro, parar, pintar]);
 
   useEffect(() => parar, [parar]);
 
@@ -279,6 +292,11 @@ export function useFloatingWindow({ chave, inicial, baseOcupada = 0, desligado =
     gesto.current = null;
     janelaRef.current?.removeAttribute('data-arrastando');
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    // Um toque sem arrastar não é escolha de lugar: a janela segue para onde já morava.
+    if (Math.hypot(e.clientX - g.px, e.clientY - g.py) < 6 && Math.hypot(g.bruto.x - g.inicio.x, g.bruto.y - g.inicio.y, g.bruto.w - g.inicio.w) < 6) {
+      assentar(dentro(desejada.current));
+      return;
+    }
     // Amostra da soltura: dedo parado antes de soltar não gera pointermove.
     g.amostras.x.push({ t: e.timeStamp, x: g.bruto.x });
     g.amostras.y.push({ t: e.timeStamp, x: g.bruto.y });

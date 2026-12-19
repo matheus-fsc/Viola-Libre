@@ -13,6 +13,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../i18n';
+import { Desdobra } from '../../components/Desdobra';
 import { useToqueFora } from '../../hooks/useToqueFora';
 import { useDragSheet } from '../../hooks/useDragSheet';
 import { Activity, ArrowLeftRight, Check, ChevronDown, ChevronRight, CircleCheck, FastForward, Flag, Gauge, Hand, Pause, Repeat, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
@@ -407,7 +408,7 @@ export function TransporteMobile(p: TransporteProps) {
           </span>
         </div>
       )}
-      {expandido && (
+      <Desdobra>{expandido && (
         <div className="mx-1.5 mb-1.5 flex flex-col gap-1.5 bevel-in bg-white/70 px-2 pb-2 pt-1">
           <span className="flex items-center gap-1 text-[11px] font-bold text-[#215dc6]">
             <Settings size={12} strokeWidth={2.5} aria-hidden /> {t('cifra.barraAjustes')}
@@ -457,7 +458,7 @@ export function TransporteMobile(p: TransporteProps) {
             <span className="text-[11px] font-bold text-[#660033] truncate" title={p.secao}>{p.secao}</span>
           )}
         </div>
-      )}
+      )}</Desdobra>
     </div>
   );
 }

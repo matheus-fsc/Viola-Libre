@@ -15,6 +15,9 @@ import { tSeo, useT, type Chave } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Maximize2, Minus, Music2, Plus } from 'lucide-react';
 import { getCifra } from '../../services/api';
+import { tipoDeFalha, type TipoDeFalha } from '../../services/falhaDeRede';
+import { FalhaAoCarregar } from '../../components/FalhaAoCarregar';
+import { Carregando } from '../../components/Carregando';
 import type { CifraDetail } from '../../services/api';
 import { detectKey } from '../../engine/detectKey';
 import type { PapelDeAcorde } from '../../engine/detectKey';
@@ -82,7 +85,8 @@ export function GrafoPage() {
   const { artistSlug, songSlug } = useParams<{ artistSlug: string; songSlug: string }>();
   const navigate = useNavigate();
   const [cifra, setCifra] = useState<CifraDetail | null>(null);
-  const [erro, setErro] = useState(false);
+  const [falha, setFalha] = useState<TipoDeFalha | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [foco, setFoco] = useState<string | null>(null);
   const [fixado, setFixado] = useState<string | null>(null);
   const [minimo, setMinimo] = useState(1);
@@ -220,9 +224,9 @@ export function GrafoPage() {
     let vivo = true;
     getCifra(artistSlug, songSlug)
       .then(d => { if (vivo) setCifra(d); })
-      .catch(() => { if (vivo) setErro(true); });
+      .catch(err => { if (vivo) setFalha(tipoDeFalha(err)); });
     return () => { vivo = false; };
-  }, [artistSlug, songSlug]);
+  }, [artistSlug, songSlug, tentativa]);
 
   const dados = useMemo(() => {
     if (!cifra) return null;
@@ -327,16 +331,25 @@ export function GrafoPage() {
   const ativo = fixado ?? foco;
   const cifraPath = `/cifras/${artistSlug}/${songSlug}`;
 
-  if (erro) {
+  if (falha && falha !== 'inexistente') {
+    return (
+      <div className="p-6">
+        <FalhaAoCarregar tipo={falha} titulo={t('cifra.falhaAoCarregar')} onRepetir={() => { setFalha(null); setTentativa(n => n + 1); }}>
+          <Link to={cifraPath} className="inline-flex min-h-11 items-center font-bold text-[#14326f] underline">{t('comum.voltar')}</Link>
+        </FalhaAoCarregar>
+      </div>
+    );
+  }
+  if (falha) {
     return (
       <div className="p-6 text-sm">
-        {t('grafo.erroCarregar')}{' '}
+        {t('cifra.naoEncontrada')}.{' '}
         <Link to={cifraPath} className="text-[#002fa7] underline">{t('comum.voltar')}</Link>
       </div>
     );
   }
   if (!dados || !cena) {
-    return <div className="p-6 text-sm text-gray-600">{t('grafo.montando')}</div>;
+    return <Carregando texto={t('grafo.montando')} className="p-6 text-sm text-gray-600" />;
   }
 
   const { deteccao, grafo, complexidade } = dados;

@@ -133,7 +133,7 @@ function matchFromPresets(labels: string[]): KnownTuning | null {
         return {
           labels: tuningLabels,
           midi: reversed,
-          name: `${inst.name} — ${tuning.name}`,
+          name: `${inst.name} · ${tuning.name}`,
           instrumentId: inst.id,
         };
       }

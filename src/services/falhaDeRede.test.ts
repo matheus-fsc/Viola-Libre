@@ -1,14 +1,34 @@
 import { describe, expect, it, vi } from 'vitest';
-import { comRepeticao, ehTransitoria, naoExiste } from './falhaDeRede';
+import { comRepeticao, ehTransitoria, tipoDeFalha } from './falhaDeRede';
 
 const http = (status: number, data?: unknown) => ({ response: { status, data } });
 
 describe('falhaDeRede', () => {
   it('só o 404 quer dizer que a cifra não existe', () => {
-    expect(naoExiste(http(404))).toBe(true);
-    for (const erro of [http(429), http(500), http(503), new Error('Network Error'), undefined]) {
-      expect(naoExiste(erro)).toBe(false);
-    }
+    expect(tipoDeFalha(http(404))).toBe('inexistente');
+    expect(tipoDeFalha(http(429))).toBe('limite');
+    expect(tipoDeFalha(http(500))).toBe('servidor');
+    expect(tipoDeFalha(http(503))).toBe('servidor');
+    expect(tipoDeFalha(new Error('Network Error'))).toBe('semResposta');
+    expect(tipoDeFalha(undefined)).toBe('semResposta');
+  });
+
+  it('sem internet tem aviso próprio, e não culpa o servidor', () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(tipoDeFalha(new Error('Network Error'))).toBe('semInternet');
+    vi.unstubAllGlobals();
+  });
+
+  it('não refaz o pedido que nós mesmos abortamos', async () => {
+    const abortado = vi.fn().mockRejectedValue(Object.assign(new Error(), { name: 'CanceledError', code: 'ERR_CANCELED' }));
+    await expect(comRepeticao(abortado, [0, 0])).rejects.toThrow();
+    expect(abortado).toHaveBeenCalledTimes(1);
+  });
+
+  it('cada tentativa recebe o próprio limite de tempo', async () => {
+    const pedir = vi.fn().mockRejectedValue(new Error('timeout'));
+    await expect(comRepeticao(pedir, [0, 0], [8, 12, 20])).rejects.toThrow();
+    expect(pedir.mock.calls.map(c => c[0])).toEqual([8, 12, 20]);
   });
 
   it('repete limitador, 5xx e rede, mas não 404 nem manutenção', () => {

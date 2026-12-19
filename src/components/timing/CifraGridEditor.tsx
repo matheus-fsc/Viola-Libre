@@ -153,7 +153,7 @@ export const CifraGridEditor: React.FC<CifraGridEditorProps> = ({
           <button
             key={r.id}
             onClick={e => openLinkPopup(e, r.id)}
-            title={`${r.label || r.kind} — ${formatSeconds(r.startTime ?? 0)}–${formatSeconds(r.endTime ?? 0)} (clique para ver/ajustar o vínculo)`}
+            title={`${r.label || r.kind} · ${formatSeconds(r.startTime ?? 0)}–${formatSeconds(r.endTime ?? 0)} (clique para ver/ajustar o vínculo)`}
             className="w-[3px] self-stretch rounded-full hover:opacity-60"
             style={{ backgroundColor: getRegionColor(r) }}
           />
@@ -241,7 +241,7 @@ export const CifraGridEditor: React.FC<CifraGridEditorProps> = ({
                 fontSize: CHORD_SIZE, lineHeight: `${CHORD_TOKENS_H}px`,
                 color: '#316ac5', whiteSpace: 'nowrap',
               }}
-              title={`${c.text} — arraste para reposicionar`}
+              title={`${c.text}: arraste para reposicionar`}
               onMouseDown={e => handleChordMouseDown(e, chordLineIdx, ci, chords)}
             >
               {c.text}

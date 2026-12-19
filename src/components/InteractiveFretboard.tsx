@@ -192,7 +192,7 @@ export const InteractiveFretboard: React.FC<InteractiveFretboardProps> = ({
                         key={`cell-${sIdx}-${fret}`}
                         onClick={() => handleCellClick(sIdx, fret)}
                         aria-pressed={isActive}
-                        aria-label={`Corda ${sIdx + 1}, casa ${fret} — ${noteName}`}
+                        aria-label={`Corda ${sIdx + 1}, casa ${fret} · ${noteName}`}
                         className="flex-1 h-full border-r border-[#ece9d8]/40 flex justify-center items-center relative cursor-pointer hover:bg-black/5 group"
                       >
                         {/* Metal fret wire */}

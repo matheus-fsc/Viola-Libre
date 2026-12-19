@@ -279,7 +279,7 @@ export function FavoritosDashboard() {
     updateStore(s => deleteImportedList(s, listaADescartar.id));
     setSelection(sel => (sel.kind === 'category' && sel.id === listaADescartar.id ? { kind: 'all' } : sel));
     setDescartando(null);
-    flash('ok', `Lista “${nome}” descartada — ${plano.removidas} cifra(s) fora dos favoritos, ${plano.mantidas} mantida(s).`);
+    flash('ok', `Lista “${nome}” descartada: ${plano.removidas} cifra(s) fora dos favoritos, ${plano.mantidas} mantida(s).`);
   };
 
   /**
@@ -1201,7 +1201,7 @@ function OfertaDeLista({ file, categorias, onAceitar, onDescartar }: {
         {entries.slice(0, AMOSTRA).map(e => (
           <li key={`${e.artistSlug}/${e.songSlug}`} className="text-[10px] text-gray-700 truncate">
             <span className="font-bold text-[#002fa7]">{e.title}</span>
-            {e.artistName ? ` — ${e.artistName}` : ''}
+            {e.artistName ? ` · ${e.artistName}` : ''}
           </li>
         ))}
         {entries.length > AMOSTRA && (
