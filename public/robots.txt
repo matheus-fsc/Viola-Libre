@@ -52,4 +52,10 @@ Disallow: /*?*modo=
 User-agent: AhrefsBot
 Disallow: /
 
+# Exabot: mesmo caso. O rastreio dele estava esgotando a cota de requisições das
+# Pages Functions (toda página passa pelo functions/_middleware.ts). O nome casa sem
+# diferenciar maiúsculas, então vale também para «ExaBot».
+User-agent: Exabot
+Disallow: /
+
 Sitemap: https://violalibre.com.br/sitemap.xml
