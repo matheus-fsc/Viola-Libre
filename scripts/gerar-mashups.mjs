@@ -8,14 +8,14 @@
  * Vite: o motor é TypeScript e assim não há uma segunda implementação para divergir.
  *
  * - --api      de onde ler catálogo e cifras (padrão: VITE_API_BASE_URL ou o domínio público).
- *              Pela tailnet (http://IP_INTERNO_REMOVIDO:8000) não há limite de requisições.
+ *              Pelo endereço interno (VIOLA_API_INTERNA) não há limite de requisições.
  * - --saida    onde gravar o índice (padrão: public/mashups-indice.json, fora do git).
  *
  * O índice é ferramenta de curadoria, não lista pública: a harmonia casa onde a letra pode
  * não casar. A página de mashups mostra só o que as pessoas avaliaram e os conhecidos.
  * - --cache    pasta para guardar as cifras baixadas entre uma execução e outra.
  * - --enviar   manda o índice para a rota interna da API. Rotas internas só aceitam chamadas
- *              da tailnet, então o envio vai sempre para o endereço da tailnet, com a chave em
+ *              da rede interna, então o envio vai para VIOLA_API_INTERNA, com a chave em
  *              VIOLA_INTERNAL_KEY (cabeçalho X-API-Key). A chave nunca é impressa.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -24,7 +24,8 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const API_INTERNA = 'http://IP_INTERNO_REMOVIDO:8000/api/internal/mashups/indice';
+const API_INTERNA = (process.env.VIOLA_API_INTERNA || '').replace(/\/$/, '');
+const ROTA_INTERNA = '/api/internal/mashups/indice';
 
 function argumento(nome, padrao) {
   const i = process.argv.indexOf(nome);
@@ -77,7 +78,7 @@ if (cache) await mkdir(cache, { recursive: true });
 
 const { items } = await json(`${api}/api/timings/catalogo`);
 console.log(`catálogo: ${items.length} músicas com timing`);
-const cifras = await emParalelo(items, api.includes('IP_INTERNO_REMOVIDO') ? 16 : 4, item => cifra(item.cifra));
+const cifras = await emParalelo(items, API_INTERNA && api === API_INTERNA ? 16 : 4, item => cifra(item.cifra));
 console.log(`cifras: ${cifras.filter(Boolean).length} lidas`);
 
 const vite = await createServer({ root: raiz, logLevel: 'error', server: { middlewareMode: true, hmr: false }, appType: 'custom' });
@@ -102,7 +103,8 @@ try {
   if (enviar) {
     const chave = process.env.VIOLA_INTERNAL_KEY;
     if (!chave) throw new Error('--enviar precisa da chave interna em VIOLA_INTERNAL_KEY');
-    const resposta = await fetch(API_INTERNA, {
+    if (!API_INTERNA) throw new Error('--enviar precisa do endereço da API interna em VIOLA_API_INTERNA');
+    const resposta = await fetch(`${API_INTERNA}${ROTA_INTERNA}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-API-Key': chave },
       body: JSON.stringify(indice),

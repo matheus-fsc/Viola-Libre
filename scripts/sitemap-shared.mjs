@@ -15,7 +15,7 @@ export const SITE_URL = 'https://violalibre.com.br';
  *
  * Rodando de dentro da tailnet, prefira o acesso direto, que não passa pelo limitador:
  *
- *   SITEMAP_API_BASE=http://IP_INTERNO_REMOVIDO:8000 SITEMAP_DELAY_MS=0 npm run sitemap
+ *   SITEMAP_API_BASE=http://ENDERECO_INTERNO:8000 SITEMAP_DELAY_MS=0 npm run sitemap
  *
  * É bem mais rápido e não gasta a cota da API pública. Só não dá para ser o padrão:
  * fora da tailnet esse endereço não resolve.

@@ -13,15 +13,16 @@
  * GET /api/mashups/populares: é a prévia que o front mostra enquanto a rota não está no ar.
  *
  * - --api      de onde ler o catálogo (padrão: VITE_API_BASE_URL ou o domínio público).
- * - --enviar   POST /api/internal/mashups/conhecidos pela tailnet, com a chave interna em
- *              VIOLA_INTERNAL_KEY (cabeçalho X-API-Key). A chave nunca é impressa.
+ * - --enviar   POST /api/internal/mashups/conhecidos no endereço de VIOLA_API_INTERNA, com a
+ *              chave interna em VIOLA_INTERNAL_KEY (cabeçalho X-API-Key). A chave nunca é impressa.
  */
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const API_INTERNA = 'http://IP_INTERNO_REMOVIDO:8000/api/internal/mashups/conhecidos';
+const API_INTERNA = (process.env.VIOLA_API_INTERNA || '').replace(/\/$/, '');
+const ROTA_INTERNA = '/api/internal/mashups/conhecidos';
 
 function argumento(nome, padrao) {
   const i = process.argv.indexOf(nome);
@@ -58,7 +59,8 @@ console.log(`conhecidos: ${validos.length} de ${pares.length} pares no acervo �
 if (enviar) {
   const chave = process.env.VIOLA_INTERNAL_KEY;
   if (!chave) throw new Error('--enviar precisa da chave interna em VIOLA_INTERNAL_KEY');
-  const envio = await fetch(API_INTERNA, {
+  if (!API_INTERNA) throw new Error('--enviar precisa do endereço da API interna em VIOLA_API_INTERNA');
+  const envio = await fetch(`${API_INTERNA}${ROTA_INTERNA}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-API-Key': chave },
     body: JSON.stringify({ pares: validos.map(({ a, b, fonte, url, titulo }) => ({ a, b, fonte, url, ...(titulo && { titulo }) })) }),
