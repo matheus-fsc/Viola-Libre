@@ -2,7 +2,7 @@
  * Idioma da interface.
  *
  * Por que um módulo de ~100 linhas em vez de react-i18next: cada dependência que chega
- * ao navegador precisa de rótulo de licença para o GNU LibreJS (ver o README), e o que
+ * ao navegador precisa de rótulo de licença para o GNU LibreJS (ver o ARQUITETURA.md), e o que
  * este site usa de i18n é procurar um texto numa tabela e trocar `{variavel}`. Pluralização
  * por categoria CLDR, carregamento assíncrono de namespace e formatação de data ficariam
  * sem uso. O tipo `Chave` cobre o que a biblioteca daria de verdade: erro de compilação

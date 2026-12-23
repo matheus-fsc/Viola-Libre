@@ -22,8 +22,7 @@ descritas no README.
 
 ## Onde as coisas moram
 
-Oriente-se por [`graphify-out/GRAPH_REPORT.md`](./graphify-out/GRAPH_REPORT.md) antes de
-varrer a árvore. Em resumo:
+O mapa de módulos está em [`ARQUITETURA.md`](./ARQUITETURA.md). Em resumo:
 
 - `src/engine/`: teoria musical pura (acordes, afinações, tom, transposição). Sem React.
 - `src/services/`: rede, cache, serialização. Sem React.
