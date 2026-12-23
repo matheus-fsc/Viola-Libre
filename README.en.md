@@ -88,8 +88,12 @@ src/
 └── i18n/        # Portuguese and English text
 ```
 
-This repository is the **website**. The API and the chart generation pipeline live in separate
-repositories. The pipeline's is not published yet: it is in pre-alpha while its output is improved.
+This repository is the **website**. The API and the pipelines, including the one that generates
+charts, live in separate repositories.
+
+> [!NOTE]
+> **The API and the pipelines will be open source soon.** Before publishing them, I am documenting,
+> organizing and reviewing the security of the project.
 
 The module map, translation, GNU LibreJS compliance, SEO and accessibility are covered in
 [ARQUITETURA.en.md](./ARQUITETURA.en.md).

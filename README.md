@@ -88,8 +88,12 @@ src/
 └── i18n/        # Textos em português e inglês
 ```
 
-Este repositório é o **site**. A API e o pipeline que gera cifras ficam em repositórios separados. O
-do pipeline ainda não foi publicado: está em pré-alpha, sendo adaptado para melhorar o resultado.
+Este repositório é o **site**. A API e os pipelines, como o que gera cifras, ficam em repositórios
+separados.
+
+> [!NOTE]
+> **A API e os pipelines serão open source em breve.** Antes de publicar, estou documentando,
+> organizando e revisando a segurança do projeto.
 
 O mapa de módulos, a tradução, a conformidade com o GNU LibreJS, o SEO e a acessibilidade estão em
 [ARQUITETURA.md](./ARQUITETURA.md).
