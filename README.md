@@ -27,14 +27,28 @@ a nota de uma corda e ver tudo recalculado na hora.
 
 É um projeto comunitário, livre e sem fins lucrativos: sem anúncios e sem cobrança.
 
+## Telas
+
+O computador e o celular têm visuais próprios: uma área de trabalho clássica e o tema Cordel.
+
+| | Computador | Celular |
+| --- | --- | --- |
+| **Cifra** | <img src="./.github/prints/cifra-desktop.webp" alt="Cifra, no computador" width="560"> | <img src="./.github/prints/cifra-celular.webp" alt="Cifra, no celular" width="190"> |
+| **Modo treino** | <img src="./.github/prints/treino-desktop.webp" alt="Modo treino, no computador" width="560"> | <img src="./.github/prints/treino-celular.webp" alt="Modo treino, no celular" width="190"> |
+| **Artista** | <img src="./.github/prints/artista-desktop.webp" alt="Artista, no computador" width="560"> | <img src="./.github/prints/artista-celular.webp" alt="Artista, no celular" width="190"> |
+
 ## O que dá para fazer
 
-- **Cifras:** explore por artista, música ou gênero, transponha e veja os acordes no seu instrumento.
+- **Cifras:** explore por artista, música, gênero ou ranking, transponha e veja os acordes no seu
+  instrumento. As tablaturas também são convertidas para a sua afinação.
+- **Modo treino:** toque junto com a música, vendo o acorde atual e o próximo, com velocidade ajustável
+  e loop de trechos.
+- **Wiki do artista:** biografia, foto, origem, gêneros e links, com fonte e licença. Os dados vêm da
+  Wikipédia, do Wikidata, do Wikimedia Commons e do MusicBrainz.
 - **Dicionário de acordes:** inversões, baixo em nota específica e formas ordenadas por facilidade.
 - **Afinador:** pelo microfone, com o áudio processado no próprio aparelho, ou de ouvido.
-- **Treinos e teoria:** escalas, duetos de viola e intervalos no braço do instrumento.
-- **Tirando de ouvido:** sequenciador de melodia e detector de tonalidade.
-- **Favoritos e Minhas Cifras:** guarde digitações e monte as suas próprias cifras.
+- **Favoritos:** guarde músicas e digitações de acordes.
+- **Participação:** vote no melhor timing, avalie mashups e avise quando uma cifra tiver erro.
 
 ### Em construção
 
@@ -45,6 +59,9 @@ Já dá para usar, mas ainda muda bastante. Se algo sair errado, [abra uma issue
 | **[Gerar cifra de um vídeo](https://violalibre.com.br/cifras/gerar)** | Você escolhe uma gravação no YouTube e recebe acordes, batida, letra e melodia no tempo do vídeo. | Site em beta, pipeline em pré-alpha |
 | **Rolagem sincronizada** | A cifra rola junto com a gravação, com loop de trechos e editor de timing. | Alpha |
 | **[Mashups](https://violalibre.com.br/cifras/mashup)** | Compara a harmonia de duas músicas e mostra onde uma cabe dentro da outra. | Em desenvolvimento |
+| **Treinos e teoria** | Escalas, duetos de viola e intervalos no braço do instrumento. | Em obras |
+| **Tirando de ouvido** | Sequenciador de melodia e detector de tonalidade. | Em obras |
+| **Minhas Cifras** | Editor para criar as suas próprias cifras. | Em obras |
 
 **Como a cifra é gerada:** modelos abertos separam as faixas do áudio e detectam a batida, os
 acordes, a letra e a melodia. O resultado é um rascunho feito por máquina: acerta mais em harmonias

@@ -27,14 +27,28 @@ and see everything recalculated right away.
 
 It is a free, community, non-profit project: no ads and no charges.
 
+## Screens
+
+Desktop and mobile each have their own look: a classic desktop and the Cordel (woodcut) theme.
+
+| | Desktop | Mobile |
+| --- | --- | --- |
+| **Chord chart** | <img src="./.github/prints/cifra-desktop.webp" alt="Chord chart, desktop" width="560"> | <img src="./.github/prints/cifra-celular.webp" alt="Chord chart, mobile" width="190"> |
+| **Practice mode** | <img src="./.github/prints/treino-desktop.webp" alt="Practice mode, desktop" width="560"> | <img src="./.github/prints/treino-celular.webp" alt="Practice mode, mobile" width="190"> |
+| **Artist** | <img src="./.github/prints/artista-desktop.webp" alt="Artist, desktop" width="560"> | <img src="./.github/prints/artista-celular.webp" alt="Artist, mobile" width="190"> |
+
 ## What you can do
 
-- **Chord charts:** browse by artist, song or genre, transpose, and see the chords on your instrument.
+- **Chord charts:** browse by artist, song, genre or ranking, transpose, and see the chords on your
+  instrument. Tabs are converted to your tuning too.
+- **Practice mode:** play along with the song, seeing the current and next chord, with adjustable speed
+  and section loops.
+- **Artist wiki:** biography, photo, origin, genres and links, with source and license. Data comes from
+  Wikipedia, Wikidata, Wikimedia Commons and MusicBrainz.
 - **Chord dictionary:** inversions, slash chords, and shapes ranked by how easy they are to play.
 - **Tuner:** by microphone, with audio processed on your device, or by ear.
-- **Practice and theory:** scales, viola duets and intervals on the fretboard.
-- **Playing by ear:** melody sequencer and key detector.
-- **Favorites and My Charts:** save voicings and write your own charts.
+- **Favorites:** save songs and chord voicings.
+- **Taking part:** vote for the best timing, rate mashups and report mistakes in a chart.
 
 ### Under construction
 
@@ -45,6 +59,9 @@ These are usable but still changing a lot. If something goes wrong, [open an iss
 | **[Chart from a video](https://violalibre.com.br/cifras/gerar)** | Pick a YouTube recording and get chords, beat, lyrics and melody timed to the video. | Site in beta, pipeline in pre-alpha |
 | **Synced scrolling** | The chart scrolls along with the recording, with section loops and a timing editor. | Alpha |
 | **[Mashups](https://violalibre.com.br/cifras/mashup)** | Compares the harmony of two songs and shows where one fits inside the other. | In development |
+| **Practice and theory** | Scales, viola duets and intervals on the fretboard. | Work in progress |
+| **Playing by ear** | Melody sequencer and key detector. | Work in progress |
+| **My Charts** | Editor for writing your own charts. | Work in progress |
 
 **How a chart is generated:** open models separate the audio tracks and detect the beat, chords,
 lyrics and melody. The result is a machine-made draft: it does better on simple harmony, so check it
