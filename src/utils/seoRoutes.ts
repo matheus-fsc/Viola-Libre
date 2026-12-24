@@ -52,12 +52,32 @@ export function tabSeo(t: Traduzir, tab: Exclude<TabId, 'cifras'>): SeoData {
   };
 }
 
+/** Versões que continuam no índice além da principal: as de viola e a simplificada. */
+const VERSAO_INDEXAVEL = /^(viola[a-z0-9-]*|simplificada)\.html$/;
+
+/**
+ * A versão fica fora do índice? A principal (`/cifras/artista/musica`) e as do Cifras de
+ * Viola (`musica-cifrasdeviola`) nunca ficam. Das alternativas (`musica/<arquivo>.html`)
+ * só ficam as de viola e a simplificada.
+ *
+ * As outras ("Versão 2", "Indefinida-1", "Ao vivo"...) repetem a mesma música com pequenas
+ * diferenças. Milhares de páginas quase iguais, todas vindas de outro site, são o que a
+ * política de conteúdo raspado do Google penaliza; e elas competem com a principal.
+ * Continuam abertas e com `follow`: quem chega pelo seletor de versões não perde nada.
+ */
+export function versaoForaDoIndice(path: string): boolean {
+  const partes = path.replace(/\/+$/, '').split('/');
+  if (partes.length !== 5 || partes[1] !== 'cifras') return false;
+  return !VERSAO_INDEXAVEL.test(partes[4].toLowerCase());
+}
+
 /** Página de uma cifra. Serve ao `CifraViewer` e ao HTML do servidor (`seoServidor`). */
 export function cifraSeo(musica: string, artista: string, path: string): SeoData {
   return {
     title: `${musica}, de ${artista} (Cifra)`,
     description: `Cifra de ${musica}, de ${artista}, com os acordes desenhados no braço da viola caipira, violão e cavaquinho. Troque o tom e veja as variações de cada acorde.`,
     path,
+    ...(versaoForaDoIndice(path) ? { noindex: true } : {}),
   };
 }
 
