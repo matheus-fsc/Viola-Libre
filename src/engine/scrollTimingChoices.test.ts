@@ -61,7 +61,7 @@ describe('buildScrollTimingChoices', () => {
     expect(selected.id).toBe('default');
   });
 
-  it('não pré-seleciona o automático (alpha) mesmo quando ele é o melhor timing', () => {
+  it('não pré-seleciona o automático (beta) mesmo quando ele é o melhor timing', () => {
     expect(buildScrollTimingChoices([auto], ['lyric', 'tab', 'lyric'], auto, null).selected.id).toBe('default');
     expect(buildScrollTimingChoices([auto, legacy], ['lyric', 'tab', 'lyric'], auto, null).selected.id).toBe('legacy');
   });
