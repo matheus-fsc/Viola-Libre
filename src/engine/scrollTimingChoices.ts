@@ -27,7 +27,7 @@ export function buildScrollTimingChoices(
     // Contribuições anteriores ao campo source também são contribuições da comunidade.
     if (timing.source !== 'auto') choices.push({ id: timing.id, kind: 'manual', timing });
   }
-  // O automático ainda é alpha: só abre marcado se o músico já o escolheu nesta música.
+  // O automático ainda é beta: só abre marcado se o músico já o escolheu nesta música.
   // Sem escolha lembrada, vale uma contribuição da comunidade ou a rolagem contínua.
   const community = timings.filter(timing => timing.source !== 'auto');
   const availableBest = community.find(timing => timing.id === bestTiming?.id) ?? community[0];

@@ -57,7 +57,7 @@ Já dá para usar, mas ainda muda bastante. Se algo sair errado, [abra uma issue
 | Recurso | O que faz | Estado |
 | --- | --- | --- |
 | **[Gerar cifra de um vídeo](https://violalibre.com.br/cifras/gerar)** | Você escolhe uma gravação no YouTube e recebe acordes, batida, letra e melodia no tempo do vídeo. | Site em beta, pipeline em pré-alpha |
-| **Rolagem sincronizada** | A cifra rola junto com a gravação, com loop de trechos e editor de timing. | Alpha |
+| **Rolagem sincronizada** | A cifra rola junto com a gravação, com loop de trechos e editor de timing. | Beta |
 | **[Mashups](https://violalibre.com.br/cifras/mashup)** | Compara a harmonia de duas músicas e mostra onde uma cabe dentro da outra. | Em desenvolvimento |
 | **Treinos e teoria** | Escalas, duetos de viola e intervalos no braço do instrumento. | Em obras |
 | **Tirando de ouvido** | Sequenciador de melodia e detector de tonalidade. | Em obras |
