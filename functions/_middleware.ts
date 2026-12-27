@@ -39,8 +39,9 @@
 
 import { seoDoCaminho } from '../src/utils/seoServidor';
 import type { SeoData } from '../src/hooks/useSeo';
-import { absoluteUrl, dadosDoCaminho, fullTitle } from '../src/utils/siteMeta';
+import { absoluteUrl, dadosDoCaminho, fullTitle, prettifySlug } from '../src/utils/siteMeta';
 import { consultar, type Consulta } from '../src/utils/consultaServidor';
+import { consultarFoto, type FotoDaPrevia } from '../src/utils/fotoServidor';
 
 /**
  * Só o que a middleware usa do contexto do Pages Functions.
@@ -73,6 +74,7 @@ interface Elemento {
   setAttribute(nome: string, valor: string): void;
   setInnerContent(texto: string): void;
   append(html: string, opcoes: { html: boolean }): void;
+  remove(): void;
 }
 declare const HTMLRewriter: new () => {
   on(seletor: string, tratador: { element(el: Elemento): void }): InstanceType<typeof HTMLRewriter>;
@@ -85,7 +87,7 @@ declare const HTMLRewriter: new () => {
  * As tags já existem no `index.html`; só o conteúdo muda, então continua havendo uma de
  * cada e o `useSeo` segue atualizando as mesmas. O HTMLRewriter escapa texto e atributo.
  */
-function comMetadados(resposta: Response, seoDoEndereco: SeoData, consulta: Consulta): Response {
+function comMetadados(resposta: Response, seoDoEndereco: SeoData, consulta: Consulta, foto: FotoDaPrevia | null): Response {
   const inexistente = consulta.tipo === 'inexistente';
   const pagina = consulta.tipo === 'achou' ? consulta.conteudo : null;
   const seo = pagina?.seo ?? seoDoEndereco;
@@ -104,6 +106,19 @@ function comMetadados(resposta: Response, seoDoEndereco: SeoData, consulta: Cons
     .on('meta[property="og:url"]', conteudo(url))
     .on('meta[name="twitter:title"]', conteudo(titulo))
     .on('meta[name="twitter:description"]', conteudo(seo.description));
+  if (foto && !inexistente) {
+    // Tipo e medidas do index.html são da imagem padrão. `summary` mostra a foto em quadrado:
+    // muitas são retratos, e a faixa larga cortaria o rosto.
+    const tirar = { element: (el: Elemento) => el.remove() };
+    reescrita
+      .on('meta[property="og:image"]', conteudo(foto.url))
+      .on('meta[property="og:image:alt"]', conteudo(foto.descricao))
+      .on('meta[property="og:image:type"]', tirar)
+      .on('meta[property="og:image:width"]', tirar)
+      .on('meta[property="og:image:height"]', tirar)
+      .on('meta[name="twitter:card"]', conteudo('summary'))
+      .on('meta[name="twitter:image"]', conteudo(foto.url));
+  }
   const dados = noindex ? null : dadosDoCaminho(seo.path);
   if (noindex || dados) {
     reescrita.on('head', {
@@ -140,14 +155,15 @@ export const onRequest = async (context: ContextoPages): Promise<Response> => {
   }
 
   const seo = seoDoCaminho(url.pathname);
-  const [original, consulta] = await Promise.all([
+  const chave = seo && ['GET', 'HEAD'].includes(context.request.method) ? context.env.VIOLA_SITE_KEY : undefined;
+  const depois = context.waitUntil.bind(context);
+  const [original, consulta, foto] = await Promise.all([
     context.next(),
-    seo && !seo.noindex && ['GET', 'HEAD'].includes(context.request.method)
-      ? consultar(seo.path, context.env.VIOLA_SITE_KEY, context.waitUntil.bind(context))
-      : { tipo: 'semResposta' } as const,
+    seo && !seo.noindex ? consultar(seo.path, chave, depois) : { tipo: 'semResposta' } as const,
+    seo ? consultarFoto(seo.path, prettifySlug(seo.path.split('/')[2] ?? ''), chave, depois) : null,
   ]);
   const ehPagina = original.status === 200 && original.headers.get('content-type')?.includes('text/html');
-  const resposta = seo && ehPagina ? comMetadados(original, seo, consulta) : original;
+  const resposta = seo && ehPagina ? comMetadados(original, seo, consulta, foto) : original;
   if (!HOSPEDEIROS_NAO_INDEXAVEIS.test(url.hostname)) return resposta;
 
   // A resposta do `next()` vem com cabeçalhos imutáveis; recriar é o jeito
