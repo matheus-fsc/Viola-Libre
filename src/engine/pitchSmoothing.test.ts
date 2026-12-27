@@ -41,6 +41,12 @@ describe('createPitchSmoother', () => {
     expect(result).toBeNull();
   });
 
+  it('falhas curtas do microfone não cortam a nota', () => {
+    const smoother = createPitchSmoother();
+    const results = Array.from({ length: 40 }, (_, i) => smoother.push(i % 4 ? null : hz(50, 5), i * 40));
+    expect(results.slice(12).every(result => result?.note === 50 && !result.held)).toBe(true);
+  });
+
   it('acompanha a troca de corda dentro da janela', () => {
     const smoother = createPitchSmoother();
     let result = null;

@@ -21,6 +21,8 @@ interface Options {
   minShare?: number;
   /** Quanto tempo a última leitura fica na tela depois que o som some. */
   holdMs?: number;
+  /** Quanto tempo sem nenhuma altura conta como fim do som; falhas menores não cortam a nota. */
+  silenceMs?: number;
 }
 
 function median(values: number[]): number {
@@ -36,15 +38,17 @@ function median(values: number[]): number {
  * ponteiro; a mediana ignora as leituras extremas que a média deixaria passar.
  */
 export function createPitchSmoother({
-  windowMs = 450, minSamples = 3, minShare = 0.5, holdMs = 700,
+  windowMs = 450, minSamples = 3, minShare = 0.5, holdMs = 700, silenceMs = 200,
 }: Options = {}) {
   let readings: { time: number; midi: number | null }[] = [];
   let last: SmoothedPitch | null = null;
   let lastAt = -Infinity;
+  let voicedAt = -Infinity;
 
   return {
     push(frequency: number | null, time: number): SmoothedPitch | null {
       readings.push({ time, midi: frequency === null ? null : frequencyToMidi(frequency) });
+      if (frequency !== null) voicedAt = time;
       readings = readings.filter(reading => time - reading.time <= windowMs);
 
       const voiced = readings.filter(reading => reading.midi !== null).map(reading => reading.midi as number);
@@ -58,8 +62,8 @@ export function createPitchSmoother({
         if (winner === null || deviations.length > votes.get(winner)!.length) winner = note;
       }
 
-      // As últimas leituras todas sem altura: o som acabou, mesmo com votos antigos na janela.
-      const silent = readings.length >= minSamples && readings.slice(-minSamples).every(reading => reading.midi === null);
+      // Tempo demais sem altura: o som acabou, mesmo com votos antigos na janela.
+      const silent = time - voicedAt >= silenceMs;
       const deviations = winner === null ? [] : votes.get(winner)!;
       if (winner !== null && !silent && deviations.length >= minSamples && deviations.length / voiced.length >= minShare) {
         const cents = median(deviations);
@@ -78,6 +82,7 @@ export function createPitchSmoother({
       readings = [];
       last = null;
       lastAt = -Infinity;
+      voicedAt = -Infinity;
     },
   };
 }

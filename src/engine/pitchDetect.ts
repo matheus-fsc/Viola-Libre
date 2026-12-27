@@ -1,6 +1,15 @@
 const MIN_FREQUENCY = 26;
 const MAX_FREQUENCY = 2000;
 const YIN_THRESHOLD = 0.15;
+/** Sem vale tão limpo, ainda vale o melhor da janela até aqui: corda fraca com chiado de fundo. */
+const YIN_FALLBACK = 0.3;
+/** Folga sobre o menor vale, para ficar com o primeiro período e não com um múltiplo dele. */
+const YIN_MARGIN = 0.05;
+/**
+ * Volume mínimo (RMS). O microfone do celular, sem ganho automático, entrega a corda muito baixa;
+ * quem separa nota de ruído é a periodicidade, e o piso só descarta o silêncio.
+ */
+const MIN_RMS = 0.0004;
 
 export function midiToFrequency(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12);
@@ -37,7 +46,7 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
     squares += value * value;
   }
   const mean = sum / windowSize;
-  if (!(squares / windowSize - mean * mean > 0.003 ** 2)) return null;
+  if (!(squares / windowSize - mean * mean > MIN_RMS ** 2)) return null;
 
   // YIN compara a janela mais recente com cópias atrasadas e normaliza a diferença
   // pela média acumulada. O primeiro vale confiável corresponde ao período fundamental.
@@ -45,6 +54,16 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
   const differences = new Float64Array(maxLag + 2);
   normalized[0] = 1;
   let cumulative = 0;
+  const frequencyAt = (period: number) => {
+    // A diferença bruta preserva a simetria do vale, principalmente em notas agudas.
+    const slope = differences[period - 1] - differences[period + 1];
+    const curvature = differences[period - 1] - 2 * differences[period] + differences[period + 1];
+    const refinement = curvature > 0 ? Math.max(-1, Math.min(1, slope / (2 * curvature))) : 0;
+    const frequency = sampleRate / refinePeriod(samples, (period + refinement) * step, step);
+    return frequency >= MIN_FREQUENCY && frequency <= MAX_FREQUENCY ? frequency : null;
+  };
+  const isValley = (period: number) =>
+    normalized[period] < normalized[period - 1] && normalized[period] <= normalized[period + 1];
   for (let lag = 1; lag <= maxLag + 1; lag++) {
     let difference = 0;
     for (let i = maxLag + 1; i < length; i++) {
@@ -57,18 +76,16 @@ export function detectPitch(samples: Float32Array, sampleRate: number): number |
 
     const period = lag - 1;
     if (period < minLag) continue;
+    if (normalized[period] < YIN_THRESHOLD && isValley(period)) return frequencyAt(period);
+  }
 
-    const left = normalized[period - 1];
-    const center = normalized[period];
-    const right = normalized[lag];
-    if (center < YIN_THRESHOLD && center < left && center <= right) {
-      // A diferença bruta preserva a simetria do vale, principalmente em notas agudas.
-      const slope = differences[period - 1] - differences[lag];
-      const curvature = differences[period - 1] - 2 * differences[period] + differences[lag];
-      const refinement = curvature > 0 ? Math.max(-1, Math.min(1, slope / (2 * curvature))) : 0;
-      const frequency = sampleRate / refinePeriod(samples, (period + refinement) * step, step);
-      return frequency >= MIN_FREQUENCY && frequency <= MAX_FREQUENCY ? frequency : null;
-    }
+  let lowest = Infinity;
+  for (let period = minLag; period <= maxLag; period++) {
+    if (isValley(period)) lowest = Math.min(lowest, normalized[period]);
+  }
+  if (lowest >= YIN_FALLBACK) return null;
+  for (let period = minLag; period <= maxLag; period++) {
+    if (normalized[period] <= lowest + YIN_MARGIN && isValley(period)) return frequencyAt(period);
   }
   return null;
 }

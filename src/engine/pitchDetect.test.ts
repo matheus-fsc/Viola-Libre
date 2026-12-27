@@ -20,6 +20,17 @@ describe('detectPitch', () => {
     expect(result).toBeCloseTo(82.41, 1);
   });
 
+  it('acha a corda baixa do microfone de celular, mesmo com chiado', () => {
+    let seed = 321;
+    const quiet = signal(48000, 146.83, [0.0004, 0.0012, 0.0007]).map(sample => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return sample + (seed / 2 ** 32 - 0.5) * 0.0015;
+    });
+    const result = detectPitch(quiet, 48000);
+    expect(result).not.toBeNull();
+    expect(Math.abs(frequencyToMidi(result!) - frequencyToMidi(146.83)) * 100).toBeLessThan(10);
+  });
+
   it('rejeita silêncio, nível constante e sinal curto demais', () => {
     expect(detectPitch(new Float32Array(8192), 48000)).toBeNull();
     expect(detectPitch(new Float32Array(8192).fill(0.2), 48000)).toBeNull();
