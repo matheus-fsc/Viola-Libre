@@ -3248,7 +3248,8 @@ export const CifraViewer: React.FC = () => {
         <ReportarTimingDialog timingId={relatoTiming.id} tempo={relatoTiming.tempo} onClose={() => setRelatoTiming(null)} />
       )}
       {conferenciaAberta && timingConferivel && (
-        <ConferenciaDeVersos key={conferindo.vez} conferencia={conferencia} phrases={timingConferivel.phrases} linhas={syncedChordLines}
+        // Prefixo porque o vídeo, irmão deste, também usa um contador: com chaves iguais o React não fecha a janela.
+        <ConferenciaDeVersos key={`conferencia-${conferindo.vez}`} conferencia={conferencia} phrases={timingConferivel.phrases} linhas={syncedChordLines}
           linha={conferindo.linha} contentRef={contentRef} focoAoFechar={pageRef} player={playerDaConferencia} onFechar={fecharConferencia} />
       )}
       {scalePracticeOpen && deteccao && (
@@ -3981,7 +3982,7 @@ export const CifraViewer: React.FC = () => {
           BPM no mapa de tempo do auto-scroll. */}
       {showVideo && sourceVideoUrl && (
         <SourceVideoPanel
-          key={trainingSession}
+          key={`video-${trainingSession}`}
           audioStart={timingMedia?.audioStart}
           cuts={timingMedia?.cuts}
           autoPlay={trainingPlayback}
