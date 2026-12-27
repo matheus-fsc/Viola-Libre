@@ -4,11 +4,13 @@
  * desvio em cents, que é o que interessa para afinar.
  */
 import { useEffect, useRef, useState } from 'react';
-import { HISTORICO_MS, type Historico, type NotaEscutada } from '../../engine/historicoDoAfinador';
+import { HISTORICO_MS, type Amostra, type Historico, type NotaEscutada } from '../../engine/historicoDoAfinador';
 import { useIdioma, useT } from '../../i18n';
 
 /** Quanto tempo cabe na largura. */
 const JANELA_MS = 10_000;
+/** Falha menor que isto na mesma nota não interrompe a linha. */
+const EMENDA_MS = 300;
 const ALTURA = 200;
 const TOPO = 24;
 const BASE = 8;
@@ -62,16 +64,18 @@ function desenhar(canvas: HTMLCanvasElement, historico: Historico, fim: number, 
   ctx.font = 'bold 14px system-ui, sans-serif';
   ctx.textBaseline = 'middle';
   let ultimoRotulo = -Infinity;
-  visiveis.forEach((a, i) => {
-    if (a.nota === null) return;
-    const antes = visiveis[i - 1];
-    if (antes?.nota === a.nota) {
+  let ultima: Amostra | null = null;
+  for (const a of visiveis) {
+    if (a.nota === null) continue;
+    const antes: Amostra | null = ultima;
+    ultima = a;
+    if (antes?.nota === a.nota && a.tempo - antes.tempo <= EMENDA_MS) {
       ctx.strokeStyle = Math.abs(a.cents) <= 5 ? VERDE : AZUL;
       ctx.beginPath();
       ctx.moveTo(x(antes.tempo), y(antes.cents));
       ctx.lineTo(x(a.tempo), y(a.cents));
       ctx.stroke();
-      return;
+      continue;
     }
     const inicio = Math.max(2, x(a.tempo));
     ctx.strokeStyle = '#aab4c5';
@@ -86,7 +90,7 @@ function desenhar(canvas: HTMLCanvasElement, historico: Historico, fim: number, 
       ctx.fillText(nomeDaNota(a.nota), inicio, 11);
       ultimoRotulo = inicio;
     }
-  });
+  }
 }
 
 export function LinhaDoTempo({ historico, notas, ouvindo, nomeDaNota, onLimpar }: {
