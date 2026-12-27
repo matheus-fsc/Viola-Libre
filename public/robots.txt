@@ -58,4 +58,9 @@ Disallow: /
 User-agent: Exabot
 Disallow: /
 
+# ExaSearchBot: o nome atual do robô da Exa, que o grupo acima não alcança. Fez 357 mil
+# pedidos à API em 27/12/2026, 97% do total do dia.
+User-agent: ExaSearchBot
+Disallow: /
+
 Sitemap: https://violalibre.com.br/sitemap.xml
