@@ -87,6 +87,32 @@ export interface ChordSlot {
   chordIndex: number;
 }
 
+/** Distância máxima, em segundos, entre um acorde e o verso a que ele pertence. */
+const MAX_CHORD_DISTANCE = 8;
+
+/**
+ * Entrega cada acorde à ocorrência mais próxima da linha dele. O acorde costuma soar antes de a
+ * voz entrar, ainda dentro do instrumental ou do verso anterior, e exigir que ele caísse dentro
+ * do verso o fazia sumir.
+ */
+function chordsOfSegments(segments: readonly ScrollSegment[], chordTimes: readonly TimingChordTime[]): Map<ScrollSegment, TimingChordTime[]> {
+  const own = new Map<ScrollSegment, TimingChordTime[]>();
+  for (const chord of chordTimes) {
+    let nearest: ScrollSegment | null = null;
+    let distance = MAX_CHORD_DISTANCE;
+    for (const segment of segments) {
+      // A linha de acordes de uma frase com letra fica logo acima dela.
+      const last = segment.instrumental ? Math.max(segment.endLine, segment.lineIndex) : segment.lineIndex;
+      if (chord.lineIndex < segment.lineIndex - 1 || chord.lineIndex > last) continue;
+      const away = chord.time < segment.startTime ? segment.startTime - chord.time
+        : chord.time >= segment.endTime ? chord.time - segment.endTime : -1;
+      if (away < distance) { nearest = segment; distance = away; }
+    }
+    if (nearest) own.set(nearest, [...(own.get(nearest) ?? []), chord]);
+  }
+  return own;
+}
+
 /**
  * Todas as ocorrências de acorde no tempo, inclusive repetidas, com a linha e a posição.
  *
@@ -96,14 +122,12 @@ export interface ChordSlot {
  */
 export function buildChordSlots(segments: readonly ScrollSegment[], lines: readonly string[], chordTimes: readonly TimingChordTime[] = []): ChordSlot[] {
   const slots: ChordSlot[] = [];
-  for (const segment of segments) {
+  const timed = segments.filter(s => s.kind !== 'hold' && Number.isFinite(s.startTime) && s.endTime > s.startTime && Number.isFinite(s.endTime));
+  const own = chordsOfSegments(timed, chordTimes);
+  for (const segment of timed) {
     const duration = segment.endTime - segment.startTime;
-    if (segment.kind === 'hold' || !Number.isFinite(segment.startTime) || !Number.isFinite(duration) || duration <= 0) continue;
-    const last = segment.instrumental ? Math.max(segment.endLine, segment.lineIndex) : segment.lineIndex;
-    // A linha de acordes de uma frase com letra fica logo acima dela.
-    const inside = chordTimes.filter(c => c.time >= segment.startTime && c.time < segment.endTime
-      && c.lineIndex >= segment.lineIndex - 1 && c.lineIndex <= last);
-    if (inside.length) {
+    const inside = own.get(segment);
+    if (inside) {
       slots.push(...inside.map(c => ({ startTime: c.time, lineIndex: c.lineIndex, chordIndex: c.chordIndex })));
       continue;
     }

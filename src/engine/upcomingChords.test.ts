@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildChordTimeline, chordProgress, chordStripAtTime, currentChordSeconds, type TimedChord } from './upcomingChords';
+import { buildChordSlots, buildChordTimeline, chordSlotAtTime, chordProgress, chordStripAtTime, currentChordSeconds, type TimedChord } from './upcomingChords';
 import { buildScrollTimeline, type ScrollSegment } from './scrollTimeline';
 
 const lyric = (lineIndex: number, startTime = 10, endTime = 20): ScrollSegment => ({
@@ -142,5 +142,27 @@ describe('chordProgress', () => {
     expect(currentChordSeconds(null, chord('C', 8))).toBe(8);
     expect(currentChordSeconds(chord('G', 10), chord('C', 12))).toBe(2);
     expect(currentChordSeconds(chord('G', 10), null)).toBeNull();
+  });
+});
+
+describe('acorde destacado na cifra', () => {
+  const chord = (time: number, lineIndex: number, chordIndex: number) => ({ time, lineIndex, chordIndex, chord: 'D', confidence: 1 });
+  const lines = ['G  E', '', 'D      F#m', 'De Kryptônia desce', 'Bm', 'Cala-te boca'];
+  const solo: ScrollSegment = { ...lyric(0, 80, 98), endLine: 0, kind: 'instrumental', instrumental: true };
+
+  it('acende o acorde que soa antes de a voz entrar, ainda dentro do instrumental', () => {
+    const slots = buildChordSlots([solo, lyric(3, 98, 101)], lines, [chord(80, 0, 0), chord(85, 0, 1), chord(96.9, 2, 0), chord(100.3, 2, 1)]);
+    expect(slots.map(s => [s.startTime, s.lineIndex, s.chordIndex])).toEqual([[80, 0, 0], [85, 0, 1], [96.9, 2, 0], [100.3, 2, 1]]);
+    expect(chordSlotAtTime(slots, 98)).toMatchObject({ lineIndex: 2, chordIndex: 0 });
+  });
+
+  it('entrega o acorde à passada mais próxima quando a linha volta', () => {
+    const slots = buildChordSlots([lyric(3, 10, 14), lyric(5, 14, 18), lyric(3, 40, 44)], lines, [chord(9, 2, 0), chord(39, 2, 0), chord(42, 2, 1)]);
+    expect(slots.filter(s => s.lineIndex === 2).map(s => s.startTime)).toEqual([9, 39, 42]);
+  });
+
+  it('ignora acorde distante e estima pela coluna quando o verso não tem tempo próprio', () => {
+    const slots = buildChordSlots([lyric(3, 40, 58)], lines, [chord(10, 2, 0)]);
+    expect(slots.map(s => s.startTime)).toEqual([40, 47]);
   });
 });
