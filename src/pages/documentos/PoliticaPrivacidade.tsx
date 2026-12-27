@@ -52,6 +52,7 @@ export const PoliticaPrivacidade: React.FC = () => {
           <li>{t('documentos.priv2i4')}</li>
           <li>{t('documentos.priv2i5')}</li>
           <li>{t('documentos.priv2i6')}</li>
+          <li>{t('documentos.priv2i7')}</li>
         </Lista>
         <p>{t('documentos.priv2b')}</p>
         <p>{t('documentos.privMicrofone')}</p>
@@ -64,6 +65,7 @@ export const PoliticaPrivacidade: React.FC = () => {
         </p>
         <p>{t('documentos.priv3b')}</p>
         <p>{t('documentos.priv3c')}</p>
+        <p>{t('documentos.priv3d')}</p>
       </Section>
 
       <Section n={4} title={t('documentos.privSec4')}>
@@ -78,6 +80,9 @@ export const PoliticaPrivacidade: React.FC = () => {
           <li>
             <strong>{t('documentos.priv4Contribuicoes')}</strong>{' '}
             {t('documentos.priv4ContribuicoesTexto')}
+          </li>
+          <li>
+            <strong>{t('documentos.priv4Conferencia')}</strong> {t('documentos.priv4ConferenciaTexto')}
           </li>
         </Lista>
         <p>{t('documentos.priv4b')}</p>
@@ -118,6 +123,9 @@ export const PoliticaPrivacidade: React.FC = () => {
           </li>
           <li>
             <strong>{t('documentos.priv7Servidor')}</strong> {t('documentos.priv7ServidorTexto')}
+          </li>
+          <li>
+            <strong>{t('documentos.priv7Conferencia')}</strong> {t('documentos.priv7ConferenciaTexto')}
           </li>
         </Lista>
       </Section>

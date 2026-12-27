@@ -32,6 +32,8 @@ export function buildCommunityCards(
           ...(timing.beats && { beats: cutBeatTimes(timing.beats, cuts) }),
           ...(timing.downbeats && { downbeats: cutBeatTimes(timing.downbeats, cuts) }),
           variant: 'sem_dedilhado', reviewedFrom: timing.id,
+          // As dúvidas valem para o relógio da gravação inteira, que os cortes deslocam.
+          review: undefined,
           // Um acorde dentro do corte não soa; os demais acompanham o mesmo relógio das frases.
           ...(timing.chordTimes && { chordTimes: timing.chordTimes
             .filter(chord => !cuts.some(cut => chord.time >= cut.start && chord.time < cut.end))

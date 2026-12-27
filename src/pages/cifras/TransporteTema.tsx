@@ -4,8 +4,9 @@
  * sincronia) atrás da engrenagem. A altura é sempre a mesma, com ou sem sincronia.
  */
 import { useRef, useState, type ReactNode } from 'react';
-import { ArrowLeftRight, CircleCheck, Flag, Hand, Minus, Pause, Plus, RotateCcw, RotateCw, Settings, SkipBack, X } from 'lucide-react';
+import { ArrowLeftRight, AudioLines, CircleCheck, Flag, Hand, Minus, Pause, Plus, RotateCcw, RotateCw, Settings, SkipBack, X } from 'lucide-react';
 import { Desdobra } from '../../components/Desdobra';
+import { useRotuloDaConferencia } from '../../hooks/useConferencia';
 import { useToqueFora } from '../../hooks/useToqueFora';
 import { useT } from '../../i18n';
 import type { TransporteProps } from './MobileCifraBar';
@@ -49,6 +50,7 @@ function Chave({ rotulo, ligada, disabled, onClick }: { rotulo: string; ligada: 
 
 export function TransporteTema(p: Props) {
   const t = useT();
+  const rotuloDaConferencia = useRotuloDaConferencia();
   const [painel, setPainel] = useState<'velocidade' | 'ajustes' | null>(null);
   const raiz = useRef<HTMLDivElement>(null);
   useToqueFora(raiz, painel !== null, () => setPainel(null));
@@ -104,8 +106,10 @@ export function TransporteTema(p: Props) {
               <Chave rotulo={t('cifra.folhaTabs')} ligada={p.showTabs} disabled={p.tabsForcedHidden} onClick={p.onToggleTabs} />
               {p.syncLabel && (
                 <div className="py-2">
-                  <p className="m-0 flex items-center gap-1.5 text-sm font-bold text-[#1c5f1e]"><CircleCheck size={17} className="shrink-0" aria-hidden />{p.syncLabel}{p.measuredBpm ? ` · ${p.measuredBpm}` : ''}</p>
+                  <p className={`m-0 flex items-center gap-1.5 text-sm font-bold ${p.syncAutomatica ? 'text-[var(--pele-azul)]' : 'text-[#1c5f1e]'}`}>
+                    {p.syncAutomatica ? <AudioLines size={17} className="shrink-0" aria-hidden /> : <CircleCheck size={17} className="shrink-0" aria-hidden />}{p.syncLabel}{p.measuredBpm ? ` · ${p.measuredBpm}` : ''}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
+                    {p.conferir && <button type="button" onClick={p.conferir.onAbrir} className={`${claro} !bg-[#fff4d6] !text-[#7a4300]`}>{rotuloDaConferencia(p.conferir.faltam)}</button>}
                     <button type="button" onClick={p.onSwitchTiming} className={claro}><ArrowLeftRight size={16} aria-hidden />{t('cifra.rolagemTrocarTiming')}</button>
                     {p.onReportTiming && <button type="button" onClick={p.onReportTiming} className={claro}><Flag size={16} aria-hidden />{t('cifra.reportarTiming')}</button>}
                   </div>

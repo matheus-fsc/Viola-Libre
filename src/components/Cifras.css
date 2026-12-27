@@ -70,6 +70,40 @@
   box-shadow: inset 4px 0 var(--color-purple-800);
 }
 
+/* Verso que pede conferência. O sublinhado leva a informação sem depender da cor, e o fundo cede
+   ao roxo da linha tocando. */
+.cifra-verso-duvida:not(.cifra-line-playing) { background-color: #fff4d6; }
+.cifra-verso-duvida:not(.cifra-line-paired),
+.cifra-verso-duvida .cifra-word-text { text-decoration: underline dashed #b45f06 1.5px; text-underline-offset: 3px; }
+.cifra-verso-corrigir:not(.cifra-line-paired),
+.cifra-verso-corrigir .cifra-word-text { text-decoration: underline wavy #b3261e 1px; text-underline-offset: 3px; }
+.cifra-verso-atual { outline: 2px solid #b45f06; outline-offset: 2px; }
+
+/* O sinal vem do CSS para não entrar no texto que a pessoa copia da cifra. */
+.cifra-verso-marca {
+  position: relative;
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-left: 0.4em;
+  border: 1px solid #b45f06;
+  border-radius: 50%;
+  background: #fff;
+  color: #7a4300;
+  font: 700 12px/1.4 sans-serif;
+  vertical-align: bottom;
+  cursor: pointer;
+}
+.cifra-verso-marca::before { content: '?'; }
+.cifra-verso-corrigir .cifra-verso-marca { border-color: #b3261e; color: #8c1d18; }
+.cifra-verso-corrigir .cifra-verso-marca::before { content: '!'; }
+.cifra-verso-marca:hover { background: #ffe3a3; }
+.cifra-verso-marca:focus-visible { outline: 2px solid #0058e6; outline-offset: 2px; }
+/* Alvo de 44px que cresce para fora da letra, sem cobrir o último acorde. */
+@media (pointer: coarse) {
+  .cifra-verso-marca::after { content: ''; position: absolute; inset: -13px -26px -13px 0; }
+}
+
 .cifra-viewer-content .cifra-line-blank {
   min-height: 1em;
 }

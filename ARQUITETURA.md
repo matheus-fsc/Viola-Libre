@@ -46,6 +46,7 @@ src/
 | Gerar cifra de um vídeo   | `src/pages/cifras/Gerar*.tsx`, `src/services/gerar.ts` (só o pedido e o resultado; o processamento é externo) |
 | Mashups                   | `src/engine/mashup*.ts`, `src/pages/cifras/Mashup*.tsx`, `src/pages/cifras/mashup/*` |
 | Rolagem automática        | `src/hooks/useAutoScroll.ts`, `src/engine/scroll*.ts`, `lineScroll.ts`, `timingPlayback.ts` |
+| Conferência de versos     | `src/engine/conferencia.ts`, `src/hooks/use*Conferencia.ts`, `src/services/conferenciaLocal.ts`, `src/pages/cifras/ConferenciaDeVersos.tsx` |
 | Afinador                  | `src/pages/afinador/*`, `src/engine/pitchDetect.ts`, `alvosDoAfinador.ts` |
 
 ### Abstrações centrais (comece por aqui)
