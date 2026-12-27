@@ -20,7 +20,7 @@ import { playbackStartTime } from '../../engine/timingPlayback';
 import React, { useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react';
 import { tSeo, useIdioma, useT } from '../../i18n';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import { ArrowDownUp, ArrowLeft, ArrowLeftRight, Blend, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Clock, Ellipsis, Eye, FastForward, FileText, Flag, Gauge, Guitar, Hand, Heart, Music2, PanelLeft, PanelRight, PanelTop, Pause, Pencil, Pin, PinOff, Play, Printer, Repeat, Rewind, RotateCcw, Save, Share2, SkipBack, SlidersHorizontal, Upload, UserRound, Video, X } from 'lucide-react';
+import { ArrowDownUp, ArrowLeft, AudioLines, Blend, Bug, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Ellipsis, Eye, FastForward, FileText, Gauge, Guitar, Hand, Heart, Music2, PanelLeft, PanelRight, PanelTop, Pause, Pencil, Pin, PinOff, Play, Printer, Repeat, Rewind, RotateCcw, Save, Share2, SkipBack, SlidersHorizontal, Upload, UserRound, Video, X } from 'lucide-react';
 import {
   getCifra, incrementView, type CifraDetail,
   saveSequencia, loadSequencia, updateSequencia, deleteSequencia,
@@ -33,6 +33,10 @@ import { buildChord, calculateVoicings, parseChordString, transposeChordString }
 import { pitchClass } from '../../engine/scalePractice';
 import { ScalePracticeDialog } from './ScalePracticeDialog';
 import { ReportarTimingDialog } from './ReportarTimingDialog';
+import { ConferenciaDeVersos, type PlayerDaConferencia } from './ConferenciaDeVersos';
+import { SeloDeSincronia } from './SeloDeSincronia';
+import { useConferencia, useRotuloDaConferencia } from '../../hooks/useConferencia';
+import { useMarcasDeConferencia } from '../../hooks/useMarcasDeConferencia';
 import { ReportarCifraDialog } from './ReportarCifraDialog';
 import { navegadorResumido, type ContextoRelato } from '../../services/relatoCifraApi';
 import { detectKey, grauDoAcorde, isChordDiatonic, type DeteccaoTom } from '../../engine/detectKey';
@@ -495,6 +499,9 @@ export const CifraViewer: React.FC = () => {
   }, [lineRepeat]);
   // Relato de timing com problema: guarda o ponto do vídeo de quando a pessoa clicou.
   const [relatoTiming, setRelatoTiming] = useState<{ id: string; tempo: number | null } | null>(null);
+  // Conferência de versos aberta. Vale só para o timing em que foi aberta; `vez` reabre em outra linha.
+  const [conferindo, setConferindo] = useState<{ timingId: string; linha: number | null; vez: number } | null>(null);
+  const conferenciaAberta = conferindo !== null && conferindo.timingId === timingMedia?.id;
   // Contexto congelado ao abrir o relato de bug: é o estado da tela quando a pessoa viu o erro.
   const [relatoCifra, setRelatoCifra] = useState<ContextoRelato | null>(null);
   const idioma = useIdioma();
@@ -882,6 +889,7 @@ export const CifraViewer: React.FC = () => {
       }
     }
     setScrollChooser(null);
+    setConferindo(null);
     if (choice?.timing ?? previewTiming) pageRef.current?.focus({ preventScroll: true });
     setAutoScroll(true);
   }, [prefersTabs, previewTiming, rememberTabPosition, scrollChoice?.id, timingSlug, timingMedia?.updatedAt]);
@@ -1434,7 +1442,7 @@ export const CifraViewer: React.FC = () => {
   // Atalhos de transporte (ignorados quando o foco está num campo de texto).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (scrollChooser) return;
+      if (scrollChooser || conferenciaAberta) return;
       if (e.key === 'Escape' && scrollRequestRef.current) {
         scrollRequestRef.current.abort();
         scrollRequestRef.current = null;
@@ -1451,7 +1459,7 @@ export const CifraViewer: React.FC = () => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [handleToggleAutoScroll, handleRestart, seekBySeconds, scrollChooser]);
+  }, [handleToggleAutoScroll, handleRestart, seekBySeconds, scrollChooser, conferenciaAberta]);
 
   // Scroll position tracker via window scroll
   useEffect(() => {
@@ -2490,6 +2498,53 @@ export const CifraViewer: React.FC = () => {
     return () => { cancelled = true; };
   }, [autoScroll, internalTiming, videoDuration, showVideo, cifra?.duration, timingMedia?.duration, sourceVideoUrl, ytConsent]);
 
+  // Conferência de versos: só no relógio da gravação inteira e com vídeo para ouvir.
+  const timingConferivel = lineMode && !previewTiming && !internalTiming && sourceVideoUrl ? timingMedia : null;
+  const conferencia = useConferencia(timingConferivel);
+  const antesDaConferenciaRef = useRef({ showVideo: false, trainingPlayback: false, rolava: false, tempo: 0, y: 0 });
+  const abrirConferencia = (linha: number | null) => {
+    if (!timingConferivel) return;
+    if (!conferenciaAberta) {
+      antesDaConferenciaRef.current = { showVideo, trainingPlayback, rolava: autoScroll || resumeRef.current, tempo: elapsedRef.current, y: window.scrollY };
+      if (autoScroll) pauseScroll();
+      setFolhaAberta(null);
+      // No telefone o vídeo solto abre no topo, lugar da conferência: renasce no pé, como no treino.
+      if (isMobile && showVideo && !trainingPlayback) setTrainingSession(value => value + 1);
+      setShowVideo(true);
+      setTrainingPlayback(true);
+    }
+    setConferindo(atual => ({ timingId: timingConferivel.id, linha, vez: (atual?.vez ?? 0) + 1 }));
+  };
+  const fecharConferencia = () => {
+    const antes = antesDaConferenciaRef.current;
+    videoControlsRef.current?.pause();
+    setConferindo(null);
+    setShowVideo(antes.showVideo);
+    setTrainingPlayback(antes.trainingPlayback);
+    if (antes.rolava) seekToTime(antes.tempo);
+    else window.scrollTo(0, antes.y);
+  };
+  const playerDaConferencia: PlayerDaConferencia = {
+    tocarDe: segundos => {
+      if (!showVideo) { setShowVideo(true); setTrainingPlayback(true); return false; }
+      const pronto = !!(videoNavigationSeekRef.current ?? videoClockRef.current?.seek);
+      if (pronto) seekVideo(segundos);
+      videoControlsRef.current?.play();
+      return pronto;
+    },
+    pausar: () => videoControlsRef.current?.pause(),
+    tempo: () => videoClockRef.current?.readTime() ?? null,
+  };
+  useMarcasDeConferencia({
+    contentRef, rolando: autoScroll, conteudo: cifraSegments, comTabs: showTabs, onAbrir: abrirConferencia,
+    // Quem só lê a cifra não vê marca: ela aparece para quem escolheu a rolagem sincronizada.
+    marcas: timingConferivel && (autoScroll || scrollChoice || conferenciaAberta) ? conferencia.marcas : null,
+  });
+  const rotuloDaConferencia = useRotuloDaConferencia();
+  const faltaConferir = conferenciaAberta ? 0 : conferencia.faltam;
+  const conferir = faltaConferir > 0 ? { faltam: faltaConferir, onAbrir: () => abrirConferencia(null) } : undefined;
+  const syncAutomatica = timingMedia?.source === 'auto' && !timingMedia.reviewed;
+
   // ——— Metadados de busca ———————————————————————————————————————————————
   // Estas são as páginas que realmente trazem gente da busca: ninguém procura
   // "Viola Libre", procura "cifra de tocando em frente". Ficam antes dos returns
@@ -2680,31 +2735,8 @@ export const CifraViewer: React.FC = () => {
         </div>
         {syncLabel && (
           <div className="flex min-w-0 items-center gap-1.5">
-            <span className="inline-flex items-stretch border border-[#3c8a3c] bg-[#e7f5e4] text-[10px] font-bold leading-none">
-              <span className="inline-flex items-center gap-1 px-1.5 py-1 text-[#1e5c1e]">
-                <CircleCheck size={12} strokeWidth={2.75} aria-hidden />
-                {syncLabel}
-              </span>
-              <button
-                type="button"
-                onClick={() => void openScrollChooser(true)}
-                className="inline-flex items-center gap-1 border-l border-[#3c8a3c]/50 px-1.5 text-[#002fa7] hover:bg-white"
-              >
-                <ArrowLeftRight size={11} strokeWidth={2.75} aria-hidden />
-                {t('cifra.rolagemTrocarTiming')}
-              </button>
-              {abrirRelatoTiming && (
-                <button
-                  type="button"
-                  onClick={abrirRelatoTiming}
-                  className="inline-flex items-center border-l border-[#3c8a3c]/50 px-1.5 text-[#8a2a00] hover:bg-white"
-                  title={t('cifra.reportarTiming')}
-                  aria-label={t('cifra.reportarTiming')}
-                >
-                  <Flag size={11} strokeWidth={2.75} aria-hidden />
-                </button>
-              )}
-            </span>
+            <SeloDeSincronia rotulo={syncLabel} automatica={syncAutomatica} conferir={conferir}
+              onTrocar={() => void openScrollChooser(true)} onReportar={abrirRelatoTiming} />
             <span role="status" className="empty:sr-only whitespace-nowrap text-[10px] font-bold text-[#002fa7]">
               {repeatLabel}
             </span>
@@ -2915,6 +2947,8 @@ export const CifraViewer: React.FC = () => {
     fmtTime: fmtTime,
     secao: currentSection,
     syncLabel: syncLabel,
+    syncAutomatica,
+    conferir,
     repeatLabel: repeatLabel,
     onSwitchTiming: () => void openScrollChooser(true),
     onReportTiming: abrirRelatoTiming,
@@ -3212,6 +3246,10 @@ export const CifraViewer: React.FC = () => {
       )}
       {relatoTiming && (
         <ReportarTimingDialog timingId={relatoTiming.id} tempo={relatoTiming.tempo} onClose={() => setRelatoTiming(null)} />
+      )}
+      {conferenciaAberta && timingConferivel && (
+        <ConferenciaDeVersos key={conferindo.vez} conferencia={conferencia} phrases={timingConferivel.phrases} linhas={syncedChordLines}
+          linha={conferindo.linha} contentRef={contentRef} focoAoFechar={pageRef} player={playerDaConferencia} onFechar={fecharConferencia} />
       )}
       {scalePracticeOpen && deteccao && (
         <ScalePracticeDialog
@@ -3949,6 +3987,7 @@ export const CifraViewer: React.FC = () => {
           autoPlay={trainingPlayback}
           onPlaybackReady={handleVideoPlaybackReady}
           compact={isMobile && trainingPlayback}
+          discreto={isMobile && conferenciaAberta}
           mediaType={videoTiming?.mediaType === 'audio' && videoTiming.mediaUrl?.trim() ? 'audio' : 'youtube'}
           videoUrl={sourceVideoUrl}
           title={cifra.title}
@@ -4043,7 +4082,7 @@ export const CifraViewer: React.FC = () => {
 
       {isMobile && scrollCue && <ScrollCue cue={scrollCue} innerRef={scrollCueRef} onUndo={undoScroll} />}
 
-      {isMobile && (
+      {isMobile && !conferenciaAberta && (
         <MobileCifraBar
           aberto={folhaAberta}
           onAbrir={setFolhaAberta}
@@ -4210,6 +4249,13 @@ export const CifraViewer: React.FC = () => {
                             : sourceVideoUrl ? t('cifra.treinarSoVideo') : t('cifra.treinarSemSync')}
                         />
                       </div>
+                      {faltaConferir > 0 && (
+                        <div className="col-span-2 grid">
+                          <BotaoFolha onClick={() => abrirConferencia(null)}>
+                            <AudioLines size={13} className="text-[#b45f06]" /> {rotuloDaConferencia(faltaConferir)}
+                          </BotaoFolha>
+                        </div>
+                      )}
                       <div className="col-span-2 grid">
                         <BotaoFolha onClick={() => { setFolhaAberta(null); openScalePractice(); }} disabled={!deteccao}
                           title={deteccao ? undefined : t('treinoEscala.semTom')}>

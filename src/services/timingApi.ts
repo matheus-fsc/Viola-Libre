@@ -107,6 +107,44 @@ export interface TimingChordTime {
   confidence: number;
 }
 
+export type RespostaDeVerso = 'certo' | 'antes' | 'depois' | 'nao_canta';
+export type StatusDeVerso = 'pendente' | 'conferido' | 'corrigir' | 'disputado';
+
+/** Uma passagem cantada em que o alinhamento automático teve dúvida. */
+export interface VersoRevisado {
+  lineIndex: number;
+  startTime: number;
+  doubt: number;
+  status: StatusDeVerso;
+  /** Quantas pessoas já responderam. */
+  answers: number;
+}
+
+export interface TimingReview {
+  threshold: number;
+  phrases: VersoRevisado[];
+}
+
+const STATUS_DE_VERSO: readonly unknown[] = ['pendente', 'conferido', 'corrigir', 'disputado'] satisfies StatusDeVerso[];
+
+export function normalizeReview(raw: unknown): TimingReview | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { threshold, phrases } = raw as Record<string, unknown>;
+  const fracao = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 1;
+  // Descarta o conjunto: marcar o verso errado custaria a confiança em todas as outras marcas.
+  if (!fracao(threshold) || !Array.isArray(phrases) || !phrases.length
+    || !phrases.every((p): p is VersoRevisado => !!p && typeof p === 'object'
+      && Number.isInteger(p.lineIndex) && p.lineIndex >= 0
+      && Number.isFinite(p.startTime) && p.startTime >= 0
+      && fracao(p.doubt) && STATUS_DE_VERSO.includes(p.status)
+      && Number.isInteger(p.answers) && p.answers >= 0)) return undefined;
+  return {
+    threshold,
+    phrases: phrases.map(({ lineIndex, startTime, doubt, status, answers }) => ({ lineIndex, startTime, doubt, status, answers }))
+      .sort((a, b) => a.startTime - b.startTime),
+  };
+}
+
 // Notation markers — point-in-time symbols from sheet music
 export type MarkerType =
   | 'segno'           // 𝄋 — ponto de retorno para D.S.
@@ -202,6 +240,7 @@ export interface TimingContribution extends BeatGrid {
   melody?: TimingMelody;
   chordShapes?: RecordingChordShape[];
   recordingTranspose?: RecordingTranspose;
+  review?: TimingReview;
   sections: TimingSection[];
   markers: TimingMarker[];
   votes: number;
@@ -236,11 +275,12 @@ export interface TimingSubmitPayload extends BeatGrid {
 
 export type MediaType = 'youtube' | 'audio' | 'other' | null;
 
-type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'chordShapes' | 'melody' | 'recordingTranspose'>> & {
+type RawTimingContribution = Pick<TimingContribution, 'id' | 'duration'> & Partial<Omit<TimingContribution, 'id' | 'duration' | 'loops' | 'chordTimes' | 'chordShapes' | 'melody' | 'recordingTranspose' | 'review'>> & {
   chordTimes?: unknown;
   chordShapes?: unknown;
   melody?: unknown;
   recordingTranspose?: unknown;
+  review?: unknown;
   loops?: (Omit<TimingLoop, 'occurrences'> & { occurrences?: unknown })[];
   editor_alias?: string | null;
   media_url?: string | null;
@@ -315,6 +355,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
   const chordShapes = normalizeChordShapes(raw.chordShapes);
   const melody = normalizeMelody(raw.melody);
   const recordingTranspose = normalizeRecordingTranspose(raw.recordingTranspose);
+  const review = normalizeReview(raw.review);
   let phrases = raw.phrases;
   // Os registros antigos guardavam só o início, então o próximo início delimita cada frase.
   if (phrases == null && raw.line_timestamps) {
@@ -336,6 +377,7 @@ export function normalizeContribution(raw: RawTimingContribution): TimingContrib
     ...(chordShapes && { chordShapes }),
     ...(melody && { melody }),
     ...(recordingTranspose && { recordingTranspose }),
+    ...(review && { review }),
     loops: (raw.loops ?? []).map(({ occurrences: rawOccurrences, ...loop }) => {
       const occurrences = normalizeLoopOccurrences(rawOccurrences);
       const first = occurrences[0];
@@ -430,6 +472,16 @@ export async function reportTiming(
   await api.post(`/api/timings/${encodeURIComponent(timingId)}/report`, relato, {
     headers: cabecalhoChavePublica(),
   });
+}
+
+/** Diz se um verso em dúvida acende na hora do canto. Responder de novo substitui a resposta anterior. */
+export async function enviarConferencia(
+  timingId: string,
+  conferencia: { lineIndex: number; startTime: number; answer: RespostaDeVerso; voter: string },
+): Promise<{ status: StatusDeVerso; answers: number }> {
+  const { data } = await api.post<{ status: StatusDeVerso; answers: number }>(
+    `/api/timings/${encodeURIComponent(timingId)}/conferencias`, conferencia, { headers: cabecalhoChavePublica() });
+  return data;
 }
 
 /**

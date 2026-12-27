@@ -36,6 +36,8 @@ interface SourceVideoPanelProps {
   autoPlay?: boolean;
   /** Treino no celular: barra no topo, com o vídeo recolhido e controles do tamanho do dedo. */
   compact?: boolean;
+  /** Conferência no celular: só uma faixa no pé, porque quem toca e repete é a própria conferência. */
+  discreto?: boolean;
   mediaType?: 'youtube' | 'audio';
   /** Título da música exibido na barra do painel. */
   title: string;
@@ -71,13 +73,13 @@ interface SourceVideoPanelProps {
 const ANCORA_VIDEO = '--video-encaixe';
 
 export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
-  encaixe = null, onAlternarFixo, videoUrl, audioStart, cuts, autoPlay = false, compact = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
+  encaixe = null, onAlternarFixo, videoUrl, audioStart, cuts, autoPlay = false, compact = false, discreto = false, mediaType = 'youtube', title, onClose, onDurationDetected, onPlayingClockChange, onSeekReady, onPlaybackReady,
 }) => {
   const t = useT();
   const [mobile] = useState(getIsMobile);
   // O que mora no pé da tela: no desktop a barra de tarefas (h-10 do App), no celular a
   // barra de destinos da cifra (56px de altura mais 8px de folga, mais a margem).
-  const baseOcupada = mobile ? 72 : 40;
+  const baseOcupada = mobile ? (discreto ? 0 : 72) : 40;
   const { janelaRef, barra, canto, reassentar, acompanharAltura } = useFloatingWindow({
     // No treino ela sempre abre no mesmo lugar: recolhida, logo acima dos controles da rolagem.
     chave: compact ? null : `viola_video_janela_${mobile ? 'mobile' : 'desktop'}`,
@@ -254,8 +256,8 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
     setCollapsed(recolher);
     recolhimento.ir(recolher ? 0 : 1, recolher ? undefined : reassentar);
   }, [recolhimento, reassentar]);
-  /** Aberta pelo site, à espera do primeiro toque no vídeo, e não pela pessoa. */
-  const abriuSozinhaRef = useRef(false);
+  /** Aberta pelo site, à espera da permissão ou do primeiro toque no vídeo, e não pela pessoa. */
+  const abriuSozinhaRef = useRef(compact && mediaType === 'youtube' && !ytAllowed);
   const alternarRecolhido = () => { abriuSozinhaRef.current = false; recolherPara(!collapsed); };
   // Celulares costumam barrar o play automático; o primeiro toque precisa ser no próprio vídeo.
   const startedRef = useRef(false);
@@ -324,6 +326,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
   return (
     <div
       ref={janelaRef}
+      data-janela-video
       className={`fixed left-0 top-0 ${encaixe ? 'z-30' : 'z-50'} select-none will-change-transform
                   [&[data-arrastando]_iframe]:pointer-events-none ${fechando ? 'pointer-events-none' : ''}`}
     >
@@ -345,6 +348,12 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
               {encaixada ? <PinOff size={11} strokeWidth={2.5} aria-hidden /> : <Pin size={11} strokeWidth={2.5} aria-hidden />}
             </button>
           )}
+          {discreto && (
+            <button type="button" onClick={alternarRecolhido} className="-my-1 -mr-2 inline-flex min-h-11 items-center gap-1 px-3 text-xs">
+              {collapsed ? t('cifra.videoMostrar') : t('cifra.videoRecolher')}
+              {collapsed ? <ChevronUp size={16} strokeWidth={3} aria-hidden /> : <ChevronDown size={16} strokeWidth={3} aria-hidden />}
+            </button>
+          )}
           {!compact && <><button onClick={togglePlay} className={btn} title={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')} aria-label={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')}>
             {playing ? <Pause size={11} strokeWidth={2.5} fill="currentColor" aria-hidden /> : <Play size={11} strokeWidth={2.5} fill="currentColor" aria-hidden />}
           </button>
@@ -358,7 +367,7 @@ export const SourceVideoPanel: React.FC<SourceVideoPanelProps> = ({
           </button>
           <button onClick={fechar} className={`${btn} text-[#cc3300]`} title={t('cifra.videoFechar')} aria-label={t('cifra.videoFechar')}><X size={12} strokeWidth={3} aria-hidden /></button></>}
         </div>
-        {compact && (
+        {compact && !discreto && (
           <div className="flex items-stretch gap-1 p-1 touch-manipulation">
             <TrainingButton onClick={() => saltar(-5)} label={t('cifra.barraVoltarSegundosAria', { s: 5 })}><Rewind size={18} /></TrainingButton>
             <TrainingButton onClick={togglePlay} label={playing ? t('cifra.videoPausar') : t('cifra.videoTocar')} className="flex-[2] bg-[#316ac5] text-white">

@@ -47,6 +47,7 @@ src/
 | Chart from a video        | `src/pages/cifras/Gerar*.tsx`, `src/services/gerar.ts` (request and result only; processing is external) |
 | Mashups                   | `src/engine/mashup*.ts`, `src/pages/cifras/Mashup*.tsx`, `src/pages/cifras/mashup/*` |
 | Auto-scroll               | `src/hooks/useAutoScroll.ts`, `src/engine/scroll*.ts`, `lineScroll.ts`, `timingPlayback.ts` |
+| Line check (sync review)  | `src/engine/conferencia.ts`, `src/hooks/use*Conferencia.ts`, `src/services/conferenciaLocal.ts`, `src/pages/cifras/ConferenciaDeVersos.tsx` |
 | Tuner                     | `src/pages/afinador/*`, `src/engine/pitchDetect.ts`, `alvosDoAfinador.ts` |
 
 ### Core abstractions (start here)

@@ -16,7 +16,8 @@ import { useT } from '../../i18n';
 import { Desdobra } from '../../components/Desdobra';
 import { useToqueFora } from '../../hooks/useToqueFora';
 import { useDragSheet } from '../../hooks/useDragSheet';
-import { Activity, ArrowLeftRight, Check, ChevronDown, ChevronRight, CircleCheck, FastForward, Flag, Gauge, Hand, Pause, Repeat, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
+import { SeloDeSincronia, type EntradaDaConferencia } from './SeloDeSincronia';
+import { Activity, Check, ChevronDown, ChevronRight, FastForward, Gauge, Hand, Pause, Repeat, Rewind, RotateCcw, Settings, SkipBack, X } from 'lucide-react';
 
 /** Abre uma folha com o conteúdo dado. */
 export interface DestinoFolha {
@@ -266,6 +267,10 @@ export interface TransporteProps {
   secao: string | null;
   syncLabel: string | null;
   repeatLabel: string | null;
+  /** Feita por programa, sem revisão de ninguém. */
+  syncAutomatica: boolean;
+  /** Ausente quando não há verso para conferir. */
+  conferir?: EntradaDaConferencia;
   onSwitchTiming(): void;
   /** Abre o relato de timing com problema; ausente quando o timing não tem id. */
   onReportTiming?(): void;
@@ -375,34 +380,11 @@ export function TransporteMobile(p: TransporteProps) {
 
       <div className="flex flex-wrap items-center gap-1.5 px-1.5 empty:hidden">{p.extrasPulso}</div>
 
-      {/* O mesmo chip verde da barra do desktop: estado do sync, trocar e reportar juntos. */}
+      {/* O mesmo selo da barra do desktop: estado do sync, conferir, trocar e reportar juntos. */}
       {p.syncLabel && (
         <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1.5">
-          <span className="inline-flex max-w-full items-stretch border border-[#3c8a3c] bg-[#e7f5e4] text-[11px] font-bold leading-none">
-            <span className="inline-flex min-w-0 items-center gap-1 px-1.5 py-1.5 text-[#1e5c1e]">
-              <CircleCheck size={13} strokeWidth={2.75} className="shrink-0" aria-hidden />
-              <span className="truncate">{p.syncLabel}</span>
-            </span>
-            <button
-              type="button"
-              onClick={p.onSwitchTiming}
-              className="inline-flex shrink-0 items-center gap-1 border-l border-[#3c8a3c]/50 px-2 text-[#002fa7] active:bg-white"
-            >
-              <ArrowLeftRight size={12} strokeWidth={2.75} aria-hidden />
-              {t('cifra.rolagemTrocarTiming')}
-            </button>
-            {p.onReportTiming && (
-              <button
-                type="button"
-                onClick={p.onReportTiming}
-                className="inline-flex shrink-0 items-center border-l border-[#3c8a3c]/50 px-2 text-[#8a2a00] active:bg-white"
-                title={t('cifra.reportarTiming')}
-                aria-label={t('cifra.reportarTiming')}
-              >
-                <Flag size={12} strokeWidth={2.75} aria-hidden />
-              </button>
-            )}
-          </span>
+          <SeloDeSincronia toque rotulo={p.syncLabel} automatica={p.syncAutomatica} conferir={p.conferir}
+            onTrocar={p.onSwitchTiming} onReportar={p.onReportTiming} />
           <span role="status" className="empty:sr-only whitespace-nowrap text-[11px] font-bold text-[#002fa7]">
             {p.repeatLabel}
           </span>
