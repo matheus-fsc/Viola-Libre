@@ -74,7 +74,6 @@ interface Elemento {
   setAttribute(nome: string, valor: string): void;
   setInnerContent(texto: string): void;
   append(html: string, opcoes: { html: boolean }): void;
-  remove(): void;
 }
 declare const HTMLRewriter: new () => {
   on(seletor: string, tratador: { element(el: Elemento): void }): InstanceType<typeof HTMLRewriter>;
@@ -107,16 +106,10 @@ function comMetadados(resposta: Response, seoDoEndereco: SeoData, consulta: Cons
     .on('meta[name="twitter:title"]', conteudo(titulo))
     .on('meta[name="twitter:description"]', conteudo(seo.description));
   if (foto && !inexistente) {
-    // Tipo e medidas do index.html são da imagem padrão. `summary` mostra a foto em quadrado:
-    // muitas são retratos, e a faixa larga cortaria o rosto.
-    const tirar = { element: (el: Elemento) => el.remove() };
+    // Todas são JPEG de 1200x630, como a padrão: tipo, medidas e o cartão largo do index.html valem.
     reescrita
       .on('meta[property="og:image"]', conteudo(foto.url))
       .on('meta[property="og:image:alt"]', conteudo(foto.descricao))
-      .on('meta[property="og:image:type"]', tirar)
-      .on('meta[property="og:image:width"]', tirar)
-      .on('meta[property="og:image:height"]', tirar)
-      .on('meta[name="twitter:card"]', conteudo('summary'))
       .on('meta[name="twitter:image"]', conteudo(foto.url));
   }
   const dados = noindex ? null : dadosDoCaminho(seo.path);

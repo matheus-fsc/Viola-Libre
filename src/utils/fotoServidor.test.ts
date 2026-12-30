@@ -8,7 +8,7 @@ const WIKI = {
   atualizado_em: '2026-12-15T20:17:59+00:00',
 };
 const FOTO = {
-  url: 'https://api.violalibre.com.br/api/artistas/chico-buarque/wiki/foto?v=2026-12-15',
+  url: 'https://api.violalibre.com.br/api/artistas/chico-buarque/wiki/cartao.jpg?v=1-2026-12-15',
   descricao: 'Foto do artista (Chico Buarque). Autoria: Palácio do Planalto. Licença: CC BY 2.0.',
 };
 const depois = () => {};
@@ -24,7 +24,8 @@ describe('foto da prévia do link', () => {
   it('a cifra e a página do artista usam a foto dele, com crédito', async () => {
     const pedir = responder(200, WIKI);
     vi.stubGlobal('fetch', pedir);
-    expect(await pedirFoto('/cifras/chico-buarque/aquela-mulher')).toEqual(FOTO);
+    expect(await pedirFoto('/cifras/chico-buarque/aquela-mulher'))
+      .toEqual({ ...FOTO, url: FOTO.url.replace('cartao.jpg', 'cartao/aquela-mulher.jpg') });
     expect(await pedirFoto('/cifras/chico-buarque')).toEqual(FOTO);
     expect(pedir.mock.calls[0][0]).toBe('https://api.violalibre.com.br/api/artistas/chico-buarque/wiki');
     expect(pedir.mock.calls[0][1].headers).toMatchObject({ 'X-Viola-Site': 'chave' });
@@ -36,6 +37,13 @@ describe('foto da prévia do link', () => {
     expect(fotoDaWiki('A', { ...WIKI, imagem_licenca: undefined })).toBeNull();
     expect(fotoDaWiki('A', { ...WIKI, imagem_url: 'https://outro.site/foto.jpg' })).toBeNull();
     expect(fotoDaWiki('A', null)).toBeNull();
+  });
+
+  it('o afinador tem imagem própria, sem perguntar à API', async () => {
+    const pedir = responder(200, WIKI);
+    vi.stubGlobal('fetch', pedir);
+    expect((await pedirFoto('/afinador', undefined))?.url).toBe('https://violalibre.com.br/og-afinador.jpg?v=1');
+    expect(pedir).not.toHaveBeenCalled();
   });
 
   it('não pergunta sem chave nem nas telas que não são de artista', async () => {
