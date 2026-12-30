@@ -161,6 +161,16 @@ describe('acorde destacado na cifra', () => {
     expect(slots.filter(s => s.lineIndex === 2).map(s => s.startTime)).toEqual([9, 39, 42]);
   });
 
+  it('acende e anuncia os acordes sozinhos entre dois versos', () => {
+    const song = ['D', 'Do céu ficar azul', 'A7  G', '', 'Bm', 'Ou virá'];
+    const verses = [lyric(1, 10, 12), lyric(5, 16, 18)];
+    const times = [chord(10, 0, 0), chord(12.5, 2, 0), chord(14, 2, 1), chord(16, 4, 0)];
+    expect(buildChordSlots(verses, song, times).map(s => [s.startTime, s.lineIndex, s.chordIndex]))
+      .toEqual([[10, 0, 0], [12.5, 2, 0], [14, 2, 1], [16, 4, 0]]);
+    expect(buildChordTimeline(verses, song, times).map(c => [c.name, c.startTime]))
+      .toEqual([['D', 10], ['A7', 12.5], ['G', 14], ['Bm', 16]]);
+  });
+
   it('ignora acorde distante e estima pela coluna quando o verso não tem tempo próprio', () => {
     const slots = buildChordSlots([lyric(3, 40, 58)], lines, [chord(10, 2, 0)]);
     expect(slots.map(s => s.startTime)).toEqual([40, 47]);
