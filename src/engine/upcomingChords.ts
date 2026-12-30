@@ -39,6 +39,25 @@ export interface TimedChord {
   occurrenceStart?: number;
 }
 
+/** Última linha da cifra que o trecho cobre; a primeira é a de acordes, logo acima da letra. */
+function lastLineOf(segment: ScrollSegment): number {
+  return segment.instrumental ? Math.max(segment.endLine, segment.lineIndex) : segment.lineIndex;
+}
+
+/**
+ * Acordes tocados entre dois versos, escritos numa linha sem letra embaixo. Nenhum trecho cobre
+ * essa linha, então só o tempo ouvido na gravação diz quando eles soam.
+ */
+function looseChords(segments: readonly ScrollSegment[], lines: readonly string[], chordTimes: readonly TimingChordTime[]): (TimingChordTime & { name: string })[] {
+  const covered = segments.filter(segment => segment.kind !== 'hold');
+  return chordTimes.flatMap(chord => {
+    if (covered.some(s => chord.lineIndex >= s.lineIndex - 1 && chord.lineIndex <= lastLineOf(s))) return [];
+    const line = lines[chord.lineIndex];
+    const parsed = line && isChordLine(line) ? parseChordLine(line)[chord.chordIndex] : undefined;
+    return parsed ? [{ ...chord, name: parsed.text }] : [];
+  });
+}
+
 /** Usa ocorrências do transporte, pois a mesma linha pode voltar em cada refrão. */
 export function buildChordTimeline(segments: readonly ScrollSegment[], lines: readonly string[], chordTimes: readonly TimingChordTime[] = []): TimedChord[] {
   const events: TimedChord[] = [];
@@ -72,6 +91,8 @@ export function buildChordTimeline(segments: readonly ScrollSegment[], lines: re
       events.push({ name: chord.text, startTime: segment.startTime + chord.col / length * duration, occurrenceStart: segment.startTime });
     }
   }
+  events.push(...looseChords(segments, lines, chordTimes).map(chord => ({ name: chord.name, startTime: chord.time,
+    lineIndex: chord.lineIndex, chordIndex: chord.chordIndex })));
   const sorted = events.sort((a, b) => a.startTime - b.startTime);
   // A volta da letra precisa continuar anunciada mesmo quando repete o acorde anterior à pausa.
   return sorted.filter((chord, index) => index === 0 || chord.lineIndex !== undefined
@@ -102,8 +123,7 @@ function chordsOfSegments(segments: readonly ScrollSegment[], chordTimes: readon
     let distance = MAX_CHORD_DISTANCE;
     for (const segment of segments) {
       // A linha de acordes de uma frase com letra fica logo acima dela.
-      const last = segment.instrumental ? Math.max(segment.endLine, segment.lineIndex) : segment.lineIndex;
-      if (chord.lineIndex < segment.lineIndex - 1 || chord.lineIndex > last) continue;
+      if (chord.lineIndex < segment.lineIndex - 1 || chord.lineIndex > lastLineOf(segment)) continue;
       const away = chord.time < segment.startTime ? segment.startTime - chord.time
         : chord.time >= segment.endTime ? chord.time - segment.endTime : -1;
       if (away < distance) { nearest = segment; distance = away; }
@@ -142,6 +162,7 @@ export function buildChordSlots(segments: readonly ScrollSegment[], lines: reado
       startTime: segment.startTime + chord.col / length * duration, lineIndex: chordLineIndex, chordIndex: k,
     }));
   }
+  slots.push(...looseChords(timed, lines, chordTimes).map(c => ({ startTime: c.time, lineIndex: c.lineIndex, chordIndex: c.chordIndex })));
   return slots.sort((a, b) => a.startTime - b.startTime);
 }
 
